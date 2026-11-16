@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\KategoriController;
 use App\Http\Controllers\Api\KeranjangController;
@@ -14,6 +15,10 @@ use App\Http\Controllers\Api\PromoController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\XenditCallbackController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/auth/google', [AuthController::class, 'masukDenganGoogle'])->middleware('throttle:10,1');
+Route::get('/auth/me', [AuthController::class, 'profil']);
+Route::post('/auth/logout', [AuthController::class, 'keluar']);
 
 // Katalog menu: endpoint utama dan alias /menus untuk klien baru.
 Route::get('/produk', [ProdukController::class, 'index']);

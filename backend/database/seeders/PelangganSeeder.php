@@ -30,8 +30,10 @@ class PelangganSeeder extends Seeder
         ];
 
         foreach ($pelanggan as $data) {
+            $data['token'] = hash('sha256', $data['token']);
+
             Pelanggan::query()->updateOrCreate(
-                ['token' => $data['token']],
+                ['nama' => $data['nama']],
                 $data,
             );
         }
