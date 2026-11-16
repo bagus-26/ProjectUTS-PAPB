@@ -52,9 +52,8 @@ class LayananApi {
         ? null
         : query.map((kunci, nilai) => MapEntry(kunci, nilai.toString()));
 
-    return Uri.parse('${Konfigurasi.baseUrl}$bersih').replace(
-      queryParameters: parameter,
-    );
+    return Uri.parse('${Konfigurasi.baseUrl}$bersih')
+        .replace(queryParameters: parameter);
   }
 
   /// Jalur pengiriman tunggal untuk seluruh endpoint.
@@ -209,7 +208,7 @@ class LayananApi {
   }
 
   /// `GET /api/auth/me` — memastikan token masih berlaku.
-  Future<Pengguna> ambilProfil() async {
+  Future<Pengguna> ambilProfilAkun() async {
     final data = await kirim('GET', '/auth/me');
     if (data is! Map) {
       throw GalatApi.umum('Profil akun tidak valid.');
@@ -228,7 +227,10 @@ class LayananApi {
   // -------------------------------------------------------------
 
   /// `GET /api/produk?kategori=&cari=` — kosong tetap 200 dengan `data: []`.
-  Future<List<Produk>> ambilDaftarProduk({String? kategori, String? cari}) async {
+  Future<List<Produk>> ambilDaftarProduk({
+    String? kategori,
+    String? cari,
+  }) async {
     final data = await kirim(
       'GET',
       '/produk',
@@ -310,11 +312,7 @@ class LayananApi {
     required int id,
     required int jumlah,
   }) async {
-    final data = await kirim(
-      'PUT',
-      '/keranjang/$id',
-      body: {'jumlah': jumlah},
-    );
+    final data = await kirim('PUT', '/keranjang/$id', body: {'jumlah': jumlah});
 
     return ItemKeranjang.fromJson(
       data is Map ? Map<String, dynamic>.from(data) : const {},

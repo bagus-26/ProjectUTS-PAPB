@@ -34,8 +34,20 @@ php artisan key:generate
 Buat basis data `FastFoodUTS` di MySQL, lalu sesuaikan konfigurasi `DB_*` di `backend/.env`. Jalankan migrasi dan seeder:
 
 ```powershell
-php artisan migrate --seedcd
+php artisan migrate --seed
 ```
+
+Jika memakai basis data lama yang sudah berisi pesanan, periksa migrasi yang
+masih berstatus pending sebelum menjalankan perintah tersebut. Migrasi
+`2026_11_14_132623_hapus_metode_pembayaran_tunai_dan_transfer.php` menghapus
+pesanan yang memakai metode pembayaran lama dan tidak dapat memulihkannya saat
+rollback.
+
+Untuk membuat invoice Xendit, isi `XENDIT_SECRET_KEY` di `backend/.env` dengan
+Secret Key dari mode Test atau Live yang sesuai. Isi `XENDIT_CALLBACK_TOKEN`
+agar webhook pembayaran dapat diverifikasi. Jangan kirim atau commit kedua nilai
+ini. Setelah mengubahnya, jalankan `php artisan config:clear` dan mulai ulang
+server backend.
 
 Biarkan terminal backend tetap terbuka:
 
