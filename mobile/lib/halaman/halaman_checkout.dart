@@ -1,16 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:uuid/uuid.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
+import '../layanan/layanan_geocoding.dart';
 import '../layanan/layanan_lokasi.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 import '../model/isi_keranjang.dart';
+import '../model/katalog_promo.dart';
 import '../model/kurir.dart';
 import '../model/metode_pembayaran.dart';
 import '../model/pesanan.dart';
 import '../model/ringkasan_keranjang.dart';
+import '../model/voucher_pelanggan.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
@@ -20,6 +25,7 @@ import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
 import '../widget/tombol_utama.dart';
 import 'halaman_detail_pesanan.dart';
+import 'halaman_promo.dart';
 
 /// Halaman Checkout (Kelompok 1: MakanYuk!)
 ///
@@ -42,7 +48,21 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   final LayananApi _layanan = LayananApi();
   final GlobalKey<FormState> _kunciForm = GlobalKey<FormState>();
   final TextEditingController _namaController = TextEditingController();
-  final TextEditingController _alamatController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _regionController = TextEditingController();
+  final TextEditingController _streetController = TextEditingController();
+  final TextEditingController _noteController = TextEditingController();
+
+  /// Label alamat ala Shopee: Rumah, Kantor, Kampus, atau Lainnya.
+  String _labelAlamat = 'Rumah';
+
+  /// Koordinat opsional dari tombol "Gunakan lokasi saya".
+  double? _latitude;
+  double? _longitude;
+
+  /// Voucher aktif milik pelanggan (`GET /promos`) untuk pemilih di checkout.
+  List<VoucherPelanggan> _voucherAktif = [];
+  int? _voucherTerpilihId;
 
   /// Kunci idempoten dibuat **sekali per kunjungan** halaman (PRD 7.4).
   /// Tombol coba lagi setelah galat sambungan/timeout memakai kunci yang sama,
@@ -65,7 +85,15 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   bool _sedangKirim = false;
   bool _sedangAmbilLokasi = false;
   final MapController _mapController = MapController();
-  final ValueNotifier<String> _statusLokasi = ValueNotifier<String>('Mengambil lokasi...');
+  final ValueNotifier<String> _statusLokasi = ValueNotifier<String>(
+    'Peta lokasi pengiriman',
+  );
+  final LayananGeocoding _geocoding = const LayananGeocoding();
+  Timer? _jedaGeocoding;
+  int _urutanGeocoding = 0;
+  bool _petaSiap = false;
+  LatLng? _titikPeta;
+  LatLng? _targetPeta;
   bool _sedangSegarkanRingkasan = false;
 
   /// Pesan galat 422 per kolom (PRD 7.3) untuk ditampilkan di bawah input.
@@ -74,14 +102,53 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   @override
   void initState() {
     super.initState();
+    LayananLokasi.alamatPengirimanNotifier.addListener(
+      _padaAlamatGlobalBerubah,
+    );
+    LayananLokasi.namaPenerimaNotifier.addListener(_padaNamaGlobalBerubah);
     _muatDataAwal();
   }
 
   @override
   void dispose() {
+    LayananLokasi.alamatPengirimanNotifier.removeListener(
+      _padaAlamatGlobalBerubah,
+    );
+    LayananLokasi.namaPenerimaNotifier.removeListener(_padaNamaGlobalBerubah);
+    _jedaGeocoding?.cancel();
     _namaController.dispose();
-    _alamatController.dispose();
+    _phoneController.dispose();
+    _regionController.dispose();
+    _streetController.dispose();
+    _noteController.dispose();
+    _statusLokasi.dispose();
     super.dispose();
+  }
+
+  void _padaAlamatGlobalBerubah() {
+    if (!mounted) return;
+    final alamat = LayananLokasi.alamatPengirimanPilihan;
+    final alamatTerkini = alamat ?? '';
+    if (_streetController.text == alamatTerkini) return;
+    setState(() {
+      _streetController.text = alamatTerkini;
+      _latitude = null;
+      _longitude = null;
+      _titikPeta = null;
+    });
+    if (alamatTerkini.trim().length >= 10) {
+      _jedaGeocoding?.cancel();
+      final urutan = ++_urutanGeocoding;
+      unawaited(_cariAlamatDiPeta(alamatTerkini.trim(), urutan));
+    }
+  }
+
+  void _padaNamaGlobalBerubah() {
+    if (!mounted) return;
+    final nama = LayananLokasi.namaPenerimaPilihan;
+    if (nama != null && _namaController.text != nama) {
+      setState(() => _namaController.text = nama);
+    }
   }
 
   /// Memuat `GET /kurir`, `GET /metode-pembayaran`, lalu
@@ -97,23 +164,70 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       final kurir = await _layanan.ambilKurir();
       final metode = await _layanan.ambilMetodePembayaran();
       final riwayat = await _layanan.ambilDaftarPesanan();
+
+      // Voucher bersifat opsional: kegagalan memuat promo tidak boleh
+      // menghalangi pelanggan menyelesaikan checkout.
+      KatalogPromo? katalog;
+      try {
+        katalog = await _layanan.ambilKatalogPromo();
+      } catch (_) {
+        katalog = null;
+      }
+
       if (!mounted) return;
 
       setState(() {
+        final alamatPilihan = LayananLokasi.alamatPengirimanPilihan;
+
         if (riwayat.isNotEmpty) {
           final pesananTerakhir = riwayat.first;
+
           if (_namaController.text.isEmpty) {
             _namaController.text = pesananTerakhir.namaPenerima;
           }
-          if (_alamatController.text.isEmpty) {
-            _alamatController.text =
-                LayananLokasi.alamatPengirimanPilihan ??
+          if (_phoneController.text.isEmpty) {
+            _phoneController.text = pesananTerakhir.phone ?? '';
+          }
+          if (_regionController.text.isEmpty) {
+            _regionController.text = pesananTerakhir.region ?? '';
+          }
+          if (_streetController.text.isEmpty) {
+            _streetController.text =
+                alamatPilihan ??
+                pesananTerakhir.streetAddress ??
                 pesananTerakhir.alamatPenerima;
           }
-        } else if (_alamatController.text.isEmpty) {
-          _alamatController.text =
-              LayananLokasi.alamatPengirimanPilihan ?? '';
+
+          final labelTerakhir = pesananTerakhir.label?.trim();
+          if (labelTerakhir != null &&
+              const [
+                'Rumah',
+                'Kantor',
+                'Kampus',
+                'Lainnya',
+              ].contains(labelTerakhir)) {
+            _labelAlamat = labelTerakhir;
+          }
+
+          _latitude ??= pesananTerakhir.latitude;
+          _longitude ??= pesananTerakhir.longitude;
+        } else if (_streetController.text.isEmpty && alamatPilihan != null) {
+          _streetController.text = alamatPilihan;
         }
+
+        if (_namaController.text.isNotEmpty) {
+          LayananLokasi.namaPenerimaPilihan ??= _namaController.text;
+        }
+        if (_streetController.text.isNotEmpty) {
+          LayananLokasi.alamatPengirimanPilihan ??= _streetController.text;
+        }
+
+        _voucherAktif = katalog?.voucherAktif ?? [];
+        if (_voucherTerpilihId != null &&
+            !_voucherAktif.any((item) => item.id == _voucherTerpilihId)) {
+          _voucherTerpilihId = null;
+        }
+
         _daftarKurir = kurir.where((item) => item.aktif).toList();
         _daftarMetode = metode.where((item) => item.aktif).toList();
         if (_kurirTerpilihId == null && _daftarKurir.isNotEmpty) {
@@ -131,6 +245,11 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
         _keranjang = isi;
         _keadaan = isi.kosong ? KeadaanMuat.kosong : KeadaanMuat.berhasil;
       });
+      final alamatAwal = _streetController.text.trim();
+      if (alamatAwal.length >= 10) {
+        final urutan = ++_urutanGeocoding;
+        unawaited(_cariAlamatDiPeta(alamatAwal, urutan));
+      }
     } on GalatApi catch (g) {
       if (!mounted) return;
       setState(() {
@@ -173,59 +292,141 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
 
   Future<void> _ambilLokasi() async {
     if (_sedangAmbilLokasi) return;
+    _jedaGeocoding?.cancel();
+    final urutan = ++_urutanGeocoding;
     setState(() => _sedangAmbilLokasi = true);
-    _statusLokasi.value = 'Mengambil lokasi...';
-
-    final dialogSelesai = showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: SizedBox(
-          width: 340,
-          height: 420,
-          child: _PetaLokasiSheet(
-            controller: _mapController,
-            status: _statusLokasi,
-            saatBatal: () => Navigator.of(dialogContext).pop(false),
-          ),
-        ),
-      ),
-    );
+    _statusLokasi.value = 'Mengambil lokasi perangkat...';
 
     try {
-      final layanan = const LayananLokasi();
-      final posisi = await layanan.ambilPosisiSaatIni();
-    if (!mounted) return;
-    _mapController.move(LatLng(posisi.latitude, posisi.longitude), 15);
-    await Future.delayed(const Duration(seconds: 1));
-    final alamat =
-        'Lokasi perangkat: ${posisi.latitude.toStringAsFixed(6)}, ${posisi.longitude.toStringAsFixed(6)}';
-    if (!mounted) return;
-    setState(() {
-      _alamatController.text = alamat;
-      LayananLokasi.alamatPengirimanPilihan = alamat;
-    });
-    _statusLokasi.value = alamat;
-    _bersihkanGalatKolom();
-    // Tidak menutup otomatis; pengguna menutup manual via tombol X.
+      final posisi = await const LayananLokasi().ambilPosisiSaatIni();
+      if (!mounted || urutan != _urutanGeocoding) return;
+
+      final titik = LatLng(posisi.latitude, posisi.longitude);
+      setState(() {
+        _titikPeta = titik;
+        _latitude = titik.latitude;
+        _longitude = titik.longitude;
+      });
+      _geserPetaKe(titik);
+      _statusLokasi.value = 'Mencari alamat dari lokasi perangkat...';
+
+      final hasil = await _geocoding.balikArah(
+        lintang: titik.latitude,
+        bujur: titik.longitude,
+      );
+      if (!mounted || urutan != _urutanGeocoding) return;
+
+      final alamat =
+          hasil?.alamat ??
+          'Lokasi perangkat: ${titik.latitude.toStringAsFixed(6)}, '
+              '${titik.longitude.toStringAsFixed(6)}';
+      setState(() {
+        _streetController.text = alamat;
+        LayananLokasi.alamatPengirimanPilihan = alamat;
+      });
+      _statusLokasi.value = hasil == null
+          ? 'Alamat tidak ditemukan; koordinat perangkat ditampilkan.'
+          : 'Alamat diambil dari lokasi perangkat';
+      _bersihkanGalatKolom();
     } on LayananLokasiException catch (galat) {
       if (mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
+        _statusLokasi.value = galat.pesan;
         tampilkanGalat(context, GalatApi.umum(galat.pesan));
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-        tampilkanGalat(
-          context,
-          GalatApi.umum('Lokasi tidak dapat diambil. Coba lagi.'),
-        );
+        final pesan = 'Lokasi gagal diambil ($error). Coba lagi.';
+        _statusLokasi.value = pesan;
+        tampilkanGalat(context, GalatApi.umum(pesan));
       }
     } finally {
       if (mounted) setState(() => _sedangAmbilLokasi = false);
     }
-    await dialogSelesai;
+  }
+
+  void _saatNamaDiubah(String nilai) {
+    _bersihkanGalatKolom();
+    final nama = nilai.trim();
+    LayananLokasi.namaPenerimaPilihan = nama.isEmpty ? null : nama;
+  }
+
+  void _saatAlamatDiubah(String nilai) {
+    _bersihkanGalatKolom();
+    final alamat = nilai.trim();
+    LayananLokasi.alamatPengirimanPilihan = alamat.isEmpty ? null : alamat;
+    setState(() {
+      _latitude = null;
+      _longitude = null;
+      _titikPeta = null;
+    });
+    _jedaGeocoding?.cancel();
+    final urutan = ++_urutanGeocoding;
+    if (alamat.length < 10) {
+      _statusLokasi.value = 'Tulis alamat lengkap agar peta dapat mengikuti.';
+      return;
+    }
+    _jedaGeocoding = Timer(const Duration(milliseconds: 900), () {
+      unawaited(_cariAlamatDiPeta(alamat, urutan));
+    });
+  }
+
+  Future<void> _cariAlamatDiPeta(String alamat, int urutan) async {
+    _statusLokasi.value = 'Mencari alamat di peta...';
+    final hasil = await _geocoding.cariAlamat(alamat);
+    if (!mounted || urutan != _urutanGeocoding) return;
+    if (hasil == null) {
+      _statusLokasi.value =
+          'Alamat belum ditemukan atau layanan alamat tidak terjangkau.';
+      return;
+    }
+    final titik = LatLng(hasil.lintang, hasil.bujur);
+    setState(() {
+      _titikPeta = titik;
+      _latitude = titik.latitude;
+      _longitude = titik.longitude;
+    });
+    _geserPetaKe(titik);
+    _statusLokasi.value = 'Peta menampilkan: ${hasil.alamat}';
+  }
+
+  Future<void> _saatPetaDiklik(LatLng titik) async {
+    _jedaGeocoding?.cancel();
+    final urutan = ++_urutanGeocoding;
+    setState(() {
+      _titikPeta = titik;
+      _latitude = titik.latitude;
+      _longitude = titik.longitude;
+    });
+    _statusLokasi.value = 'Membaca alamat titik yang dipilih...';
+
+    final hasil = await _geocoding.balikArah(
+      lintang: titik.latitude,
+      bujur: titik.longitude,
+    );
+    if (!mounted || urutan != _urutanGeocoding) return;
+    if (hasil == null) {
+      _statusLokasi.value =
+          'Alamat titik belum terbaca. Coba lagi atau tulis manual.';
+      return;
+    }
+    setState(() {
+      _streetController.text = hasil.alamat;
+      LayananLokasi.alamatPengirimanPilihan = hasil.alamat;
+    });
+    _bersihkanGalatKolom();
+    _statusLokasi.value = 'Alamat dari titik yang dipilih di peta';
+  }
+
+  void _geserPetaKe(LatLng titik) {
+    if (!_petaSiap) {
+      _targetPeta = titik;
+      return;
+    }
+    try {
+      _mapController.move(titik, 16);
+    } catch (_) {
+      _targetPeta = titik;
+    }
   }
 
   /// `POST /api/checkout` + `X-Kunci-Idempoten` (PRD 7.4).
@@ -235,7 +436,10 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     if (!(_kunciForm.currentState?.validate() ?? false)) return;
 
     if (_kurirTerpilihId == null || _metodeTerpilih == null) {
-      tampilkanGalat(context, GalatApi.umum('Pilih kurir dan metode pembayaran dulu.'));
+      tampilkanGalat(
+        context,
+        GalatApi.umum('Pilih kurir dan metode pembayaran dulu.'),
+      );
       return;
     }
 
@@ -246,24 +450,37 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     });
 
     try {
+      final nama = _namaController.text.trim();
+      final phone = _phoneController.text.trim();
+      final region = _regionController.text.trim();
+      final street = _streetController.text.trim();
+      final catatan = _noteController.text.trim();
+      final alamatLengkap = region.isEmpty ? street : '$street, $region';
+
       final Pesanan pesanan = await _layanan.buatCheckout(
-        namaPenerima: _namaController.text.trim(),
-        alamatPenerima: _alamatController.text.trim(),
+        namaPenerima: nama,
+        alamatPenerima: alamatLengkap,
         kurirId: _kurirTerpilihId!,
         metodePembayaran: _metodeTerpilih!,
         kunciIdempoten: _kunciIdempoten,
+        phone: phone,
+        region: region,
+        streetAddress: street,
+        detailNote: catatan,
+        label: _labelAlamat,
+        latitude: _latitude,
+        longitude: _longitude,
+        voucherId: _voucherTerpilihId,
       );
 
       if (!mounted) return;
-      LayananLokasi.alamatPengirimanPilihan =
-          _alamatController.text.trim();
+      LayananLokasi.alamatPengirimanPilihan = street;
+      LayananLokasi.namaPenerimaPilihan = nama;
 
       // 201 → Rincian Pesanan dengan tumpukan dibersihkan (PRD 7.1)
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (context) => HalamanDetailPesanan(
-            pesananId: pesanan.id,
-          ),
+          builder: (context) => HalamanDetailPesanan(pesananId: pesanan.id),
         ),
       );
     } on GalatApi catch (g) {
@@ -325,17 +542,13 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
         return const TampilanMuat(pesan: 'Menyiapkan halaman checkout...');
 
       case KeadaanMuat.galat:
-        return TampilanGalat(
-          galat: _galat,
-          saatCobaLagi: _muatDataAwal,
-        );
+        return TampilanGalat(galat: _galat, saatCobaLagi: _muatDataAwal);
 
       case KeadaanMuat.kosong:
         return TampilanKosong(
           ikon: Icons.shopping_bag_outlined,
           judul: 'Keranjang Belanja Kosong',
-          pesan:
-              'Tidak ada menu yang bisa dicheckout. Pilih menu dulu sebelum memesan.',
+          pesan: 'Tidak ada menu yang bisa dicheckout. Pilih menu dulu sebelum memesan.',
           teksAksi: 'Pilih Menu Sekarang',
           saatAksiDitekan: _kembaliKeKatalog,
         );
@@ -369,12 +582,17 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
 
           const SizedBox(height: 14),
 
-          // 4. Isi keranjang (data server)
+          // 4. Voucher aktif milik pelanggan (opsional)
+          _kartuVoucher(),
+
+          const SizedBox(height: 14),
+
+          // 5. Isi keranjang (data server)
           _kartuItem(isi),
 
           const SizedBox(height: 14),
 
-          // 5. Rincian pembayaran dari `ringkasan` server
+          // 6. Rincian pembayaran dari `ringkasan` server
           _kartuRincian(ringkasan),
         ],
       ),
@@ -394,8 +612,11 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
         children: [
           Row(
             children: [
-              Icon(Icons.access_time_rounded,
-                  size: 20, color: TemaWarna.cokelatUtama),
+              Icon(
+                Icons.access_time_rounded,
+                size: 20,
+                color: TemaWarna.cokelatUtama,
+              ),
               SizedBox(width: 8),
               Text(
                 'Jam Operasional Toko',
@@ -419,10 +640,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           SizedBox(height: 4),
           Text(
             'Pesanan di luar rentang jam operasional akan ditolak oleh sistem.',
-            style: TextStyle(
-              fontSize: 12,
-              color: TemaWarna.teksSekunder,
-            ),
+            style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
           ),
         ],
       ),
@@ -441,16 +659,51 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
         children: [
           const Row(
             children: [
-              Icon(Icons.location_on_outlined,
-                  size: 20, color: TemaWarna.cokelatUtama),
+              Icon(
+                Icons.location_on_outlined,
+                size: 20,
+                color: TemaWarna.cokelatUtama,
+              ),
               SizedBox(width: 8),
               Text(
                 'Alamat Pengiriman',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
               ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final label in const [
+                'Rumah',
+                'Kantor',
+                'Kampus',
+                'Lainnya',
+              ])
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _labelAlamat == label,
+                  showCheckmark: false,
+                  selectedColor: TemaWarna.kremLembut,
+                  backgroundColor: TemaWarna.abuMuda,
+                  side: BorderSide(
+                    color: _labelAlamat == label
+                        ? TemaWarna.cokelatKaramel
+                        : TemaWarna.garisAbu,
+                  ),
+                  labelStyle: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _labelAlamat == label
+                        ? TemaWarna.cokelatPekat
+                        : TemaWarna.teksSekunder,
+                  ),
+                  onSelected: _sedangKirim
+                      ? null
+                      : (_) => setState(() => _labelAlamat = label),
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -458,9 +711,11 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             controller: _namaController,
             textInputAction: TextInputAction.next,
             enabled: !_sedangKirim,
+            textCapitalization: TextCapitalization.words,
             decoration: _dekorasiInput(
               label: 'Nama Penerima',
               hint: 'Contoh: Budi Santoso',
+              kunci: 'nama_penerima',
             ),
             validator: (nilai) {
               final teks = nilai?.trim() ?? '';
@@ -468,44 +723,180 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               if (teks.length < 3) return 'Nama penerima terlalu pendek';
               return null;
             },
-            onChanged: (_) => _bersihkanGalatKolom(),
+            onChanged: _saatNamaDiubah,
           ),
           const SizedBox(height: 12),
           TextFormField(
-            controller: _alamatController,
-            maxLines: 3,
+            controller: _phoneController,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.next,
             enabled: !_sedangKirim,
+            maxLength: 20,
             decoration: _dekorasiInput(
-              label: 'Alamat Pengiriman',
-              hint: 'Contoh: Jl. Mawar No. 12, Klojen, Kota Malang',
-            ),
+              label: 'Nomor WhatsApp',
+              hint: 'Contoh: 081234567890',
+              kunci: 'phone',
+            ).copyWith(counterText: ''),
             validator: (nilai) {
               final teks = nilai?.trim() ?? '';
-              if (teks.isEmpty) return 'Alamat pengiriman wajib diisi';
-              if (teks.length < 10) {
-                return 'Alamat terlalu pendek, tuliskan detail alamat';
+              final digit = teks.replaceAll(RegExp(r'\D'), '');
+              if (teks.isEmpty) return 'Nomor WhatsApp wajib diisi';
+              if (digit.length < 9 || digit.length > 15) {
+                return 'Nomor WhatsApp tidak valid';
               }
               return null;
             },
             onChanged: (_) => _bersihkanGalatKolom(),
           ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _regionController,
+            textInputAction: TextInputAction.next,
+            enabled: !_sedangKirim,
+            textCapitalization: TextCapitalization.words,
+            maxLength: 60,
+            decoration: _dekorasiInput(
+              label: 'Kota / Kecamatan',
+              hint: 'Contoh: Lowokwaru, Kota Malang',
+              kunci: 'region',
+            ).copyWith(counterText: ''),
+            validator: (nilai) {
+              final teks = nilai?.trim() ?? '';
+              if (teks.isEmpty) return 'Kota/kecamatan wajib diisi';
+              return null;
+            },
+            onChanged: (_) => _bersihkanGalatKolom(),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _streetController,
+            maxLines: 3,
+            enabled: !_sedangKirim,
+            textCapitalization: TextCapitalization.sentences,
+            maxLength: 180,
+            decoration: _dekorasiInput(
+              label: 'Alamat Lengkap',
+              hint: 'Contoh: Jl. Mawar No. 12, RT 02/RW 03',
+              kunci: 'street_address',
+            ).copyWith(counterText: ''),
+            validator: (nilai) {
+              final teks = nilai?.trim() ?? '';
+              if (teks.isEmpty) return 'Alamat lengkap wajib diisi';
+              if (teks.length < 10) {
+                return 'Alamat terlalu pendek, tuliskan detail alamat';
+              }
+              return null;
+            },
+            onChanged: _saatAlamatDiubah,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _noteController,
+            maxLines: 2,
+            enabled: !_sedangKirim,
+            textCapitalization: TextCapitalization.sentences,
+            maxLength: 200,
+            decoration: _dekorasiInput(
+              label: 'Patokan (opsional)',
+              hint: 'Contoh: Pagar hitam, sebelah warung kopi',
+              kunci: 'detail_note',
+            ).copyWith(counterText: ''),
+            onChanged: (_) => _bersihkanGalatKolom(),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: _sedangKirim || _sedangAmbilLokasi
+                    ? null
+                    : _ambilLokasi,
+                icon: _sedangAmbilLokasi
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.my_location_rounded, size: 18),
+                label: Text(
+                  _sedangAmbilLokasi
+                      ? 'Mengambil lokasi...'
+                      : 'Gunakan lokasi saya',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (_latitude != null && _longitude != null)
+                Expanded(
+                  child: Text(
+                    'Koordinat tersimpan (${_latitude!.toStringAsFixed(4)}, '
+                    '${_longitude!.toStringAsFixed(4)})',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: TemaWarna.hijauBuka,
+                    ),
+                  ),
+                ),
+            ],
+          ),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed:
-                _sedangKirim || _sedangAmbilLokasi ? null : _ambilLokasi,
-            icon: _sedangAmbilLokasi
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.my_location_rounded),
-            label: Text(
-              _sedangAmbilLokasi ? 'Mengambil lokasi...' : 'Gunakan lokasi saya',
+          ValueListenableBuilder<String>(
+            valueListenable: _statusLokasi,
+            builder: (context, teks, _) => Text(
+              teks,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: TemaWarna.teksSekunder,
+              ),
             ),
           ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              height: 200,
+              child: FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: const LatLng(-7.9666, 112.6326),
+                  initialZoom: 14,
+                  onTap: (_, titik) => _saatPetaDiklik(titik),
+                  onMapReady: () {
+                    _petaSiap = true;
+                    final target = _targetPeta;
+                    if (target != null) _geserPetaKe(target);
+                  },
+                ),
+                children: [
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    fallbackUrl: 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.example.makanyuk',
+                  ),
+                  if (_titikPeta != null)
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: _titikPeta!,
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.topCenter,
+                          child: Icon(
+                            Icons.location_pin,
+                            size: 44,
+                            color: Colors.red.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           const Text(
-            'Koordinat perlu dilengkapi dengan nama jalan dan patokan alamat.',
+            'Ketuk peta untuk memilih titik, ketik alamat untuk menggeser peta, atau gunakan lokasi perangkat.',
             style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
           ),
         ],
@@ -513,10 +904,13 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     );
   }
 
-  InputDecoration _dekorasiInput({required String label, required String hint}) {
-    // Pesan galat 422 dari server tampil tepat di bawah kolomnya
-    final galat = _galatPerKolom[
-        label == 'Nama Penerima' ? 'nama_penerima' : 'alamat_penerima'];
+  InputDecoration _dekorasiInput({
+    required String label,
+    required String hint,
+    String? kunci,
+  }) {
+    // Pesan galat 422 dari server tampil tepat di bawah kolomnya.
+    final galat = kunci == null ? null : _galatPerKolom[kunci];
 
     return InputDecoration(
       labelText: label,
@@ -637,10 +1031,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             ),
             Text(
               formatRupiah(kurir.tarif),
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
             const SizedBox(width: 8),
             Icon(
@@ -649,6 +1040,218 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                   : Icons.radio_button_off_rounded,
               color: terpilih ? TemaWarna.cokelatUtama : Colors.grey,
               size: 20,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  VoucherPelanggan? get _voucherDipilih {
+    if (_voucherTerpilihId == null) return null;
+
+    for (final voucher in _voucherAktif) {
+      if (voucher.id == _voucherTerpilihId) return voucher;
+    }
+
+    return null;
+  }
+
+  /// Pratinjau diskon di klien; nilai final tetap dihitung server.
+  int _diskonPreview(RingkasanKeranjang ringkasan) {
+    final promo = _voucherDipilih?.promo;
+    if (promo == null) return 0;
+
+    return promo.perkiraanDiskon(ringkasan.subtotal);
+  }
+
+  int? _totalPreview(RingkasanKeranjang ringkasan) {
+    final ongkir = ringkasan.ongkosKirim;
+    if (ongkir == null) return null;
+
+    final total = ringkasan.subtotal + ongkir - _diskonPreview(ringkasan);
+
+    return total < 0 ? 0 : total;
+  }
+
+  Future<void> _muatVoucher() async {
+    try {
+      final katalog = await _layanan.ambilKatalogPromo();
+      if (!mounted) return;
+      setState(() {
+        _voucherAktif = katalog.voucherAktif;
+        if (_voucherTerpilihId != null &&
+            !_voucherAktif.any((voucher) => voucher.id == _voucherTerpilihId)) {
+          _voucherTerpilihId = null;
+        }
+      });
+    } catch (_) {
+      // Voucher opsional: checkout tetap berjalan tanpa voucher.
+    }
+  }
+
+  Future<void> _bukaHalamanPromo() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (context) => const HalamanPromo()));
+    if (mounted) await _muatVoucher();
+  }
+
+  Widget _kartuVoucher() {
+    final subtotal = _keranjang?.ringkasan.subtotal ?? 0;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.confirmation_number_outlined,
+                size: 20,
+                color: TemaWarna.cokelatUtama,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Voucher & Promo',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
+              TextButton(
+                onPressed: _sedangKirim ? null : _bukaHalamanPromo,
+                child: const Text('Tambah', style: TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+          if (_voucherAktif.isEmpty)
+            InkWell(
+              onTap: _sedangKirim ? null : _bukaHalamanPromo,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: TemaWarna.abuMuda,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Belum ada voucher. Klaim kode atau tukar poin di halaman Promo.',
+                  style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+                ),
+              ),
+            )
+          else ...[
+            _opsiVoucher(
+              id: null,
+              judul: 'Tanpa voucher',
+              keterangan: 'Bayar dengan harga normal',
+              terpilih: _voucherTerpilihId == null,
+              aktif: true,
+            ),
+            for (final voucher in _voucherAktif) ...[
+              const SizedBox(height: 8),
+              _opsiVoucher(
+                id: voucher.id,
+                judul: voucher.promo?.judul ?? 'Voucher MakanYuk!',
+                keterangan: _keteranganVoucher(voucher, subtotal),
+                terpilih: _voucherTerpilihId == voucher.id,
+                aktif: _voucherBolehDipakai(voucher, subtotal),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  bool _voucherBolehDipakai(VoucherPelanggan voucher, int subtotal) {
+    final promo = voucher.promo;
+    if (promo == null) return false;
+
+    return subtotal >= promo.minimalBelanja;
+  }
+
+  String _keteranganVoucher(VoucherPelanggan voucher, int subtotal) {
+    final promo = voucher.promo;
+    if (promo == null) return voucher.labelStatus;
+
+    final potongan = promo.labelDiskon.isNotEmpty
+        ? promo.labelDiskon
+        : promo.labelTipe;
+    final kode = promo.kode.isEmpty ? '' : '${promo.kode} • ';
+
+    if (!_voucherBolehDipakai(voucher, subtotal)) {
+      return '$kode$potongan • Min. ${formatRupiah(promo.minimalBelanja)}';
+    }
+
+    return '$kode$potongan';
+  }
+
+  Widget _opsiVoucher({
+    required int? id,
+    required String judul,
+    required String keterangan,
+    required bool terpilih,
+    required bool aktif,
+  }) {
+    return InkWell(
+      onTap: !aktif || _sedangKirim
+          ? null
+          : () => setState(() => _voucherTerpilihId = id),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: terpilih ? TemaWarna.kremLembut : TemaWarna.abuMuda,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: terpilih ? TemaWarna.cokelatKaramel : TemaWarna.garisAbu,
+            width: terpilih ? 1.4 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              terpilih
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
+              size: 20,
+              color: aktif
+                  ? (terpilih
+                        ? TemaWarna.cokelatKaramel
+                        : TemaWarna.teksSekunder)
+                  : TemaWarna.garisAbu,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    judul,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: aktif
+                          ? TemaWarna.teksUtama
+                          : TemaWarna.teksSekunder,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    keterangan,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: TemaWarna.teksSekunder,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -732,10 +1335,13 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               minHeight: 2,
             )
           else ...[
-            _barisRincian(
-              'Subtotal Produk',
-              formatRupiah(ringkasan.subtotal),
-            ),
+            _barisRincian('Subtotal Produk', formatRupiah(ringkasan.subtotal)),
+            if (_diskonPreview(ringkasan) > 0)
+              _barisRincian(
+                'Diskon Voucher',
+                '−${formatRupiah(_diskonPreview(ringkasan))}',
+                warnaNilai: TemaWarna.hijauBuka,
+              ),
             _barisRincian(
               'Biaya Pengiriman',
               ringkasan.ongkosKirim == null
@@ -745,9 +1351,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             const Divider(height: 20),
             _barisRincian(
               'Total Pembayaran',
-              ringkasan.total == null
+              _totalPreview(ringkasan) == null
                   ? '—'
-                  : formatRupiah(ringkasan.total!),
+                  : formatRupiah(_totalPreview(ringkasan)!),
               tebal: true,
             ),
           ],
@@ -790,8 +1396,10 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               DropdownButton<String>(
                 isExpanded: true,
                 itemHeight: null,
-                value: _daftarMetode
-                        .any((metode) => metode.kode == _metodeTerpilih)
+                value:
+                    _daftarMetode.any(
+                      (metode) => metode.kode == _metodeTerpilih,
+                    )
                     ? _metodeTerpilih
                     : _daftarMetode.first.kode,
                 underline: const SizedBox(),
@@ -834,9 +1442,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                   ),
                 ),
                 Text(
-                  ringkasan?.total == null
+                  ringkasan == null || _totalPreview(ringkasan) == null
                       ? '—'
-                      : formatRupiah(ringkasan!.total!),
+                      : formatRupiah(_totalPreview(ringkasan)!),
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -889,91 +1497,6 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                 fontWeight: tebal ? FontWeight.w800 : FontWeight.w600,
                 color: warnaNilai ??
                     (tebal ? TemaWarna.cokelatUtama : TemaWarna.teksUtama),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PetaLokasiSheet extends StatelessWidget {
-  final MapController controller;
-  final ValueNotifier<String> status;
-  final VoidCallback saatBatal;
-
-  const _PetaLokasiSheet({
-    required this.controller,
-    required this.status,
-    required this.saatBatal,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-            child: Row(
-              children: [
-                const Icon(Icons.location_on, color: Colors.brown),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ValueListenableBuilder<String>(
-                    valueListenable: status,
-                    builder: (context, text, _) => Text(
-                      text,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: saatBatal,
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Stack(
-                  children: [
-                    FlutterMap(
-                      mapController: controller,
-                      options: MapOptions(
-                        initialCenter: LatLng(-7.9666, 112.6326),
-                        initialZoom: 14,
-                      ),
-                      children: [
-                        TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.example.makanyuk',
-                        ),
-                        const MarkerLayer(
-                          markers: [
-                            Marker(
-                              point: LatLng(-7.9666, 112.6326),
-                              width: 40,
-                              height: 40,
-                              child: Icon(Icons.location_pin, color: Colors.red, size: 40),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox.shrink(),
-                  ],
-                ),
               ),
             ),
           ),
