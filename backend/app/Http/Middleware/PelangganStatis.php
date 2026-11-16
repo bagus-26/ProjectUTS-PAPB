@@ -2,10 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Pelanggan;
 use App\Support\ResponsApi;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class PelangganStatis
@@ -15,8 +15,8 @@ class PelangganStatis
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Webhook Xendit memakai header x-callback-token, bukan token pelanggan.
-        if ($request->is('api/xendit/callback')) {
+        // Endpoint publik: webhook Xendit dan login Google.
+        if ($request->is('api/xendit/callback') || $request->is('api/auth/google')) {
             return $next($request);
         }
 
@@ -26,13 +26,16 @@ class PelangganStatis
             return ResponsApi::gagal('Akses ditolak. Token pelanggan tidak valid.', 401);
         }
 
-        $pelanggan = DB::table('pelanggan')->where('token', $token)->first();
+        // Token acak disimpan sebagai hash SHA-256, bukan plaintext.
+        $pelanggan = Pelanggan::query()
+            ->where('token', hash('sha256', $token))
+            ->first();
 
         if ($pelanggan === null) {
             return ResponsApi::gagal('Akses ditolak. Token pelanggan tidak valid.', 401);
         }
 
-        $request->attributes->set('pelanggan_id', (int) $pelanggan->id);
+        $request->attributes->set('pelanggan_id', $pelanggan->id);
         $request->attributes->set('pelanggan', $pelanggan);
 
         return $next($request);

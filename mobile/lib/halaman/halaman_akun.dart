@@ -7,12 +7,16 @@ import 'package:latlong2/latlong.dart';
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_geocoding.dart';
+import '../layanan/layanan_google.dart';
 import '../layanan/layanan_lokasi.dart';
+import '../layanan/sesi_auth.dart';
+import '../model/pengguna.dart';
 import '../model/profil_pelanggan.dart';
 import '../umum/tema_warna.dart';
 import 'halaman_bantuan.dart';
 import 'halaman_notifikasi.dart';
 import 'halaman_promo.dart';
+import 'halaman_login.dart';
 
 /// Tab Profil pelanggan, mengikuti rancangan `assets/images/profil.png`.
 ///
@@ -31,6 +35,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
   final LayananApi _api = LayananApi();
 
   ProfilPelanggan? _profil;
+  Pengguna? _pengguna = SesiAuth.pengguna;
   String? _alamat;
   String? _galat;
   bool _memuat = true;
@@ -100,6 +105,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
       final terakhir = pesanan.isEmpty ? null : pesanan.first;
       setState(() {
         _profil = profil;
+        _pengguna = SesiAuth.pengguna;
         _alamat =
             LayananLokasi.alamatPengirimanPilihan ??
             terakhir?.alamatLengkap ??
@@ -585,44 +591,59 @@ class _HalamanAkunState extends State<HalamanAkun> {
     if (mounted) await _muatProfil(tampilkanMemuat: false);
   }
 
+  void _tampilkanPesan(String pesan) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(pesan)));
+  }
+
   Future<void> _keluar() async {
-    final yakin = await showDialog<bool>(
+    final konfirmasi = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Keluar dari akun?'),
         content: const Text(
-          'Aplikasi ini memakai akun demo dengan token statis. '
-          'Keluar akan membersihkan alamat pengiriman yang tersimpan di perangkat.',
+          'Anda perlu masuk kembali dengan Google untuk memesan.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: TemaWarna.merahHabis,
-            ),
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Keluar'),
           ),
         ],
       ),
     );
 
-    if (yakin != true || !mounted) return;
+    if (konfirmasi != true) return;
 
     LayananLokasi.alamatPengirimanPilihan = null;
     _alamatController.clear();
-    setState(() => _alamat = null);
-    _tampilkanPesan('Alamat lokal dibersihkan. Sesi demo tetap aktif.');
-  }
 
-  void _tampilkanPesan(String pesan) {
+    try {
+      await _api.keluarAkun();
+    } catch (_) {
+      // Token lokal tetap dihapus walau server tidak terjangkau.
+    }
+
+    await SesiAuth.hapus();
+
+    try {
+      await LayananGoogle.keluar();
+    } catch (_) {
+      // Abaikan kegagalan sign-out Google; sesi aplikasi sudah berakhir.
+    }
+
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(pesan)));
+    setState(() => _alamat = null);
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const HalamanLogin()),
+      (_) => false,
+    );
   }
 
   @override
@@ -885,22 +906,19 @@ class _HalamanAkunState extends State<HalamanAkun> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: TemaWarna.kremLembut,
-                  border: Border.all(
-                    color: TemaWarna.cokelatKaramel,
-                    width: 1.6,
-                  ),
-                ),
-                child: const Icon(
-                  Icons.person_rounded,
-                  size: 38,
-                  color: TemaWarna.cokelatPekat,
-                ),
+              CircleAvatar(
+                radius: 30,
+                backgroundColor: TemaWarna.kremTua,
+                backgroundImage: _pengguna?.avatar?.isNotEmpty == true
+                    ? NetworkImage(_pengguna!.avatar!)
+                    : null,
+                child: _pengguna?.avatar?.isNotEmpty == true
+                    ? null
+                    : const Icon(
+                        Icons.person,
+                        size: 36,
+                        color: TemaWarna.cokelatUtama,
+                      ),
               ),
               const SizedBox(width: 14),
               Expanded(

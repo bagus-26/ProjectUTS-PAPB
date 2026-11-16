@@ -78,18 +78,29 @@ flutter run -d <id-perangkat> --dart-define=API_BASE_URL=http://127.0.0.1:8000/a
 
 PRD mensyaratkan izin `INTERNET` dan `android:usesCleartextTraffic="true"` pada manifest Android utama agar koneksi HTTP lokal dapat digunakan. Pastikan konfigurasi ini ada di `mobile/android/app/src/main/AndroidManifest.xml`.
 
-Fitur alamat meminta lokasi hanya setelah pengguna menekan tombol lokasi. Aplikasi menggunakan koordinat perangkat untuk membantu mengisi alamat; lengkapi nama jalan dan patokan secara manual. Lokasi tidak dikirim ke layanan geocoding pihak ketiga. Profil tetap memakai pelanggan demo dan data alamat pesanan yang sudah ada—tidak menambah endpoint atau skema akun di luar PRD.
+Fitur alamat meminta lokasi hanya setelah pengguna menekan tombol lokasi. Aplikasi menggunakan koordinat perangkat untuk membantu mengisi alamat; lengkapi nama jalan dan patokan secara manual. Lokasi tidak dikirim ke layanan geocoding pihak ketiga. Profil, keranjang, dan riwayat pesanan mengikuti akun Google yang sedang login.
 
-## 5. Token Statis
+## 5. Autentikasi Google
 
-Kontrak API menetapkan header `Authorization: Bearer <token>`. Nilai untuk data seed tercantum di bawah.
+Aplikasi Flutter masuk dengan Google. Login pertama otomatis membuat akun pelanggan; tidak ada formulir register atau kata sandi. Server memverifikasi ID token Google (audience harus sama dengan `GOOGLE_CLIENT_ID`), lalu menerbitkan token API acak yang disimpan sebagai hash SHA-256. Logout mencabut token tersebut di server.
+
+1. Buat **OAuth Client ID tipe Web application** di Google Cloud Console dan aktifkan OAuth consent screen.
+2. Isi `backend/.env` dengan `GOOGLE_CLIENT_ID=<client-id-web>.apps.googleusercontent.com`, lalu jalankan `php artisan migrate --force`. Untuk menyegarkan token demo: `php artisan db:seed --class="Database\Seeders\PelangganSeeder" --force`.
+3. Buat **OAuth Client ID tipe Android** dengan package `com.example.projek_makanyuk` dan SHA-1 debug:
+   `keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android -keypass android`
+4. Jalankan Flutter dengan client ID web yang sama:
+   `flutter run --dart-define=GOOGLE_SERVER_CLIENT_ID=<client-id-web> --dart-define=API_BASE_URL=http://10.0.2.2:8000/api`
+
+Untuk iOS, tambahkan OAuth Client ID tipe iOS, jalankan dengan `--dart-define=GOOGLE_IOS_CLIENT_ID=<client-id-ios>`, dan daftarkan reversed client ID sebagai URL scheme di `ios/Runner/Info.plist`.
+
+Token demo dari seeder tetap berlaku untuk Swagger dan pengujian backend:
 
 | Pelanggan | Token |
 |---|---|
 | Pelanggan Uji 1 | diatur per deploy (`.env` / seeder, tidak dipublikasikan) |
 | Pelanggan Uji 2 | diatur per deploy (`.env` / seeder, tidak dipublikasikan) |
 
-Token salah atau kosong dibalas `401` dengan pembungkus yang sama.
+Token salah atau kosong dibalas `401` dengan pembungkus yang sama. Perilaku login dicakup `backend/tests/Feature/GoogleAuthTest.php` (`php artisan test --filter=GoogleAuthTest`).
 
 ## 6. Daftar Endpoint
 
@@ -97,6 +108,9 @@ Daftar berikut adalah kontrak dalam PRD Bagian 6; endpoint yang terdaftar sudah 
 
 | Metode | Jalur | Fungsi | PIC |
 |---|---|---|---|
+| POST | `/api/auth/google` | Login Google (tanpa token) | PM |
+| GET | `/api/auth/me` | Profil akun yang sedang login | PM |
+| POST | `/api/auth/logout` | Cabut token sesi | PM |
 | GET | `/api/produk` | Daftar produk (`?kategori=`, `?cari=`) | A1 |
 | GET | `/api/produk/{id}` | Rincian produk + varian | A1 |
 | POST | `/api/produk` | Tambah produk | A1 |
@@ -128,7 +142,7 @@ Dokumentasi interaktif 16 endpoint tersedia lewat Swagger UI dengan Base URL `ht
 
 1. Jalankan backend: `cd backend` lalu `php artisan serve`.
 2. Buka `http://127.0.0.1:8000/api`.
-3. Klik **Authorize**, isi token pelanggan tanpa awalan `Bearer`, lalu gunakan **Try it out** pada endpoint yang ingin dicoba.
+3. Klik **Authorize**, isi token demo dari seeder tanpa awalan `Bearer`, lalu gunakan **Try it out** pada endpoint yang ingin dicoba. Aplikasi mobile memakai token dari login Google, bukan token demo.
 4. Spesifikasi OpenAPI 3.0 dapat diakses di `http://127.0.0.1:8000/api/openapi.json` (sumber: `backend/resources/openapi/openapi.json`).
 
 ### Panel Admin

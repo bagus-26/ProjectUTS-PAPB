@@ -34,7 +34,7 @@ php artisan key:generate
 Buat basis data `FastFoodUTS` di MySQL, lalu sesuaikan konfigurasi `DB_*` di `backend/.env`. Jalankan migrasi dan seeder:
 
 ```powershell
-php artisan migrate --seed
+php artisan migrate --seedcd
 ```
 
 Biarkan terminal backend tetap terbuka:
@@ -83,8 +83,8 @@ Pilih IPv4 pada adaptor jaringan yang sedang dipakai, lalu jalankan dari folder 
 
 ```powershell
 flutter pub get
-flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://192.168.1.10:8000/api
-```
+
+```flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://192.168.1.10:8000/api
 
 Ganti `192.168.1.10` dengan IPv4 laptop yang sebenarnya dan `emulator-5554` dengan ID yang ditampilkan oleh `flutter devices`. Jika hanya ada satu perangkat, cukup jalankan:
 

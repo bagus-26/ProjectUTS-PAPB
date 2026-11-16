@@ -12,11 +12,13 @@ import '../model/kurir.dart';
 import '../model/metode_pembayaran.dart';
 import '../model/notifikasi.dart';
 import '../model/pembayaran.dart';
+import '../model/pengguna.dart';
 import '../model/pesanan.dart';
 import '../model/pesan_dukungan.dart';
 import '../model/produk.dart';
 import '../model/profil_pelanggan.dart';
 import 'galat_api.dart';
+import 'sesi_auth.dart';
 
 /// Satu-satunya kelas yang melakukan pemanggilan HTTP (PRD Bagian 7.5).
 ///
@@ -29,18 +31,16 @@ class LayananApi {
 
   static final http.Client _klien = http.Client();
 
-  /// Token statis pelanggan (keputusan D-02). Hanya disebut di sini,
-  /// sehingga penggantian ke login JWT cukup mengubah satu berkas.
-  static const String _tokenPelanggan = 'kelompok1-token-statis';
-
   Map<String, String> _header({
     bool membawaBody = false,
     String? kunciIdempoten,
   }) {
+    final token = SesiAuth.token;
+
     return {
       'Accept': 'application/json',
       if (membawaBody) 'Content-Type': 'application/json',
-      'Authorization': 'Bearer $_tokenPelanggan',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
       if (kunciIdempoten != null && kunciIdempoten.isNotEmpty)
         'X-Kunci-Idempoten': kunciIdempoten,
     };
@@ -128,7 +128,7 @@ class LayananApi {
     }
 
     if (kode == 401) {
-      throw GalatApi.aksesDitolak();
+      throw GalatApi.aksesDitolak(pesan);
     }
 
     if (kode == 404) {
@@ -180,6 +180,47 @@ class LayananApi {
     if (data is! Map) return <String, dynamic>{};
 
     return Map<String, dynamic>.from(data);
+  }
+
+  // -------------------------------------------------------------
+  // Autentikasi Google
+  // -------------------------------------------------------------
+
+  /// `POST /api/auth/google` — verifikasi ID token Google di server.
+  /// Login pertama otomatis membuat akun pelanggan.
+  Future<({String token, Pengguna pengguna})> masukDenganGoogle(
+    String idToken,
+  ) async {
+    final data = await kirim(
+      'POST',
+      '/auth/google',
+      body: {'id_token': idToken},
+    );
+
+    if (data is! Map || data['pengguna'] is! Map) {
+      throw GalatApi.umum('Respons login tidak valid.');
+    }
+
+    final pengguna = Map<String, dynamic>.from(data['pengguna'] as Map);
+    return (
+      token: data['token']?.toString() ?? '',
+      pengguna: Pengguna.fromJson(pengguna),
+    );
+  }
+
+  /// `GET /api/auth/me` — memastikan token masih berlaku.
+  Future<Pengguna> ambilProfil() async {
+    final data = await kirim('GET', '/auth/me');
+    if (data is! Map) {
+      throw GalatApi.umum('Profil akun tidak valid.');
+    }
+
+    return Pengguna.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// `POST /api/auth/logout` — mencabut token di server.
+  Future<void> keluarAkun() async {
+    await kirim('POST', '/auth/logout');
   }
 
   // -------------------------------------------------------------

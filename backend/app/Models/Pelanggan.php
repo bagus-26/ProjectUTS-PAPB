@@ -9,7 +9,15 @@ class Pelanggan extends Model
 {
     protected $table = 'pelanggan';
 
-    protected $fillable = ['nama', 'phone', 'email', 'token', 'poin'];
+    protected $fillable = [
+        'google_id',
+        'nama',
+        'phone',
+        'email',
+        'avatar',
+        'token',
+        'poin',
+    ];
 
     protected $hidden = ['token'];
 
