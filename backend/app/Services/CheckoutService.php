@@ -50,6 +50,8 @@ class CheckoutService
             );
         }
 
+        $this->pembayaranService->pastikanTerkonfigurasi($data['metode_pembayaran']);
+
         // A2-07: ulangi transaksi hingga 3 kali bila terjadi deadlock.
         $pesanan = DB::transaction(function () use ($pelangganId, $data, $kunciIdempoten): Pesanan {
             // D-10: serialisasi checkout per pelanggan.

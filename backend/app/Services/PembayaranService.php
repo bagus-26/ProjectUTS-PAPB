@@ -30,6 +30,16 @@ class PembayaranService
         return KanalXendit::mendukung($pesanan?->metodePembayaran?->kode);
     }
 
+    public function pastikanTerkonfigurasi(string $kodeMetode): void
+    {
+        if (KanalXendit::mendukung($kodeMetode) && ! $this->xendit->siap()) {
+            throw new ApiException(
+                'Pembayaran Xendit belum dikonfigurasi pada server. Atur XENDIT_SECRET_KEY terlebih dahulu.',
+                503,
+            );
+        }
+    }
+
     /**
      * Mengembalikan ringkasan pembayaran; invoice dibuat bila belum ada.
      * Kegagalan gateway tidak menggagalkan checkout yang sudah tersimpan.
@@ -54,13 +64,7 @@ class PembayaranService
             return $this->ringkasan($pesanan);
         }
 
-        if (! $this->xendit->siap()) {
-            Log::warning('Xendit belum dikonfigurasi; tautan pembayaran tidak dibuat.', [
-                'pesanan_id' => $pesanan->id,
-            ]);
-
-            return null;
-        }
+        $this->pastikanTerkonfigurasi((string) $pesanan->metodePembayaran?->kode);
 
         try {
             $invoice = $this->xendit->buatInvoice($pesanan, (string) $pesanan->metodePembayaran?->kode);
@@ -71,7 +75,10 @@ class PembayaranService
                 'respons' => $exception->respons,
             ]);
 
-            return null;
+            throw new ApiException(
+                'Gagal membuat pembayaran Xendit. Periksa Secret Key dan konfigurasi akun Xendit.',
+                502,
+            );
         }
 
         $pesanan->forceFill([
