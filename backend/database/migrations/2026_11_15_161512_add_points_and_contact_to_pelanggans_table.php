@@ -13,7 +13,6 @@ return new class extends Migration
     {
         Schema::table('pelanggan', function (Blueprint $table) {
             $table->string('phone', 30)->nullable()->after('nama');
-            $table->string('email', 120)->nullable()->after('phone');
             $table->unsignedInteger('poin')->default(0)->after('token');
         });
     }
@@ -21,7 +20,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('pelanggan', function (Blueprint $table) {
-            $table->dropColumn(['phone', 'email', 'poin']);
+            $table->dropColumn(['phone', 'poin']);
         });
     }
 };

@@ -44,7 +44,7 @@ class _HalamanSplashState extends State<HalamanSplash>
     }
 
     try {
-      final pengguna = await LayananApi().ambilProfil();
+      final pengguna = await LayananApi().ambilProfilAkun();
       await SesiAuth.perbaruiPengguna(pengguna);
       if (!mounted) return;
       _buka(const HalamanUtama());
@@ -67,9 +67,8 @@ class _HalamanSplashState extends State<HalamanSplash>
   }
 
   void _buka(Widget halaman) {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => halaman),
-    );
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute<void>(builder: (_) => halaman));
   }
 
   @override
