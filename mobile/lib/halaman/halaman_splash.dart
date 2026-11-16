@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../layanan/galat_api.dart';
+import '../layanan/layanan_api.dart';
+import '../layanan/sesi_auth.dart';
 import '../umum/tema_warna.dart';
+import 'halaman_login.dart';
 import 'halaman_utama.dart';
 
 class HalamanSplash extends StatefulWidget {
@@ -28,12 +32,44 @@ class _HalamanSplashState extends State<HalamanSplash>
   @override
   void initState() {
     super.initState();
-    _timerNavigasi = Timer(const Duration(milliseconds: 1400), () {
+    _timerNavigasi = Timer(const Duration(milliseconds: 1400), _lanjut);
+  }
+
+  Future<void> _lanjut() async {
+    if (!mounted) return;
+
+    if (!SesiAuth.sudahMasuk) {
+      _buka(const HalamanLogin());
+      return;
+    }
+
+    try {
+      final pengguna = await LayananApi().ambilProfil();
+      await SesiAuth.perbaruiPengguna(pengguna);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const HalamanUtama()),
-      );
-    });
+      _buka(const HalamanUtama());
+    } on GalatApi catch (galat) {
+      if (galat.kodeStatus == 401) {
+        await SesiAuth.hapus();
+        if (!mounted) return;
+        _buka(const HalamanLogin());
+        return;
+      }
+
+      // Server tidak terjangkau: sesi lokal tetap dipakai, galat tampil
+      // di halaman yang membutuhkan data.
+      if (!mounted) return;
+      _buka(const HalamanUtama());
+    } catch (_) {
+      if (!mounted) return;
+      _buka(const HalamanUtama());
+    }
+  }
+
+  void _buka(Widget halaman) {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => halaman),
+    );
   }
 
   @override

@@ -84,11 +84,11 @@ class GalatApi implements Exception {
     );
   }
 
-  /// Galat 401: token statis salah atau kosong (PRD Bagian 6.2).
-  /// Ditampilkan sebagai pesan umum tanpa rincian teknis.
-  factory GalatApi.aksesDitolak() {
-    return const GalatApi(
-      pesan: 'Akses ditolak. Sesi Anda tidak valid, silakan muat ulang halaman.',
+  /// Galat 401: token tidak valid atau sesi berakhir (PRD Bagian 6.2).
+  factory GalatApi.aksesDitolak([String? pesan]) {
+    return GalatApi(
+      pesan: pesan ??
+          'Akses ditolak. Sesi Anda tidak valid, silakan muat ulang halaman.',
       jenis: JenisGalat.umum,
       kodeStatus: 401,
     );
