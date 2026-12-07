@@ -604,7 +604,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Keluar dari akun?'),
         content: const Text(
-          'Anda perlu masuk kembali dengan Google untuk memesan.',
+          'Anda perlu masuk kembali untuk memesan.',
         ),
         actions: [
           TextButton(

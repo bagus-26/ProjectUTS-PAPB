@@ -12,14 +12,16 @@ class Pelanggan extends Model
     protected $fillable = [
         'google_id',
         'nama',
+        'username',
         'phone',
         'email',
+        'password',
         'avatar',
         'token',
         'poin',
     ];
 
-    protected $hidden = ['token'];
+    protected $hidden = ['token', 'password'];
 
     /**
      * @return array<string, string>
@@ -27,6 +29,7 @@ class Pelanggan extends Model
     protected function casts(): array
     {
         return [
+            'password' => 'hashed',
             'poin' => 'integer',
         ];
     }
