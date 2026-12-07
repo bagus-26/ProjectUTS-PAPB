@@ -182,8 +182,58 @@ class LayananApi {
   }
 
   // -------------------------------------------------------------
-  // Autentikasi Google
+  // Autentikasi Pelanggan (Email/Password & Google)
   // -------------------------------------------------------------
+
+  ({String token, Pengguna pengguna}) _ekstrakHasilAuth(dynamic data) {
+    if (data is! Map || data['pengguna'] is! Map) {
+      throw GalatApi.umum('Respons login tidak valid.');
+    }
+
+    final pengguna = Map<String, dynamic>.from(data['pengguna'] as Map);
+    return (
+      token: data['token']?.toString() ?? '',
+      pengguna: Pengguna.fromJson(pengguna),
+    );
+  }
+
+  /// `POST /api/auth/register` — daftar akun pelanggan baru.
+  Future<({String token, Pengguna pengguna})> daftarAkun({
+    required String nama,
+    required String email,
+    required String phone,
+    required String password,
+  }) async {
+    final data = await kirim(
+      'POST',
+      '/auth/register',
+      body: {
+        'nama': nama.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'password': password,
+      },
+    );
+
+    return _ekstrakHasilAuth(data);
+  }
+
+  /// `POST /api/auth/login` — masuk dengan username/email dan password.
+  Future<({String token, Pengguna pengguna})> masukDenganKredensial({
+    required String identitas,
+    required String password,
+  }) async {
+    final data = await kirim(
+      'POST',
+      '/auth/login',
+      body: {
+        'identitas': identitas.trim(),
+        'password': password,
+      },
+    );
+
+    return _ekstrakHasilAuth(data);
+  }
 
   /// `POST /api/auth/google` — verifikasi ID token Google di server.
   /// Login pertama otomatis membuat akun pelanggan.
@@ -196,15 +246,7 @@ class LayananApi {
       body: {'id_token': idToken},
     );
 
-    if (data is! Map || data['pengguna'] is! Map) {
-      throw GalatApi.umum('Respons login tidak valid.');
-    }
-
-    final pengguna = Map<String, dynamic>.from(data['pengguna'] as Map);
-    return (
-      token: data['token']?.toString() ?? '',
-      pengguna: Pengguna.fromJson(pengguna),
-    );
+    return _ekstrakHasilAuth(data);
   }
 
   /// `GET /api/auth/me` — memastikan token masih berlaku.
