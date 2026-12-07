@@ -23,8 +23,6 @@ Route::get('/api/openapi.json', [DokumentasiApiController::class, 'spesifikasi']
 
 Route::prefix('admin')->name('admin.')->group(function (): void {
     Route::get('login', [AuthController::class, 'tampilkanLogin'])->name('login');
-    Route::get('login/google', [GoogleAuthController::class, 'redirectToGoogle'])->name('login.google');
-    Route::get('auth/callback', [GoogleAuthController::class, 'handleCallback'])->name('auth.callback');
     Route::post('login', [AuthController::class, 'login'])
         ->middleware('throttle:6,1')
         ->name('login.proses');

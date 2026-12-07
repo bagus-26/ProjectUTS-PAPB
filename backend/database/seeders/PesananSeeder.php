@@ -17,7 +17,9 @@ class PesananSeeder extends Seeder
      */
     public function run(): void
     {
-        $pelanggan = Pelanggan::query()->where('token', 'kelompok1-token-statis')->firstOrFail();
+        $pelanggan = Pelanggan::query()
+            ->where('token', hash('sha256', 'kelompok1-token-statis'))
+            ->firstOrFail();
 
         $kurirAreaKampus = Kurir::query()->where('nama', 'Kurir Toko — Area Kampus')->firstOrFail();
         $kurirDalamKota = Kurir::query()->where('nama', 'Kurir Toko — Dalam Kota')->firstOrFail();

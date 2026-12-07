@@ -65,30 +65,32 @@ Opsi `--host=0.0.0.0` diperlukan agar HP dapat mengakses server melalui Wi-Fi.
 Jangan gunakan `php artisan migrate:fresh`, karena perintah itu menghapus isi
 database.
 
-## 3. Cari alamat Wi-Fi laptop
+## 3. Siapkan alamat Wi-Fi yang sedang dipakai
 
-Di PowerShell kedua, cari IPv4 laptop:
-
-```powershell
-ipconfig
-```
-
-Pilih **IPv4 Address** pada bagian adaptor Wi-Fi yang aktif. Jangan gunakan
-alamat `127.0.0.1`, alamat adaptor virtual seperti VMware, atau alamat dari contoh
-di panduan ini. IP laptop dapat berubah saat tersambung ke jaringan lain.
-
-Tes server dari laptop dengan mengganti `192.168.1.10` di bawah memakai IPv4
-laptop yang sebenarnya:
+Jalankan di PowerShell kedua. Perintah ini memilih IPv4 dari adaptor Wi-Fi aktif
+yang memiliki gateway, sehingga tidak mengambil alamat adaptor virtual seperti
+VMware. IP akan menyesuaikan otomatis saat laptop berpindah jaringan:
 
 ```powershell
-Invoke-WebRequest http://192.168.1.10:8000/up
+$wifi = Get-NetIPConfiguration |
+    Where-Object {
+        $_.NetAdapter.Status -eq 'Up' -and
+        $_.InterfaceAlias -match 'Wi-Fi|Wireless|WLAN' -and
+        $_.IPv4Address -and
+        $_.IPv4DefaultGateway
+    } |
+    Select-Object -First 1
+if (-not $wifi) { throw 'Adaptor Wi-Fi aktif dengan IPv4 dan gateway tidak ditemukan.' }
+$ip = [string]$wifi.IPv4Address.IPAddress
+$apiUrl = "http://${ip}:8000/api"
+$healthUrl = "http://${ip}:8000/up"
+Write-Output "Backend: $apiUrl"
+(Invoke-WebRequest -UseBasicParsing $healthUrl).StatusCode
 ```
 
-Respons HTTP 200 berarti backend aktif. Jika HP tidak dapat membuka
-`http://192.168.1.10:8000/up` di browser HP, periksa bahwa kedua perangkat
-menggunakan Wi-Fi yang sama. Pada Windows Firewall, izinkan koneksi PHP pada
-jaringan **Private** atau tambahkan aturan masuk TCP port 8000 yang dibatasi ke
-**Local subnet**. Hindari mengizinkan akses dari jaringan **Public**.
+Pastikan hasil pemeriksaan adalah `200` sebelum menjalankan aplikasi. Jika
+kampus membatasi koneksi antarperangkat Wi-Fi, gunakan alternatif USB di bagian
+kendala umum; jangan membuka port backend ke jaringan **Public**.
 
 ## 4. Jalankan aplikasi di HP
 
@@ -97,13 +99,13 @@ Di PowerShell kedua, dari folder proyek:
 ```powershell
 cd mobile
 flutter pub get
-flutter run -d e43b9732 --dart-define=API_BASE_URL=http://192.168.1.10:8000/api
+flutter run -d e43b9732 "--dart-define=API_BASE_URL=$apiUrl"
 ```
 
-Ganti `e43b9732` dengan ID HP dari `flutter devices` dan ganti IP contoh dengan
-IPv4 laptop yang ditemukan sebelumnya. Perintah ini mengompilasi, memasang, dan
-membuka aplikasi di HP. Terminal `flutter run` dapat dibiarkan aktif: tekan `r`
-untuk hot reload dan `R` untuk hot restart.
+Jalankan perintah ini pada jendela PowerShell yang sama agar `$apiUrl` tetap
+tersedia. Ganti `e43b9732` dengan ID HP dari `flutter devices`. Perintah ini
+mengompilasi, memasang, dan membuka aplikasi di HP. Terminal `flutter run` dapat
+dibiarkan aktif: tekan `r` untuk hot reload dan `R` untuk hot restart.
 
 ## 5. Buat APK debug
 
@@ -111,8 +113,11 @@ Untuk membuat APK yang bisa dipasang di HP, jalankan perintah berikut dari folde
 `mobile` dengan IP laptop yang benar:
 
 ```powershell
-flutter build apk --debug --dart-define=API_BASE_URL=http://192.168.1.10:8000/api
+flutter build apk --debug "--dart-define=API_BASE_URL=$apiUrl"
 ```
+
+Jalankan pada jendela PowerShell yang sama dengan langkah sebelumnya. Jika IP
+jaringan berubah, jalankan kembali deteksi Wi-Fi pada langkah 3 lalu build ulang.
 
 APK berada di:
 
@@ -132,7 +137,18 @@ APK debug ditujukan untuk pengujian, bukan distribusi produksi.
 - **Koneksi timeout:** pastikan backend masih berjalan, alamat IP terbaru sudah
   digunakan, kedua perangkat berada di jaringan yang sama, dan Firewall Windows
   mengizinkan TCP port 8000 pada jaringan Private.
-- **Jangan gunakan `localhost` atau `127.0.0.1` pada HP.** Alamat tersebut
+- **Wi-Fi kampus mengisolasi perangkat:** sambungkan HP lewat USB dengan USB
+  debugging aktif, lalu gunakan ADB reverse agar tidak perlu membuka port backend
+  ke jaringan kampus:
+
+  ```powershell
+  adb reverse tcp:8000 tcp:8000
+  flutter run -d e43b9732 --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
+  ```
+
+  Ganti ID perangkat sesuai hasil `flutter devices`.
+- **Jangan gunakan `localhost` atau `127.0.0.1` pada HP** kecuali setelah
+  menjalankan `adb reverse tcp:8000 tcp:8000`; tanpa ADB reverse, alamat itu
   menunjuk ke HP itu sendiri, bukan laptop backend.
 - **Respons 401 pada endpoint API:** endpoint dilindungi autentikasi; kode 401
   saat diuji tanpa autentikasi berarti server dapat dijangkau. Untuk memastikan

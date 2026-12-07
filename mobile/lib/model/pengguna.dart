@@ -1,14 +1,16 @@
-/// Data akun pelanggan hasil `GET /api/auth/me`.
+/// Data akun pelanggan hasil autentikasi dan `GET /api/auth/me`.
 class Pengguna {
   final int id;
   final String nama;
   final String? email;
+  final String? phone;
   final String? avatar;
 
   const Pengguna({
     required this.id,
     required this.nama,
     this.email,
+    this.phone,
     this.avatar,
   });
 
@@ -17,6 +19,7 @@ class Pengguna {
       id: _bilangan(json['id']),
       nama: json['nama']?.toString() ?? 'Pelanggan',
       email: json['email']?.toString(),
+      phone: json['phone']?.toString(),
       avatar: json['avatar']?.toString(),
     );
   }
@@ -25,6 +28,7 @@ class Pengguna {
     'id': id,
     'nama': nama,
     'email': email,
+    'phone': phone,
     'avatar': avatar,
   };
 }

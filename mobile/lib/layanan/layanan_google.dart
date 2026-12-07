@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../konfigurasi/konfigurasi.dart';
+import 'galat_api.dart';
+import 'layanan_api.dart';
+import 'sesi_auth.dart';
 
 class LayananGoogleException implements Exception {
   final String pesan;
@@ -56,5 +59,35 @@ class LayananGoogle {
     if (!_siap) return;
 
     await GoogleSignIn.instance.signOut();
+  }
+
+  /// Menjalankan alur login Google hingga menyimpan sesi lokal ke [SesiAuth].
+  /// Mengembalikan `null` jika berhasil, atau pesan galat ramah pengguna jika gagal.
+  static Future<String?> masukDanSimpanSesi(
+    LayananApi api, {
+    String labelAksi = 'Login',
+  }) async {
+    try {
+      final idToken = await masuk();
+      if (idToken == null || idToken.isEmpty) {
+        return 'ID token Google tidak tersedia. Periksa konfigurasi OAuth server.';
+      }
+
+      final hasil = await api.masukDenganGoogle(idToken);
+      await SesiAuth.simpan(
+        tokenBaru: hasil.token,
+        penggunaBaru: hasil.pengguna,
+      );
+      return null;
+    } on GoogleSignInException catch (galat) {
+      return '$labelAksi dengan Google gagal (kode: ${galat.code}). '
+          'Periksa konfigurasi OAuth dan coba lagi.';
+    } on GalatApi catch (galat) {
+      return galat.pesan;
+    } on LayananGoogleException catch (galat) {
+      return galat.pesan;
+    } catch (_) {
+      return '$labelAksi dengan Google gagal. Periksa sambungan dan coba lagi.';
+    }
   }
 }
