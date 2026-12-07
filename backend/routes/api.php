@@ -17,6 +17,8 @@ use App\Http\Controllers\Api\XenditCallbackController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/google', [AuthController::class, 'masukDenganGoogle'])->middleware('throttle:10,1');
+Route::post('/auth/register', [AuthController::class, 'daftar'])->middleware('throttle:10,1');
+Route::post('/auth/login', [AuthController::class, 'masuk'])->middleware('throttle:10,1');
 Route::get('/auth/me', [AuthController::class, 'profil']);
 Route::post('/auth/logout', [AuthController::class, 'keluar']);
 

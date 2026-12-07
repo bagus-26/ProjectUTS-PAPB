@@ -5,12 +5,19 @@ import 'package:flutter/material.dart';
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/sesi_auth.dart';
-import '../umum/tema_warna.dart';
-import 'halaman_login.dart';
+import '../widget/dekorasi_autentikasi.dart';
+import 'halaman_onboarding.dart';
 import 'halaman_utama.dart';
 
+/// Halaman Splash Screen 1 sesuai desain MakanYuk!.
 class HalamanSplash extends StatefulWidget {
-  const HalamanSplash({super.key});
+  /// Memungkinkan pengujian widget mengatur jeda atau melewati navigasi otomatis.
+  final Duration jedaNavigasi;
+
+  const HalamanSplash({
+    super.key,
+    this.jedaNavigasi = const Duration(milliseconds: 1600),
+  });
 
   @override
   State<HalamanSplash> createState() => _HalamanSplashState();
@@ -21,7 +28,7 @@ class _HalamanSplashState extends State<HalamanSplash>
   Timer? _timerNavigasi;
   late final AnimationController _animasi = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 650),
+    duration: const Duration(milliseconds: 600),
   )..forward();
 
   late final Animation<double> _opasitas = CurvedAnimation(
@@ -32,14 +39,14 @@ class _HalamanSplashState extends State<HalamanSplash>
   @override
   void initState() {
     super.initState();
-    _timerNavigasi = Timer(const Duration(milliseconds: 1400), _lanjut);
+    _timerNavigasi = Timer(widget.jedaNavigasi, _lanjut);
   }
 
   Future<void> _lanjut() async {
     if (!mounted) return;
 
     if (!SesiAuth.sudahMasuk) {
-      _buka(const HalamanLogin());
+      _buka(const HalamanOnboarding());
       return;
     }
 
@@ -52,7 +59,7 @@ class _HalamanSplashState extends State<HalamanSplash>
       if (galat.kodeStatus == 401) {
         await SesiAuth.hapus();
         if (!mounted) return;
-        _buka(const HalamanLogin());
+        _buka(const HalamanOnboarding());
         return;
       }
 
@@ -67,8 +74,9 @@ class _HalamanSplashState extends State<HalamanSplash>
   }
 
   void _buka(Widget halaman) {
-    Navigator.of(context)
-        .pushReplacement(MaterialPageRoute<void>(builder: (_) => halaman));
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => halaman),
+    );
   }
 
   @override
@@ -81,58 +89,49 @@ class _HalamanSplashState extends State<HalamanSplash>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaWarna.latarKrem,
-      body: Center(
-        child: FadeTransition(
-          opacity: _opasitas,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Image.asset(
-                'assets/images/splash.png',
-                width: 104,
-                height: 104,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
-                  width: 104,
-                  height: 104,
-                  decoration: const BoxDecoration(
-                    color: TemaWarna.cokelatUtama,
-                    shape: BoxShape.circle,
+      backgroundColor: Colors.white,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final lebar = constraints.maxWidth;
+          final tinggi = constraints.maxHeight;
+          final lebarLogo = (lebar * 0.56).clamp(180.0, 260.0);
+          final lebarMangkuk = (lebar * 0.94).clamp(290.0, 480.0);
+          final kiriMangkuk = lebar * 0.105;
+
+          return LatarOrnamenAutentikasi(
+            tampilkanBlobBawahKiri: true,
+            child: FadeTransition(
+              opacity: _opasitas,
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: kiriMangkuk,
+                    bottom: 0,
+                    child: IgnorePointer(
+                      child: Image.asset(
+                        'assets/images/nasi_goreng_splash.png',
+                        width: lebarMangkuk,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.restaurant_rounded,
-                    size: 56,
-                    color: Colors.white,
+                  const Positioned.fill(
+                    child: DekorasiBlobCaramelDepan(),
                   ),
-                ),
+                  Positioned(
+                    top: tinggi * 0.29,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: LogoMakanYuk(lebar: lebarLogo),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 20),
-              const Text(
-                'MakanYuk!',
-                style: TextStyle(
-                  color: TemaWarna.cokelatTua,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Menu lezat, tinggal pesan',
-                style: TextStyle(color: TemaWarna.teksSekunder, fontSize: 14),
-              ),
-              const SizedBox(height: 24),
-              const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: TemaWarna.cokelatUtama,
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

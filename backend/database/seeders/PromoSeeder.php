@@ -65,7 +65,7 @@ class PromoSeeder extends Seeder
         }
 
         $pelanggan = Pelanggan::query()
-            ->where('token', 'kelompok1-token-statis')
+            ->where('token', hash('sha256', 'kelompok1-token-statis'))
             ->first();
 
         $promoDemo = Promo::query()->where('code', 'MAKAN20')->first();

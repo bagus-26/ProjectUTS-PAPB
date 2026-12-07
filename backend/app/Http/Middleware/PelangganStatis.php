@@ -15,8 +15,11 @@ class PelangganStatis
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Endpoint publik: webhook Xendit dan login Google.
-        if ($request->is('api/xendit/callback') || $request->is('api/auth/google')) {
+        // Endpoint publik: webhook Xendit dan autentikasi pelanggan.
+        if ($request->is('api/xendit/callback')
+            || $request->is('api/auth/google')
+            || $request->is('api/auth/login')
+            || $request->is('api/auth/register')) {
             return $next($request);
         }
 
