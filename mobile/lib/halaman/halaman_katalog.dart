@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_lokasi.dart';
 import '../model/produk.dart';
+import '../pengelola/pengelola_notifikasi.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
@@ -69,16 +71,13 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   int _totalItemKeranjang = 0;
   int _subtotalKeranjang = 0;
 
-  // Jumlah notifikasi lonceng yang belum dibaca
-  int _jumlahNotifikasi = 0;
-
   @override
   void initState() {
     super.initState();
     _muatDataProduk();
     _muatStatusKeranjang();
     _muatProfilRingkas();
-    _muatJumlahNotifikasi();
+    context.read<PengelolaNotifikasi>().segarkan();
   }
 
   @override
@@ -114,22 +113,10 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   }
 
   /// Mengambil jumlah notifikasi belum dibaca untuk lencana lonceng.
-  Future<void> _muatJumlahNotifikasi() async {
-    try {
-      final daftar = await _layanan.ambilNotifikasi();
-      if (!mounted) return;
-      setState(() => _jumlahNotifikasi = daftar.jumlahBelumDibaca);
-    } catch (_) {
-      // Lencana tetap kosong bila server belum dapat dihubungi.
-    }
-  }
-
   Future<void> _bukaNotifikasi() async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (context) => const HalamanNotifikasi()),
     );
-
-    if (mounted) await _muatJumlahNotifikasi();
   }
 
   /// Produk yang boleh tampil di layar pelanggan: hanya yang stoknya tersedia.
@@ -323,7 +310,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   _muatDataProduk(tampilkanMemuat: false),
                   _muatStatusKeranjang(),
                   _muatProfilRingkas(),
-                  _muatJumlahNotifikasi(),
+                  context.read<PengelolaNotifikasi>().segarkan(),
                 ]);
               },
               child: CustomScrollView(
@@ -444,6 +431,10 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   /// Tombol lonceng dengan lencana jumlah notifikasi belum dibaca.
   Widget _bangunTombolNotifikasi() {
+    final jumlahNotifikasi = context
+        .watch<PengelolaNotifikasi>()
+        .jumlahBelumDibaca;
+
     return Material(
       color: Colors.white,
       shape: const CircleBorder(),
@@ -466,7 +457,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                 size: 22,
                 color: TemaWarna.cokelatPekat,
               ),
-              if (_jumlahNotifikasi > 0)
+              if (jumlahNotifikasi > 0)
                 Positioned(
                   top: 8,
                   right: 8,
@@ -482,7 +473,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                       border: Border.all(color: Colors.white, width: 1),
                     ),
                     child: Text(
-                      _jumlahNotifikasi > 9 ? '9+' : '$_jumlahNotifikasi',
+                      jumlahNotifikasi > 9 ? '9+' : '$jumlahNotifikasi',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 8.5,

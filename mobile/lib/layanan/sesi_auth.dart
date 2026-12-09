@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../model/pengguna.dart';
+import 'layanan_push.dart';
 
 /// Sesi login yang disimpan terenkripsi di perangkat.
 class SesiAuth {
@@ -44,6 +46,10 @@ class SesiAuth {
 
     await _penyimpanan.write(key: _kunciToken, value: tokenBaru);
     await perbaruiPengguna(penggunaBaru);
+
+    // Token push didaftarkan setelah sesi tersimpan; kegagalan tidak
+    // menggagalkan login.
+    unawaited(LayananPush.daftarkanSekarang());
   }
 
   static Future<void> perbaruiPengguna(Pengguna penggunaBaru) async {
@@ -56,6 +62,9 @@ class SesiAuth {
   }
 
   static Future<void> hapus() async {
+    // Hapus token push selagi bearer token masih ada.
+    await LayananPush.lupakanToken();
+
     token = null;
     pengguna = null;
 

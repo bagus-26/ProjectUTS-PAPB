@@ -1,7 +1,7 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 
 /// Alamat terbaca beserta titik koordinat hasil geocoding.
 class HasilGeocoding {
@@ -41,6 +41,14 @@ class LayananGeocoding {
     'Accept': 'application/json',
   };
 
+  static final Dio _klien = Dio(
+    BaseOptions(
+      connectTimeout: _batasWaktu,
+      receiveTimeout: _batasWaktu,
+      validateStatus: (_) => true,
+    ),
+  );
+
   // ---------------------------------------------------------------------------
   // Koordinat → alamat (mode otomatis)
   // ---------------------------------------------------------------------------
@@ -69,11 +77,11 @@ class LayananGeocoding {
       },
     );
 
-    final respons = await _ambil(uri);
-    if (respons == null) return null;
+    final bodi = await _ambil(uri);
+    if (bodi == null) return null;
 
     try {
-      final isi = jsonDecode(respons.body);
+      final isi = jsonDecode(bodi);
       if (isi is! Map) return null;
 
       final daftarKomponen = isi['address'];
@@ -102,9 +110,9 @@ class LayananGeocoding {
       },
     );
 
-    final respons = await _ambil(uri);
-    if (respons == null) return null;
-    return _dariPhoton(respons.body, fallbackLat: lintang, fallbackLng: bujur);
+    final bodi = await _ambil(uri);
+    if (bodi == null) return null;
+    return _dariPhoton(bodi, fallbackLat: lintang, fallbackLng: bujur);
   }
 
   // ---------------------------------------------------------------------------
@@ -142,11 +150,11 @@ class LayananGeocoding {
       },
     );
 
-    final respons = await _ambil(uri);
-    if (respons == null) return null;
+    final bodi = await _ambil(uri);
+    if (bodi == null) return null;
 
     try {
-      final isi = jsonDecode(respons.body);
+      final isi = jsonDecode(bodi);
       if (isi is! List || isi.isEmpty || isi.first is! Map) return null;
       return _dariDaftarNominatim(Map<String, dynamic>.from(isi.first as Map));
     } catch (e) {
@@ -159,9 +167,9 @@ class LayananGeocoding {
     final uri = Uri.parse('$_photon/api/')
         .replace(queryParameters: {'q': kueri, 'limit': '1'});
 
-    final respons = await _ambil(uri);
-    if (respons == null) return null;
-    return _dariPhoton(respons.body);
+    final bodi = await _ambil(uri);
+    if (bodi == null) return null;
+    return _dariPhoton(bodi);
   }
 
   HasilGeocoding? _dariDaftarNominatim(Map<String, dynamic> pertama) {
@@ -252,18 +260,24 @@ class LayananGeocoding {
   // ---------------------------------------------------------------------------
 
   /// GET dengan batas waktu; `null` + log bila gagal (offline, CORS, rate-limit).
-  Future<http.Response?> _ambil(Uri uri) async {
+  Future<String?> _ambil(Uri uri) async {
     try {
-      final respons = await http
-          .get(uri, headers: _header)
-          .timeout(_batasWaktu);
+      final respons = await _klien.get<String>(
+        uri.toString(),
+        options: Options(
+          headers: _header,
+          responseType: ResponseType.plain,
+        ),
+      );
+
       if (respons.statusCode != 200) {
         debugPrint(
           '[geocoding] HTTP ${respons.statusCode} dari ${uri.host}${uri.path}',
         );
         return null;
       }
-      return respons;
+
+      return respons.data;
     } catch (e) {
       debugPrint('[geocoding] gagal menghubungi ${uri.host}: $e');
       return null;

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CheckoutController;
+use App\Http\Controllers\Api\DeviceTokenController;
 use App\Http\Controllers\Api\KategoriController;
 use App\Http\Controllers\Api\KeranjangController;
 use App\Http\Controllers\Api\KurirController;
@@ -65,6 +66,9 @@ Route::get('/support/unread-count', [SupportController::class, 'unreadCount']);
 
 Route::get('/notifications', [NotifikasiController::class, 'index']);
 Route::post('/notifications/read', [NotifikasiController::class, 'markAllRead']);
+
+Route::post('/device-tokens', [DeviceTokenController::class, 'store'])->middleware('throttle:30,1');
+Route::delete('/device-tokens', [DeviceTokenController::class, 'destroy'])->middleware('throttle:30,1');
 
 Route::get('/profil', [ProfilController::class, 'show']);
 Route::patch('/profil', [ProfilController::class, 'update']);

@@ -41,6 +41,29 @@
         </div>
     </div>
 
+    <section class="card mb-16">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Pendapatan 7 Hari Terakhir</h2>
+                <p class="card-sub">Pesanan berstatus dibayar sampai selesai, berdasarkan tanggal pesanan dibuat.</p>
+            </div>
+            <a class="btn btn-sm btn-outline" href="{{ route('admin.pesanan.index') }}">Lihat Pesanan</a>
+        </div>
+
+        <div class="chart">
+            @foreach ($grafikPendapatan as $hari)
+                <div class="chart-col">
+                    <div class="chart-value">{{ $hari['ringkas'] }}</div>
+                    <div class="chart-bar-wrap" title="{{ $hari['label'] }} {{ $hari['tanggal'] }}: {{ $hari['rupiah'] }}">
+                        <div class="chart-bar" style="height: {{ $hari['persen'] }}%;"></div>
+                    </div>
+                    <div class="chart-label">{{ $hari['label'] }}</div>
+                    <div class="chart-date">{{ $hari['tanggal'] }}</div>
+                </div>
+            @endforeach
+        </div>
+    </section>
+
     <div class="grid two-col">
         <section class="card">
             <div class="card-header">
@@ -132,6 +155,34 @@
                         </div>
                     @endforeach
                 </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Stok Menipis</h2>
+                        <p class="card-sub">Produk aktif dengan stok 5 atau kurang.</p>
+                    </div>
+                    <a class="btn btn-sm btn-outline" href="{{ route('admin.produk.index') }}">Kelola</a>
+                </div>
+
+                @if ($stokMenipis->isEmpty())
+                    <div class="alert alert-success mb-0">
+                        <strong>Stok aman</strong>
+                        Tidak ada produk aktif yang perlu segera ditambah.
+                    </div>
+                @else
+                    <div class="info-list">
+                        @foreach ($stokMenipis as $produk)
+                            <div class="info-row">
+                                <span>{{ $produk->nama }}</span>
+                                <span class="badge {{ $produk->stok <= 0 ? 'badge-danger' : 'badge-warning' }}">
+                                    {{ $produk->stok <= 0 ? 'Habis' : $produk->stok.' tersisa' }}
+                                </span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
             </section>
         </div>
     </div>

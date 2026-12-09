@@ -3,6 +3,11 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+$hostBaca = array_values(array_filter(array_map(
+    'trim',
+    explode(',', (string) env('DB_READ_HOST', '')),
+)));
+
 return [
 
     /*
@@ -52,6 +57,12 @@ return [
             'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_USERNAME', 'root'),
             'password' => env('DB_PASSWORD', ''),
+            ...($hostBaca !== [] ? [
+                'read' => ['host' => $hostBaca],
+                'write' => ['host' => env('DB_WRITE_HOST', env('DB_HOST', '127.0.0.1'))],
+                // Baca langsung setelah tulis tetap ke master dalam request yang sama.
+                'sticky' => true,
+            ] : []),
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
