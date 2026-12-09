@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
@@ -12,6 +13,7 @@ import '../layanan/layanan_lokasi.dart';
 import '../layanan/sesi_auth.dart';
 import '../model/pengguna.dart';
 import '../model/profil_pelanggan.dart';
+import '../pengelola/pengelola_notifikasi.dart';
 import '../umum/tema_warna.dart';
 import 'halaman_bantuan.dart';
 import 'halaman_notifikasi.dart';
@@ -631,6 +633,10 @@ class _HalamanAkunState extends State<HalamanAkun> {
     }
 
     await SesiAuth.hapus();
+
+    if (mounted) {
+      context.read<PengelolaNotifikasi>().tandaiTerbaca();
+    }
 
     try {
       await LayananGoogle.keluar();

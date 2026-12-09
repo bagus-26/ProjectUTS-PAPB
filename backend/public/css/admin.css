@@ -1465,3 +1465,74 @@ tbody tr:hover {
         width: 100%;
     }
 }
+
+/* ------------------------------------------------------------- chart */
+.chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    min-height: 190px;
+    padding: 8px 4px 0;
+}
+
+.chart-col {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.chart-value {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chart-bar-wrap {
+    display: flex;
+    width: 100%;
+    max-width: 54px;
+    height: 128px;
+    align-items: flex-end;
+    overflow: hidden;
+    border-radius: 10px 10px 4px 4px;
+    background: var(--cream);
+}
+
+.chart-bar {
+    width: 100%;
+    min-height: 2px;
+    border-radius: 10px 10px 4px 4px;
+    background: linear-gradient(180deg, var(--brown-light), var(--brown));
+}
+
+.chart-label {
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.chart-date {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+@media (max-width: 640px) {
+    .chart {
+        gap: 6px;
+    }
+
+    .chart-value {
+        font-size: 8.5px;
+    }
+
+    .chart-bar-wrap {
+        height: 100px;
+    }
+}

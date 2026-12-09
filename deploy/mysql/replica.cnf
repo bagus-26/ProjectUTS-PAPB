@@ -1,0 +1,9 @@
+# /etc/mysql/mysql.conf.d/zz-replica.cnf — VPS 3
+[mysqld]
+bind-address = 10.0.0.3
+server-id = 2
+read_only = ON
+
+gtid_mode = ON
+enforce_gtid_consistency = ON
+relay_log = relay-bin

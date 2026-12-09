@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../konfigurasi/konfigurasi.dart';
 import '../model/isi_keranjang.dart';
@@ -29,31 +29,38 @@ import 'sesi_auth.dart';
 class LayananApi {
   LayananApi();
 
-  static final http.Client _klien = http.Client();
+  /// Satu klien Dio untuk semua endpoint; token dibaca ulang tiap request.
+  static final Dio _klien = Dio(
+    BaseOptions(
+      baseUrl: Konfigurasi.baseUrl,
+      connectTimeout: Konfigurasi.batasWaktu,
+      receiveTimeout: Konfigurasi.batasWaktu,
+      sendTimeout: Konfigurasi.batasWaktu,
+      // Status non-2xx tetap diproses _prosesRespons agar pesan server dipakai.
+      validateStatus: (_) => true,
+    ),
+  )..interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (opsi, penangan) {
+          final token = SesiAuth.token;
+          if (token != null && token.isNotEmpty) {
+            opsi.headers['Authorization'] = 'Bearer $token';
+          }
+          penangan.next(opsi);
+        },
+      ),
+    );
 
   Map<String, String> _header({
     bool membawaBody = false,
     String? kunciIdempoten,
   }) {
-    final token = SesiAuth.token;
-
     return {
       'Accept': 'application/json',
       if (membawaBody) 'Content-Type': 'application/json',
-      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
       if (kunciIdempoten != null && kunciIdempoten.isNotEmpty)
         'X-Kunci-Idempoten': kunciIdempoten,
     };
-  }
-
-  Uri _uri(String jalur, [Map<String, dynamic>? query]) {
-    final bersih = jalur.startsWith('/') ? jalur : '/$jalur';
-    final parameter = query == null || query.isEmpty
-        ? null
-        : query.map((kunci, nilai) => MapEntry(kunci, nilai.toString()));
-
-    return Uri.parse('${Konfigurasi.baseUrl}$bersih')
-        .replace(queryParameters: parameter);
   }
 
   /// Jalur pengiriman tunggal untuk seluruh endpoint.
@@ -64,42 +71,33 @@ class LayananApi {
     Object? body,
     String? kunciIdempoten,
   }) async {
-    final uri = _uri(jalur, query);
     final header = _header(
       membawaBody: body != null,
       kunciIdempoten: kunciIdempoten,
     );
-    final isiBody = body == null ? null : jsonEncode(body);
-    final batas = Konfigurasi.batasWaktu;
 
     try {
-      final http.Response respons;
-      switch (metode) {
-        case 'POST':
-          respons = await _klien
-              .post(uri, headers: header, body: isiBody)
-              .timeout(batas);
-        case 'PUT':
-          respons = await _klien
-              .put(uri, headers: header, body: isiBody)
-              .timeout(batas);
-        case 'PATCH':
-          respons = await _klien
-              .patch(uri, headers: header, body: isiBody)
-              .timeout(batas);
-        case 'DELETE':
-          respons = await _klien.delete(uri, headers: header).timeout(batas);
-        default:
-          respons = await _klien.get(uri, headers: header).timeout(batas);
-      }
+      final respons = await _klien.request<dynamic>(
+        jalur.startsWith('/') ? jalur : '/$jalur',
+        data: body,
+        queryParameters: query,
+        options: Options(method: metode, headers: header),
+      );
 
       return _prosesRespons(respons);
-    } on TimeoutException {
-      throw GalatApi.batasWaktu();
-    } on SocketException {
-      throw GalatApi.tidakAdaSambungan();
-    } on http.ClientException {
-      throw GalatApi.tidakAdaSambungan();
+    } on DioException catch (galat) {
+      if (galat.type == DioExceptionType.connectionTimeout ||
+          galat.type == DioExceptionType.receiveTimeout ||
+          galat.type == DioExceptionType.sendTimeout) {
+        throw GalatApi.batasWaktu();
+      }
+
+      if (galat.type == DioExceptionType.connectionError ||
+          galat.error is SocketException) {
+        throw GalatApi.tidakAdaSambungan();
+      }
+
+      throw GalatApi.umum();
     } on GalatApi {
       rethrow;
     } catch (_) {
@@ -108,18 +106,24 @@ class LayananApi {
   }
 
   /// Membaca pembungkus respons dan melempar exception bertipe (PRD Bagian 6.2).
-  dynamic _prosesRespons(http.Response respons) {
+  dynamic _prosesRespons(Response<dynamic> respons) {
     Map<String, dynamic> isi = {};
-    try {
-      final hasil = jsonDecode(respons.body);
-      if (hasil is Map<String, dynamic>) {
-        isi = hasil;
+    final data = respons.data;
+
+    if (data is Map) {
+      isi = Map<String, dynamic>.from(data);
+    } else if (data is String) {
+      try {
+        final hasil = jsonDecode(data);
+        if (hasil is Map<String, dynamic>) {
+          isi = hasil;
+        }
+      } catch (_) {
+        // Bukan JSON sah; penentuan galat tetap memakai kode status.
       }
-    } catch (_) {
-      // Bukan JSON sah; penentuan galat tetap memakai kode status.
     }
 
-    final kode = respons.statusCode;
+    final kode = respons.statusCode ?? 0;
     final pesan = isi['message']?.toString();
 
     if (kode == 200 || kode == 201) {
@@ -594,9 +598,22 @@ class LayananApi {
     return DaftarNotifikasi.fromJson(_peta(data));
   }
 
-  /// `POST /api/notifications/read` — menandai semua notifikasi terbaca.
+  /// `POST /api/notifications/read` - menandai semua notifikasi terbaca.
   Future<void> tandaiNotifikasiTerbaca() async {
     await kirim('POST', '/notifications/read');
+  }
+
+  /// `POST /api/device-tokens` - mendaftarkan token FCM perangkat ini.
+  Future<void> simpanTokenPerangkat(String token) async {
+    await kirim('POST', '/device-tokens', body: {
+      'token': token,
+      'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+    });
+  }
+
+  /// `DELETE /api/device-tokens` - berhenti mengirim push ke perangkat ini.
+  Future<void> hapusTokenPerangkat(String token) async {
+    await kirim('DELETE', '/device-tokens', body: {'token': token});
   }
 
   // -------------------------------------------------------------

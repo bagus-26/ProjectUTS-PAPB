@@ -27,6 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo('/admin/login');
 
+        if (filled($proxy = env('TRUSTED_PROXIES'))) {
+            $middleware->trustProxies(at: $proxy);
+        }
+
         $middleware->alias([
             'admin' => PastikanAdmin::class,
             'force.json' => ForceJson::class,

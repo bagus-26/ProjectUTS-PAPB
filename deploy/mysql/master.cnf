@@ -1,0 +1,10 @@
+# /etc/mysql/mysql.conf.d/zz-master.cnf — VPS 2
+[mysqld]
+bind-address = 10.0.0.2
+server-id = 1
+
+log_bin = mysql-bin
+binlog_format = ROW
+binlog_expire_logs_seconds = 604800
+gtid_mode = ON
+enforce_gtid_consistency = ON

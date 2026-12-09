@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../model/notifikasi.dart';
+import '../pengelola/pengelola_notifikasi.dart';
 import '../umum/tema_warna.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_muat.dart';
@@ -51,6 +53,8 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
       if (daftar.jumlahBelumDibaca > 0) {
         try {
           await _api.tandaiNotifikasiTerbaca();
+          if (!mounted) return;
+          context.read<PengelolaNotifikasi>().tandaiTerbaca();
         } catch (_) {
           // Lencana akan dicoba lagi pada kunjungan berikutnya.
         }
