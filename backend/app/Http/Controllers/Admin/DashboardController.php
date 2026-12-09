@@ -53,6 +53,55 @@ class DashboardController extends Controller
             ->whereIn('status', StatusPesanan::aktif())
             ->count();
 
+        $mulaiGrafik = now()->startOfDay()->subDays(6);
+
+        $pendapatanHarian = Pesanan::query()
+            ->whereIn('status', [
+                StatusPesanan::DIBAYAR,
+                StatusPesanan::DIPROSES,
+                StatusPesanan::DIKIRIM,
+                StatusPesanan::SELESAI,
+            ])
+            ->where('created_at', '>=', $mulaiGrafik)
+            ->selectRaw('DATE(created_at) as tanggal, SUM(total) as total')
+            ->groupBy('tanggal')
+            ->pluck('total', 'tanggal');
+
+        $grafikPendapatan = collect(range(0, 6))->map(function (int $selisih) use ($mulaiGrafik, $pendapatanHarian): array {
+            $tanggal = $mulaiGrafik->copy()->addDays($selisih);
+            $total = (int) ($pendapatanHarian[$tanggal->toDateString()] ?? 0);
+
+            $ringkas = match (true) {
+                $total >= 1_000_000 => 'Rp '.number_format($total / 1_000_000, 1, ',', '.').'jt',
+                $total >= 1_000 => 'Rp '.number_format($total / 1_000, 0, ',', '.').'rb',
+                default => 'Rp '.number_format($total, 0, ',', '.'),
+            };
+
+            return [
+                'label' => ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][$tanggal->dayOfWeek],
+                'tanggal' => $tanggal->format('d/m'),
+                'total' => $total,
+                'ringkas' => $ringkas,
+                'rupiah' => Uang::rupiah($total),
+            ];
+        });
+
+        $maksGrafik = max(1, (int) $grafikPendapatan->max('total'));
+
+        $grafikPendapatan = $grafikPendapatan->map(fn (array $item): array => [
+            ...$item,
+            'persen' => $item['total'] > 0
+                ? max(6, (int) round($item['total'] / $maksGrafik * 100))
+                : 0,
+        ]);
+
+        $stokMenipis = Produk::query()
+            ->where('tersedia', true)
+            ->where('stok', '<=', 5)
+            ->orderBy('stok')
+            ->limit(5)
+            ->get();
+
         return view('admin.dashboard', [
             'statistik' => $statistik,
             'pendapatan' => Uang::rupiah($statistik['pendapatan']),
@@ -60,6 +109,8 @@ class DashboardController extends Controller
             'pesananTerbaru' => $pesananTerbaru,
             'pesananAktif' => $pesananAktif,
             'statusToko' => $statusToko,
+            'grafikPendapatan' => $grafikPendapatan,
+            'stokMenipis' => $stokMenipis,
         ]);
     }
 

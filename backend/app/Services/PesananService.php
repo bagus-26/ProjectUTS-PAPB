@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\DB;
 
 class PesananService
 {
+    public function __construct(
+        private readonly NotifikasiService $notifikasiService,
+    ) {}
+
     /**
      * Mengubah status pesanan dengan state machine yang sama untuk API dan admin.
      *
@@ -59,6 +63,10 @@ class PesananService
             // PesananService; injeksi konstruktor akan membuat dependensi melingkar.
             app(PembayaranService::class)->batalkanInvoice($pesanan);
         }
+
+        // Push dikirim setelah transaksi commit; kegagalannya tidak membatalkan
+        // perubahan status yang sudah tersimpan.
+        $this->notifikasiService->statusPesanan($pesanan);
 
         return $pesanan;
     }

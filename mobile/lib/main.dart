@@ -1,14 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'halaman/halaman_splash.dart';
+import 'layanan/layanan_api.dart';
+import 'layanan/layanan_push.dart';
 import 'layanan/sesi_auth.dart';
+import 'pengelola/pengelola_notifikasi.dart';
 import 'umum/tema_warna.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SesiAuth.muat();
 
-  runApp(const AplikasiMakanYuk());
+  final pengelolaNotifikasi = PengelolaNotifikasi(LayananApi());
+  await LayananPush.inisialisasi(pengelolaNotifikasi);
+
+  runApp(
+    ChangeNotifierProvider<PengelolaNotifikasi>.value(
+      value: pengelolaNotifikasi,
+      child: const AplikasiMakanYuk(),
+    ),
+  );
 }
 
 /// Aplikasi MakanYuk! — Toko Makanan & Minuman Siap Saji (Kelompok 1).
