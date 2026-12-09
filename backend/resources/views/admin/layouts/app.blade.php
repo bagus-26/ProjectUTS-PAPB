@@ -48,6 +48,9 @@
                 <a class="nav-link {{ request()->routeIs('admin.toko.*') ? 'active' : '' }}" href="{{ route('admin.toko.index') }}">
                     <span class="nav-icon">⏱️</span> Jam Kerja
                 </a>
+                <a class="nav-link {{ request()->routeIs('admin.pengaturan*') ? 'active' : '' }}" href="{{ route('admin.pengaturan') }}">
+                    <span class="nav-icon">⚙️</span> Pengaturan
+                </a>
 
                 <span class="nav-section">Referensi</span>
                 <a class="nav-link {{ request()->routeIs('admin.referensi.*') ? 'active' : '' }}" href="{{ route('admin.referensi.index') }}">

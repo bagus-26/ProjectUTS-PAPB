@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\PengaturanController;
 use App\Http\Controllers\Admin\PesananController;
 use App\Http\Controllers\Admin\ProdukController;
 use App\Http\Controllers\Admin\PromoController;
@@ -59,5 +60,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::patch('toko/{toko}/buka', [TokoController::class, 'bukaSekarang'])->name('toko.buka');
 
         Route::get('referensi', [ReferensiController::class, 'index'])->name('referensi.index');
+
+        Route::get('pengaturan', [PengaturanController::class, 'index'])->name('pengaturan');
+        Route::put('pengaturan/akun', [PengaturanController::class, 'updateAkun'])->name('pengaturan.akun');
+        Route::put('pengaturan/sandi', [PengaturanController::class, 'updateSandi'])->name('pengaturan.sandi');
     });
 });
