@@ -47,8 +47,12 @@ VPS 2/3 membuka 80 hanya dari `10.0.166.225` dan 3306 hanya dari
 ## Alur Git (penting)
 
 Repo: `https://github.com/bagus-26/ProjectUTS-PAPB.git`, branch
-**`development`**. Semua perubahan tim di-push ke `development`, lalu server
-menariknya:
+**`development`**. Setiap push menjalankan GitHub Actions: job `Backend`
+(tes + audit) dan `Mobile` (analyze + test). Bila keduanya lulus, job
+`Deploy` SSH ke VPS 2 lalu VPS 3, reset ke commit yang diuji, dan menjalankan
+`deploy.sh` (migrasi hanya di VPS 2). Rahasia yang dibutuhkan: `VPS_SSH_KEY`.
+
+Server juga bisa menarik manual:
 
 ```bash
 # di VPS 2 dan VPS 3
