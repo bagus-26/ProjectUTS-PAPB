@@ -7,6 +7,7 @@ DIR="${1:?Alamat folder proyek wajib diisi}"
 MIGRATE="${2:-}"
 BRANCH="${DEPLOY_BRANCH:-development}"
 cd "$DIR"
+export COMPOSER_ALLOW_SUPERUSER=1
 
 if [ "${SKIP_PULL:-0}" != "1" ]; then
     git pull --ff-only origin "$BRANCH"
