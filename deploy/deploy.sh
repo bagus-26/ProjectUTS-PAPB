@@ -6,6 +6,8 @@ set -euo pipefail
 DIR="${1:?Alamat folder proyek wajib diisi}"
 MIGRATE="${2:-}"
 BRANCH="${DEPLOY_BRANCH:-development}"
+# Repo root berisi backend/; CI memanggil dengan /var/www/makanyuk.
+[ -f "$DIR/backend/artisan" ] && DIR="$DIR/backend"
 cd "$DIR"
 export COMPOSER_ALLOW_SUPERUSER=1
 
