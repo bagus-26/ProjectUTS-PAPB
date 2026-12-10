@@ -1,8 +1,8 @@
 # Toko Online Kelompok 1 — Makanan dan Minuman Siap Saji (MakanYuk!)
 
-Repositori tugas pengganti UTS mata kuliah Pemrograman Aplikasi Perangkat Bergerak (PAPB) dan Sistem Terdistribusi. Sesuai PRD Bagian 12.1, proyek terdiri atas REST API Laravel + MySQL di `backend/`, aplikasi Flutter di `mobile/`, dokumentasi di `docs/`, dan README ini.
+Repositori tugas UAS mata kuliah Pemrograman Aplikasi Perangkat Bergerak (PAPB) dan Sistem Terdistribusi. Sesuai PRD Bagian 12.1, proyek terdiri atas REST API Laravel + MySQL di `backend/`, aplikasi Flutter di `mobile/`, dokumentasi di `docs/`, dan README ini.
 
-Dokumen acuan utama: [`docs/PRD.md`](docs/PRD.md). Kontrak API v1 diringkas di [`docs/kontrak-api-v1.md`](docs/kontrak-api-v1.md).
+
 
 ## 1. Identitas Kelompok
 
@@ -40,10 +40,10 @@ php artisan key:generate
 Buat basis data di MySQL (Laragon) bila belum ada:
 
 ```sql
-CREATE DATABASE FastFoodUTS CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE fastfooduts CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-Sesuaikan `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` pada `.env`. Default proyek: MySQL Laragon, `root`, tanpa kata sandi, basis data `FastFoodUTS`.
+Sesuaikan `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` pada `.env`. Default proyek: MySQL Laragon, `root`, tanpa kata sandi, basis data `fastfooduts`.
 
 Migrasi dan seeder domain (produk, varian, kurir, metode pembayaran, toko, pelanggan, dan pesanan contoh) sudah tersedia dan dijalankan sekali:
 
