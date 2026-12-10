@@ -68,3 +68,27 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+
+  deploy:
+    name: Deploy (VPS 2 & 3)
+    needs: [backend, mobile]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/development'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Siapkan kunci SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Deploy VPS 2 (master, migrasi)
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@202.10.42.67 \
+            "cd /var/www/makanyuk && git fetch origin development && git reset --hard $GITHUB_SHA && SKIP_PULL=1 bash deploy/deploy.sh /var/www/makanyuk --migrate"
+
+      - name: Deploy VPS 3 (replica)
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@202.10.42.48 \
+            "cd /var/www/makanyuk && git fetch origin development && git reset --hard $GITHUB_SHA && SKIP_PULL=1 bash deploy/deploy.sh /var/www/makanyuk"
