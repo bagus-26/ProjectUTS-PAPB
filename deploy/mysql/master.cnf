@@ -1,10 +1,17 @@
 # /etc/mysql/mysql.conf.d/zz-master.cnf — VPS 2
+# UFW wajib membatasi 3306 hanya ke 10.0.160.0/19.
 [mysqld]
-bind-address = 10.0.0.2
-server-id = 1
+bind-address = 0.0.0.0
+server-id = 2
 
 log_bin = mysql-bin
 binlog_format = ROW
 binlog_expire_logs_seconds = 604800
 gtid_mode = ON
 enforce_gtid_consistency = ON
+
+# Jangan isi binlog_do_db/binlog_ignore_db: filter lama bisa membuat
+# CREATE DATABASE fastfooduts tidak masuk binlog.
+innodb_buffer_pool_size = 64M
+performance_schema = OFF
+max_connections = 60
