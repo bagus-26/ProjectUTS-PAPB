@@ -93,6 +93,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   Timer? _jedaGeocoding;
   Timer? _jedaOngkir;
   int _urutanGeocoding = 0;
+  int _urutanOngkir = 0;
   bool _petaSiap = false;
   LatLng? _titikPeta;
   LatLng? _targetPeta;
@@ -274,22 +275,29 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   /// `GET /keranjang?kurir_id=` ulang setelah kurir diganti, sehingga
   /// ongkos_kirim dan total **berubah mengikuti server** (D-06).
   Future<void> _segarkanRingkasan() async {
-    if (_kurirTerpilihId == null || _sedangSegarkanRingkasan) return;
+    if (_kurirTerpilihId == null) return;
 
+    // Hanya hasil permintaan terbaru yang boleh menimpa ringkasan; ketikan
+    // cepat dapat membuat dua permintaan berjalan bersamaan.
+    final urutan = ++_urutanOngkir;
     setState(() => _sedangSegarkanRingkasan = true);
     try {
       final isi = await _layanan.ambilKeranjang(
         kurirId: _kurirTerpilihId,
         tujuan: _tujuanOngkir,
       );
-      if (!mounted) return;
+      if (!mounted || urutan != _urutanOngkir) return;
       setState(() => _keranjang = isi);
     } on GalatApi catch (g) {
-      tampilkanGalat(context, g);
+      if (mounted && urutan == _urutanOngkir) tampilkanGalat(context, g);
     } catch (_) {
-      tampilkanGalat(context, GalatApi.umum());
+      if (mounted && urutan == _urutanOngkir) {
+        tampilkanGalat(context, GalatApi.umum());
+      }
     } finally {
-      if (mounted) setState(() => _sedangSegarkanRingkasan = false);
+      if (mounted && urutan == _urutanOngkir) {
+        setState(() => _sedangSegarkanRingkasan = false);
+      }
     }
   }
 
@@ -981,6 +989,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   }
 
   Widget _kartuKurir() {
+    final tujuan = _tujuanOngkir;
+    final ongkir = _keranjang?.ringkasan.ongkosKirim;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -995,10 +1006,36 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Ongkos kirim dihitung otomatis dari kota/kecamatan tujuan.',
-            style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
-          ),
+          if (_sedangSegarkanRingkasan)
+            const Row(
+              children: [
+                SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 1.5),
+                ),
+                SizedBox(width: 6),
+                Text(
+                  'Menghitung ongkir...',
+                  style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+                ),
+              ],
+            )
+          else if (ongkir != null)
+            Text(
+              'Ongkir${tujuan.isEmpty ? '' : ' ke $tujuan'}: '
+              '${formatRupiah(ongkir)}',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: TemaWarna.cokelatUtama,
+              ),
+            )
+          else
+            const Text(
+              'Lengkapi kota/kecamatan untuk menghitung ongkos kirim.',
+              style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+            ),
           const SizedBox(height: 10),
           if (_daftarKurir.isEmpty)
             const Text(
@@ -1464,6 +1501,33 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               ),
               const SizedBox(height: 8),
             ],
+            if (ringkasan?.ongkosKirim != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Ongkir',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: TemaWarna.teksSekunder,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      _sedangSegarkanRingkasan
+                          ? 'Menghitung...'
+                          : formatRupiah(ringkasan!.ongkosKirim!),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: TemaWarna.teksUtama,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Row(
               children: [
                 const Expanded(

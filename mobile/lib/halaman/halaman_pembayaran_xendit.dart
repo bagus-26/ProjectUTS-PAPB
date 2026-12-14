@@ -82,7 +82,7 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: const Text(
-          'Pembayaran Xendit',
+          'Halaman Pembayaran',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
