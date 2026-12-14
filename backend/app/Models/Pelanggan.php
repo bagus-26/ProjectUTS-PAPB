@@ -2,16 +2,51 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Pelanggan extends Model
 {
     protected $table = 'pelanggan';
 
-    protected $fillable = ['nama', 'token'];
+    protected $fillable = [
+        'google_id',
+        'nama',
+        'username',
+        'phone',
+        'email',
+        'password',
+        'avatar',
+        'token',
+        'poin',
+    ];
 
-    protected $hidden = ['token'];
+    protected $hidden = ['token', 'password'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'password' => 'hashed',
+            'poin' => 'integer',
+        ];
+    }
+
+    /**
+     * Foto unggahan disimpan sebagai path relatif; foto Google sudah berupa URL.
+     */
+    protected function avatar(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $nilai): ?string => $nilai === null || $nilai === ''
+                ? null
+                : (str_starts_with($nilai, 'http') ? $nilai : Storage::disk('public')->url($nilai)),
+        );
+    }
 
     /**
      * @return HasMany<Keranjang, $this>
@@ -27,5 +62,29 @@ class Pelanggan extends Model
     public function pesanan(): HasMany
     {
         return $this->hasMany(Pesanan::class);
+    }
+
+    /**
+     * @return HasMany<UserVoucher, $this>
+     */
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(UserVoucher::class, 'user_id');
+    }
+
+    /**
+     * @return HasMany<SupportMessage, $this>
+     */
+    public function supportMessages(): HasMany
+    {
+        return $this->hasMany(SupportMessage::class, 'user_id');
+    }
+
+    /**
+     * @return HasMany<Notifikasi, $this>
+     */
+    public function notifikasi(): HasMany
+    {
+        return $this->hasMany(Notifikasi::class, 'user_id');
     }
 }
