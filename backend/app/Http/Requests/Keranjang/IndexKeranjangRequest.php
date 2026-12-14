@@ -30,6 +30,7 @@ class IndexKeranjangRequest extends FormRequest
                 'integer',
                 Rule::exists('kurir', 'id')->where('aktif', true),
             ],
+            'tujuan' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -41,6 +42,7 @@ class IndexKeranjangRequest extends FormRequest
         return [
             'kurir_id.integer' => 'Kurir tidak valid.',
             'kurir_id.exists' => 'Kurir tidak ditemukan atau sedang tidak aktif.',
+            'tujuan.max' => 'Alamat tujuan terlalu panjang.',
         ];
     }
 }
