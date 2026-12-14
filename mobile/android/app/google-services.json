@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1008029505958",
+    "project_id": "makanyuk-11185",
+    "storage_bucket": "makanyuk-11185.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1008029505958:android:43128893f7eb685405d767",
+        "android_client_info": {
+          "package_name": "com.kelompok1.makanyuk"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBWESXra0sBadLbPS0NCpebFlvLyAgsXtY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

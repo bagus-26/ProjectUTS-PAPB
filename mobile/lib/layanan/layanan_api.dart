@@ -74,7 +74,8 @@ class LayananApi {
     String? kunciIdempoten,
   }) async {
     final header = _header(
-      membawaBody: body != null,
+      // Multipart menetapkan Content-Type sendiri, termasuk boundary.
+      membawaBody: body != null && body is! FormData,
       kunciIdempoten: kunciIdempoten,
     );
 
@@ -523,6 +524,22 @@ class LayananApi {
         'phone': phone?.trim() ?? '',
         'email': email?.trim() ?? '',
       },
+    );
+
+    return ProfilPelanggan.fromJson(_peta(data));
+  }
+
+  /// `POST /api/profil/avatar` — unggah foto profil (multipart).
+  Future<ProfilPelanggan> unggahAvatar(String path) async {
+    final data = await kirim(
+      'POST',
+      '/profil/avatar',
+      body: FormData.fromMap({
+        'avatar': await MultipartFile.fromFile(
+          path,
+          filename: path.split(Platform.pathSeparator).last,
+        ),
+      }),
     );
 
     return ProfilPelanggan.fromJson(_peta(data));

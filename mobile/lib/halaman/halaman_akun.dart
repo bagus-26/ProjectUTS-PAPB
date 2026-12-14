@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
@@ -14,6 +15,8 @@ import '../layanan/sesi_auth.dart';
 import '../model/pengguna.dart';
 import '../model/profil_pelanggan.dart';
 import '../pengelola/pengelola_notifikasi.dart';
+import '../umum/galat_ui.dart';
+import '../umum/notifikasi_atas.dart';
 import '../umum/tema_warna.dart';
 import 'halaman_bantuan.dart';
 import 'halaman_notifikasi.dart';
@@ -41,6 +44,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
   String? _alamat;
   String? _galat;
   bool _memuat = true;
+  bool _mengunggahFoto = false;
 
   final TextEditingController _alamatController = TextEditingController();
   final MapController _mapController = MapController();
@@ -246,6 +250,58 @@ class _HalamanAkunState extends State<HalamanAkun> {
       _mapController.move(titik, 16);
     } catch (_) {
       _targetPeta = titik;
+    }
+  }
+
+  /// Memilih foto dari galeri lalu mengunggahnya lewat `POST /api/profil/avatar`.
+  Future<void> _gantiFotoProfil() async {
+    if (_mengunggahFoto) return;
+
+    final gambar = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 800,
+      imageQuality: 85,
+    );
+    if (gambar == null || !mounted) return;
+
+    setState(() => _mengunggahFoto = true);
+    try {
+      final baru = await _api.unggahAvatar(gambar.path);
+      if (!mounted) return;
+
+      final pengguna = SesiAuth.pengguna;
+      if (pengguna != null) {
+        await SesiAuth.perbaruiPengguna(
+          Pengguna(
+            id: pengguna.id,
+            nama: pengguna.nama,
+            email: pengguna.email,
+            phone: pengguna.phone,
+            avatar: baru.avatar,
+          ),
+        );
+      }
+      if (!mounted) return;
+
+      setState(() {
+        _profil = baru;
+        _pengguna = SesiAuth.pengguna;
+      });
+      tampilkanNotifikasiAtas(
+        'Foto Profil Diperbarui',
+        'Foto baru berhasil disimpan.',
+      );
+    } on GalatApi catch (galat) {
+      if (mounted) tampilkanGalat(context, galat);
+    } catch (_) {
+      if (mounted) {
+        tampilkanGalat(
+          context,
+          GalatApi.umum('Foto gagal diunggah. Coba lagi.'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _mengunggahFoto = false);
     }
   }
 
@@ -605,9 +661,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Keluar dari akun?'),
-        content: const Text(
-          'Anda perlu masuk kembali untuk memesan.',
-        ),
+        content: const Text('Anda perlu masuk kembali untuk memesan.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -900,6 +954,8 @@ class _HalamanAkunState extends State<HalamanAkun> {
   }
 
   Widget _kartuIdentitas(ProfilPelanggan profil) {
+    final avatar = profil.avatar ?? _pengguna?.avatar;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
       decoration: BoxDecoration(
@@ -912,19 +968,53 @@ class _HalamanAkunState extends State<HalamanAkun> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 30,
-                backgroundColor: TemaWarna.kremTua,
-                backgroundImage: _pengguna?.avatar?.isNotEmpty == true
-                    ? NetworkImage(_pengguna!.avatar!)
-                    : null,
-                child: _pengguna?.avatar?.isNotEmpty == true
-                    ? null
-                    : const Icon(
-                        Icons.person,
-                        size: 36,
-                        color: TemaWarna.cokelatUtama,
+              GestureDetector(
+                onTap: _mengunggahFoto ? null : _gantiFotoProfil,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    CircleAvatar(
+                      radius: 30,
+                      backgroundColor: TemaWarna.kremTua,
+                      backgroundImage: avatar?.isNotEmpty == true
+                          ? NetworkImage(avatar!)
+                          : null,
+                      child: avatar?.isNotEmpty == true
+                          ? null
+                          : const Icon(
+                              Icons.person,
+                              size: 36,
+                              color: TemaWarna.cokelatUtama,
+                            ),
+                    ),
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: TemaWarna.cokelatUtama,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                        child: _mengunggahFoto
+                            ? const SizedBox(
+                                width: 12,
+                                height: 12,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.5,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.camera_alt_rounded,
+                                size: 13,
+                                color: Colors.white,
+                              ),
                       ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(

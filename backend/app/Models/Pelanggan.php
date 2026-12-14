@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Pelanggan extends Model
 {
@@ -32,6 +34,18 @@ class Pelanggan extends Model
             'password' => 'hashed',
             'poin' => 'integer',
         ];
+    }
+
+    /**
+     * Foto unggahan disimpan sebagai path relatif; foto Google sudah berupa URL.
+     */
+    protected function avatar(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $nilai): ?string => $nilai === null || $nilai === ''
+                ? null
+                : (str_starts_with($nilai, 'http') ? $nilai : Storage::disk('public')->url($nilai)),
+        );
     }
 
     /**

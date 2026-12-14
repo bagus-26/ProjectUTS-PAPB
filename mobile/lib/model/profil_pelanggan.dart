@@ -7,6 +7,7 @@ class ProfilPelanggan {
   final String nama;
   final String? phone;
   final String? email;
+  final String? avatar;
   final int poin;
   final int voucherAktif;
   final int pesanBelumDibaca;
@@ -17,6 +18,7 @@ class ProfilPelanggan {
     required this.nama,
     this.phone,
     this.email,
+    this.avatar,
     this.poin = 0,
     this.voucherAktif = 0,
     this.pesanBelumDibaca = 0,
@@ -35,6 +37,7 @@ class ProfilPelanggan {
       nama: json['nama']?.toString() ?? 'Pelanggan',
       phone: json['phone']?.toString(),
       email: json['email']?.toString(),
+      avatar: json['avatar']?.toString(),
       poin: _bilangan(json['poin']),
       voucherAktif: _bilangan(json['voucher_aktif']),
       pesanBelumDibaca: _bilangan(json['pesan_belum_dibaca']),

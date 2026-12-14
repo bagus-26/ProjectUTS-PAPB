@@ -10,6 +10,7 @@ use App\Models\UserVoucher;
 use App\Support\ResponsApi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class ProfilController extends Controller
 {
@@ -43,6 +44,30 @@ class ProfilController extends Controller
         return ResponsApi::sukses($this->payload($pelanggan->refresh()), 'Profil berhasil diperbarui');
     }
 
+    public function unggahAvatar(Request $request): JsonResponse
+    {
+        $request->validate([
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $pelanggan = Pelanggan::query()->find($this->pelangganId($request));
+
+        if ($pelanggan === null) {
+            return ResponsApi::gagal('Pelanggan tidak ditemukan.', 404);
+        }
+
+        $lama = $pelanggan->getRawOriginal('avatar');
+        $path = $request->file('avatar')->store('avatars', 'public');
+
+        if (is_string($lama) && $lama !== '' && ! str_starts_with($lama, 'http')) {
+            Storage::disk('public')->delete($lama);
+        }
+
+        $pelanggan->update(['avatar' => $path]);
+
+        return ResponsApi::sukses($this->payload($pelanggan->refresh()), 'Foto profil berhasil diperbarui');
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -69,6 +94,7 @@ class ProfilController extends Controller
             'nama' => $pelanggan->nama,
             'phone' => $pelanggan->phone,
             'email' => $pelanggan->email,
+            'avatar' => $pelanggan->avatar,
             'poin' => (int) $pelanggan->poin,
             'voucher_aktif' => $voucherAktif,
             'pesan_belum_dibaca' => $pesanBelumDibaca,
