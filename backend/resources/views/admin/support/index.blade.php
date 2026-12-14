@@ -16,7 +16,7 @@
     <section class="card">
         @if ($percakapan->isEmpty())
             <div class="empty">
-                <div class="empty-icon">💬</div>
+                <div class="empty-icon">@include('admin.partials.icon', ['nama' => 'chat'])</div>
                 <h3>Belum ada pesan pelanggan</h3>
                 <p>Pesan dari halaman Pusat Bantuan di aplikasi Flutter akan muncul di sini.</p>
             </div>

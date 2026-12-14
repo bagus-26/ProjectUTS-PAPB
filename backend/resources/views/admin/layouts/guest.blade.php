@@ -3,9 +3,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#4e342e">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('judul', 'Masuk') · MakanYuk! Admin</title>
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
+    <link rel="preload" href="{{ asset('fonts/Poppins-Regular.ttf') }}" as="font" type="font/ttf" crossorigin>
+    <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v=2">
 </head>
 <body class="auth-body">
     @yield('konten')

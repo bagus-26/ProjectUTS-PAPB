@@ -16,25 +16,25 @@
 
     <div class="grid stats">
         <div class="stat">
-            <div class="stat-icon">🧾</div>
+            <div class="stat-icon">@include('admin.partials.icon', ['nama' => 'receipt'])</div>
             <div class="stat-label">Pesanan Hari Ini</div>
             <div class="stat-value">{{ number_format($statistik['pesanan_hari_ini'], 0, ',', '.') }}</div>
             <div class="stat-hint">{{ number_format($pesananAktif, 0, ',', '.') }} pesanan masih berjalan</div>
         </div>
         <div class="stat">
-            <div class="stat-icon">⏳</div>
+            <div class="stat-icon">@include('admin.partials.icon', ['nama' => 'alert'])</div>
             <div class="stat-label">Perlu Konfirmasi</div>
             <div class="stat-value">{{ number_format($statistik['perlu_konfirmasi'], 0, ',', '.') }}</div>
             <div class="stat-hint">Menunggu ACC pembayaran admin</div>
         </div>
         <div class="stat">
-            <div class="stat-icon">💰</div>
+            <div class="stat-icon">@include('admin.partials.icon', ['nama' => 'wallet'])</div>
             <div class="stat-label">Pendapatan</div>
             <div class="stat-value" style="font-size: 22px;">{{ $pendapatan }}</div>
             <div class="stat-hint">Dari pesanan yang sudah dibayar</div>
         </div>
         <div class="stat">
-            <div class="stat-icon">🍽️</div>
+            <div class="stat-icon">@include('admin.partials.icon', ['nama' => 'package'])</div>
             <div class="stat-label">Produk Siap Jual</div>
             <div class="stat-value">{{ number_format($statistik['produk_aktif'], 0, ',', '.') }}</div>
             <div class="stat-hint">Tersedia dan stok lebih dari nol</div>
@@ -76,7 +76,7 @@
 
             @if ($pesananTerbaru->isEmpty())
                 <div class="empty">
-                    <div class="empty-icon">🧾</div>
+                    <div class="empty-icon">@include('admin.partials.icon', ['nama' => 'inbox'])</div>
                     <h3>Belum ada pesanan</h3>
                     <p>Pesanan yang dibuat dari aplikasi Flutter akan muncul di sini.</p>
                 </div>

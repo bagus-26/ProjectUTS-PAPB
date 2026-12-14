@@ -34,7 +34,7 @@
     <section class="card">
         @if ($daftar->isEmpty())
             <div class="empty">
-                <div class="empty-icon">🧾</div>
+                <div class="empty-icon">@include('admin.partials.icon', ['nama' => 'receipt'])</div>
                 <h3>Tidak ada pesanan</h3>
                 <p>Belum ada pesanan yang cocok dengan filter saat ini.</p>
             </div>
