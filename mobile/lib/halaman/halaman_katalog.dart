@@ -7,6 +7,7 @@ import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_geocoding.dart';
 import '../layanan/layanan_lokasi.dart';
+import '../layanan/sesi_auth.dart';
 import '../model/produk.dart';
 import '../pengelola/pengelola_notifikasi.dart';
 import '../umum/keadaan_muat.dart';
@@ -37,7 +38,10 @@ class HalamanKatalog extends StatefulWidget {
   /// bisa menyegarkan lencana `jumlah_item` setelah halaman keranjang ditutup.
   final Future<void> Function()? saatBukaKeranjang;
 
-  const HalamanKatalog({super.key, this.saatBukaKeranjang});
+  /// Membuka tab Profil saat avatar di top bar diketuk.
+  final VoidCallback? saatBukaAkun;
+
+  const HalamanKatalog({super.key, this.saatBukaKeranjang, this.saatBukaAkun});
 
   @override
   State<HalamanKatalog> createState() => _HalamanKatalogState();
@@ -486,17 +490,26 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   Widget _bangunAvatarPengguna() {
     final nama = _namaPengguna.trim();
     final inisial = nama.isEmpty ? 'P' : nama.characters.first.toUpperCase();
+    final avatar = SesiAuth.pengguna?.avatar;
 
-    return CircleAvatar(
-      radius: 22,
-      backgroundColor: TemaWarna.kremLembut,
-      child: Text(
-        inisial,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          color: TemaWarna.cokelatPekat,
-        ),
+    return GestureDetector(
+      onTap: widget.saatBukaAkun,
+      child: CircleAvatar(
+        radius: 22,
+        backgroundColor: TemaWarna.kremLembut,
+        backgroundImage: avatar?.isNotEmpty == true
+            ? NetworkImage(avatar!)
+            : null,
+        child: avatar?.isNotEmpty == true
+            ? null
+            : Text(
+                inisial,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: TemaWarna.cokelatPekat,
+                ),
+              ),
       ),
     );
   }
