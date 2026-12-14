@@ -25,7 +25,7 @@
             <span class="tag">v1.0</span>
             <span class="base">
                 <span>Base URL</span>
-                <code>127.0.0.1:8000/api</code>
+                <code>{{ url('/api') }}</code>
             </span>
             <a class="top__link" href="/api/openapi.json">OpenAPI 3.0</a>
         </div>
