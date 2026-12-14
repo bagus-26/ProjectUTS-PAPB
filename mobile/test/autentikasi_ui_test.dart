@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:projek_makanyuk/halaman/halaman_daftar.dart';
+import 'package:projek_makanyuk/halaman/halaman_login.dart';
+import 'package:projek_makanyuk/halaman/halaman_onboarding.dart';
+import 'package:projek_makanyuk/halaman/halaman_splash.dart';
+import 'package:projek_makanyuk/widget/dekorasi_autentikasi.dart';
+
+Widget _bungkusAplikasi(Widget child) {
+  return MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: child,
+  );
+}
+
+void main() {
+  testWidgets('Splash screen berpindah ke OnBoarding saat belum login', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _bungkusAplikasi(
+        const HalamanSplash(jedaNavigasi: Duration(milliseconds: 50)),
+      ),
+    );
+
+    expect(find.byType(LogoMakanYuk), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HalamanOnboarding), findsOneWidget);
+    expect(find.textContaining('Pesan Makanan'), findsOneWidget);
+  });
+
+  testWidgets('Alur OnBoarding 1 -> OnBoarding 2 -> Login berjalan lancar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_bungkusAplikasi(const HalamanOnboarding()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pesan Makanan\nJadi Lebih Mudah!'), findsOneWidget);
+    expect(find.text('Lanjut'), findsOneWidget);
+
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pengantaran\nCepat & Aman!'), findsOneWidget);
+
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HalamanLogin), findsOneWidget);
+    expect(find.text('Login dengan Google'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Login screen menampilkan semua elemen, validasi kosong, dan navigasi ke Daftar',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(_bungkusAplikasi(const HalamanLogin()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Username / Email'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Login'), findsOneWidget);
+      expect(find.text('atau'), findsOneWidget);
+      expect(find.text('Login dengan Google'), findsOneWidget);
+      expect(find.textContaining('Belum punya akun?'), findsOneWidget);
+
+      // Uji toggle sembunyikan password
+      final fieldPassword = tester.widget<TextField>(
+        find.byType(TextField).last,
+      );
+      expect(fieldPassword.obscureText, isTrue);
+
+      await tester.tap(find.byIcon(Icons.visibility_off_outlined));
+      await tester.pump();
+      final fieldSetelahToggle = tester.widget<TextField>(
+        find.byType(TextField).last,
+      );
+      expect(fieldSetelahToggle.obscureText, isFalse);
+
+      // Uji validasi kosong
+      await tester.tap(find.text('Login'));
+      await tester.pump();
+      expect(find.text('Username atau email wajib diisi.'), findsOneWidget);
+      expect(find.text('Password wajib diisi.'), findsOneWidget);
+
+      // Navigasi ke Daftar Akun
+      await tester.tap(find.textContaining('Daftar di sini'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HalamanDaftar), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Daftar Akun menampilkan 4 input, validasi, dan kembali ke Login',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(_bungkusAplikasi(const HalamanLogin()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.textContaining('Daftar di sini'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Daftar Akun'), findsOneWidget);
+      expect(find.text('Nama Lengkap'), findsOneWidget);
+      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Nomor Handphone'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Daftar'), findsOneWidget);
+      expect(find.text('atau daftar dengan'), findsOneWidget);
+      expect(find.byType(IkonGoogle), findsOneWidget);
+
+      await tester.tap(find.text('Daftar'));
+      await tester.pump();
+      expect(find.text('Nama lengkap minimal 3 karakter.'), findsOneWidget);
+      expect(find.text('Masukkan alamat email yang valid.'), findsOneWidget);
+      expect(find.text('Nomor handphone minimal 8 digit.'), findsOneWidget);
+      expect(find.text('Password minimal 6 karakter.'), findsOneWidget);
+
+      await tester.tap(find.textContaining('Login di sini'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HalamanLogin), findsOneWidget);
+    },
+  );
+}

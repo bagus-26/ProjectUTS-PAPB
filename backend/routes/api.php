@@ -1,16 +1,35 @@
 <?php
 
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CheckoutController;
+use App\Http\Controllers\Api\DeviceTokenController;
 use App\Http\Controllers\Api\KategoriController;
 use App\Http\Controllers\Api\KeranjangController;
 use App\Http\Controllers\Api\KurirController;
 use App\Http\Controllers\Api\MetodePembayaranController;
+use App\Http\Controllers\Api\NotifikasiController;
+use App\Http\Controllers\Api\PembayaranController;
 use App\Http\Controllers\Api\PesananController;
 use App\Http\Controllers\Api\ProdukController;
+use App\Http\Controllers\Api\ProfilController;
+use App\Http\Controllers\Api\PromoController;
+use App\Http\Controllers\Api\SupportController;
+use App\Http\Controllers\Api\XenditCallbackController;
 use Illuminate\Support\Facades\Route;
 
+Route::post('/auth/google', [AuthController::class, 'masukDenganGoogle'])->middleware('throttle:10,1');
+Route::post('/auth/register', [AuthController::class, 'daftar'])->middleware('throttle:10,1');
+Route::post('/auth/login', [AuthController::class, 'masuk'])->middleware('throttle:10,1');
+Route::get('/auth/me', [AuthController::class, 'profil']);
+Route::post('/auth/logout', [AuthController::class, 'keluar']);
+
+// Katalog menu: endpoint utama dan alias /menus untuk klien baru.
 Route::get('/produk', [ProdukController::class, 'index']);
+Route::get('/menus', [ProdukController::class, 'index']);
+Route::get('/admin/menus', [ProdukController::class, 'adminIndex']);
+Route::patch('/admin/menus/{id}/stock', [ProdukController::class, 'ubahStok']);
 Route::get('/produk/{id}', [ProdukController::class, 'show']);
+Route::get('/menus/{id}', [ProdukController::class, 'show']);
 Route::post('/produk', [ProdukController::class, 'store']);
 Route::put('/produk/{id}', [ProdukController::class, 'update']);
 Route::delete('/produk/{id}', [ProdukController::class, 'destroy']);
@@ -26,7 +45,32 @@ Route::get('/kurir', [KurirController::class, 'index']);
 Route::get('/metode-pembayaran', [MetodePembayaranController::class, 'index']);
 
 Route::post('/checkout', [CheckoutController::class, 'store']);
+Route::post('/orders', [CheckoutController::class, 'store']);
+
+Route::post('/xendit/callback', [XenditCallbackController::class, 'store']);
 
 Route::get('/pesanan', [PesananController::class, 'index']);
+Route::get('/orders', [PesananController::class, 'index']);
 Route::get('/pesanan/{id}', [PesananController::class, 'show']);
+Route::get('/orders/{id}', [PesananController::class, 'show']);
+Route::post('/pesanan/{id}/pembayaran', [PembayaranController::class, 'store']);
 Route::patch('/pesanan/{id}/status', [PesananController::class, 'ubahStatus']);
+
+Route::get('/promos', [PromoController::class, 'index']);
+Route::post('/promos/redeem-code', [PromoController::class, 'redeemCode']);
+Route::post('/promos/redeem-point', [PromoController::class, 'redeemPoint']);
+
+Route::get('/support/messages', [SupportController::class, 'index']);
+Route::post('/support/messages', [SupportController::class, 'store']);
+Route::get('/support/unread-count', [SupportController::class, 'unreadCount']);
+
+Route::get('/notifications', [NotifikasiController::class, 'index']);
+Route::post('/notifications/read', [NotifikasiController::class, 'markAllRead']);
+
+Route::post('/device-tokens', [DeviceTokenController::class, 'store'])->middleware('throttle:30,1');
+Route::delete('/device-tokens', [DeviceTokenController::class, 'destroy'])->middleware('throttle:30,1');
+
+Route::get('/profil', [ProfilController::class, 'show']);
+Route::patch('/profil', [ProfilController::class, 'update']);
+Route::post('/profil/avatar', [ProfilController::class, 'unggahAvatar'])->middleware('throttle:20,1');
+Route::get('/pelanggan/profil', [ProfilController::class, 'show']);

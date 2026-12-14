@@ -42,11 +42,10 @@ class GalatApi implements Exception {
     this.data,
   });
 
-  /// Galat ketika koneksi internet terputus atau backend tidak menyala
+  /// Galat ketika koneksi internet terputus atau server tidak dapat dihubungi.
   factory GalatApi.tidakAdaSambungan([String? pesanTambahan]) {
     return GalatApi(
-      pesan: pesanTambahan ??
-          'Sambungan ke server gagal. Pastikan jaringan internet aktif dan server backend berjalan.',
+      pesan: pesanTambahan ?? 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda, lalu coba lagi.',
       jenis: JenisGalat.tidakAdaSambungan,
     );
   }
@@ -54,8 +53,7 @@ class GalatApi implements Exception {
   /// Galat ketika permintaan melebihi batas waktu (10 detik)
   factory GalatApi.batasWaktu() {
     return const GalatApi(
-      pesan:
-          'Server tidak membalas dalam batas waktu yang ditentukan. Silakan periksa jaringan dan coba lagi.',
+      pesan: 'Server membutuhkan waktu terlalu lama untuk merespons. Periksa koneksi internet Anda, lalu coba lagi.',
       jenis: JenisGalat.batasWaktu,
       kodeStatus: 408,
     );
@@ -84,11 +82,12 @@ class GalatApi implements Exception {
     );
   }
 
-  /// Galat 401: token statis salah atau kosong (PRD Bagian 6.2).
-  /// Ditampilkan sebagai pesan umum tanpa rincian teknis.
-  factory GalatApi.aksesDitolak() {
-    return const GalatApi(
-      pesan: 'Akses ditolak. Sesi Anda tidak valid, silakan muat ulang halaman.',
+  /// Galat 401: token tidak valid atau sesi berakhir (PRD Bagian 6.2).
+  factory GalatApi.aksesDitolak([String? pesan]) {
+    return GalatApi(
+      pesan:
+          pesan ??
+          'Akses ditolak. Sesi Anda tidak valid, silakan masuk kembali.',
       jenis: JenisGalat.umum,
       kodeStatus: 401,
     );
@@ -97,8 +96,7 @@ class GalatApi implements Exception {
   /// Galat server internal 500 (tanpa membocorkan jejak debug / stack trace)
   factory GalatApi.galatServer([String? pesan]) {
     return GalatApi(
-      pesan: pesan ??
-          'Terjadi masalah pada server. Tim kami sedang menanganinya, silakan coba lagi.',
+      pesan: pesan ?? 'Terjadi masalah pada server. Tim kami sedang menanganinya, silakan coba lagi.',
       jenis: JenisGalat.galatServer,
       kodeStatus: 500,
     );
@@ -124,4 +122,3 @@ class GalatApi implements Exception {
   @override
   String toString() => pesan;
 }
-

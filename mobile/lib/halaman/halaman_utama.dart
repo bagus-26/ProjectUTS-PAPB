@@ -41,6 +41,7 @@ class _HalamanUtamaState extends State<HalamanUtama> {
     final List<Widget> halaman = [
       HalamanKatalog(
         saatBukaKeranjang: _bukaKeranjang,
+        saatBukaAkun: () => _pindahKeTab(3),
       ),
       HalamanRiwayatPesanan(
         saatPilihMenu: () => _pindahKeTab(0),
@@ -50,6 +51,7 @@ class _HalamanUtamaState extends State<HalamanUtama> {
     ];
 
     return Scaffold(
+      backgroundColor: Colors.white,
       body: IndexedStack(
         index: _indeks,
         children: halaman,

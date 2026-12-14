@@ -54,7 +54,7 @@ class PesananController extends Controller
 
     public function show(Pesanan $pesanan): View
     {
-        $pesanan->load(['pelanggan', 'kurir', 'metodePembayaran', 'detail']);
+        $pesanan->load(['pelanggan', 'kurir', 'metodePembayaran', 'detail', 'voucher.promo']);
 
         return view('admin.pesanan.show', [
             'pesanan' => $pesanan,
@@ -71,6 +71,20 @@ class PesananController extends Controller
         try {
             $pesananService->ubahStatus($pesanan->id, $data['status']);
         } catch (ApiException $exception) {
+            if (
+                is_array($exception->data)
+                && ($exception->data['status_sekarang'] ?? null) === $data['status']
+            ) {
+                return redirect()->back()->with(
+                    'sukses',
+                    sprintf(
+                        'Status pesanan %s sudah berstatus %s.',
+                        $pesanan->nomor_pesanan,
+                        StatusPesanan::label($data['status']),
+                    ),
+                );
+            }
+
             return redirect()->back()->with('galat', $exception->getMessage());
         }
 

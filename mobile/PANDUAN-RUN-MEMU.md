@@ -37,6 +37,18 @@ Buat basis data `FastFoodUTS` di MySQL, lalu sesuaikan konfigurasi `DB_*` di `ba
 php artisan migrate --seed
 ```
 
+Jika memakai basis data lama yang sudah berisi pesanan, periksa migrasi yang
+masih berstatus pending sebelum menjalankan perintah tersebut. Migrasi
+`2026_11_14_132623_hapus_metode_pembayaran_tunai_dan_transfer.php` menghapus
+pesanan yang memakai metode pembayaran lama dan tidak dapat memulihkannya saat
+rollback.
+
+Untuk membuat invoice Xendit, isi `XENDIT_SECRET_KEY` di `backend/.env` dengan
+Secret Key dari mode Test atau Live yang sesuai. Isi `XENDIT_CALLBACK_TOKEN`
+agar webhook pembayaran dapat diverifikasi. Jangan kirim atau commit kedua nilai
+ini. Setelah mengubahnya, jalankan `php artisan config:clear` dan mulai ulang
+server backend.
+
 Biarkan terminal backend tetap terbuka:
 
 ```powershell
@@ -83,8 +95,8 @@ Pilih IPv4 pada adaptor jaringan yang sedang dipakai, lalu jalankan dari folder 
 
 ```powershell
 flutter pub get
-flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://192.168.1.10:8000/api
-```
+
+```flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://192.168.1.10:8000/api
 
 Ganti `192.168.1.10` dengan IPv4 laptop yang sebenarnya dan `emulator-5554` dengan ID yang ditampilkan oleh `flutter devices`. Jika hanya ada satu perangkat, cukup jalankan:
 

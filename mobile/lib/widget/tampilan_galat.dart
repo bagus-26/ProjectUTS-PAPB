@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../layanan/galat_api.dart';
 import '../umum/tema_warna.dart';
 
@@ -23,38 +24,37 @@ class TampilanGalat extends StatelessWidget {
     // Menentukan ikon dan judul spesifik berdasarkan jenis galat
     final (IconData ikon, String judul, String deskripsi) = switch (jenis) {
       JenisGalat.tidakAdaSambungan => (
-          Icons.wifi_off_rounded,
-          'Tidak Ada Sambungan',
-          galat?.pesan ??
-              'Koneksi ke server gagal. Pastikan jaringan aktif atau server Laravel telah dinyalakan.'
-        ),
+        Icons.wifi_off_rounded,
+        'Tidak Ada Sambungan',
+        galat?.pesan ?? 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda, lalu coba lagi.',
+      ),
       JenisGalat.batasWaktu => (
-          Icons.timer_off_outlined,
-          'Batas Waktu Terlampaui',
-          galat?.pesan ??
-              'Server tidak membalas dalam 10 detik. Silakan periksa jaringan dan coba lagi.'
-        ),
+        Icons.timer_off_outlined,
+        'Batas Waktu Terlampaui',
+        galat?.pesan ?? 'Server membutuhkan waktu terlalu lama untuk merespons. Periksa koneksi internet Anda, lalu coba lagi.',
+      ),
       JenisGalat.validasi => (
-          Icons.error_outline_rounded,
-          'Validasi Gagal',
-          galat?.pesan ?? 'Data yang dikirim tidak lengkap atau tidak sesuai.'
-        ),
+        Icons.error_outline_rounded,
+        'Validasi Gagal',
+        galat?.pesan ?? 'Data yang dikirim tidak lengkap atau tidak sesuai.',
+      ),
       JenisGalat.bentrok => (
-          Icons.warning_amber_rounded,
-          'Permintaan Ditolak',
-          galat?.pesan ??
-              'Permintaan bertentangan dengan kondisi server (misalnya stok telah habis).'
-        ),
+        Icons.warning_amber_rounded,
+        'Permintaan Ditolak',
+        galat?.pesan ?? 'Permintaan bertentangan dengan kondisi server (misalnya stok telah habis).',
+      ),
       JenisGalat.galatServer => (
-          Icons.dns_rounded,
-          'Gangguan Server',
-          'Terjadi masalah pada server. Tim kami sedang menanganinya, silakan coba beberapa saat lagi.'
-        ),
+        Icons.dns_rounded,
+        'Gangguan Server',
+        'Terjadi masalah pada server. Tim kami sedang menanganinya, silakan coba beberapa saat lagi.',
+      ),
       _ => (
-          Icons.cloud_off_rounded,
-          'Gagal Memuat Data',
-          pesanKustom ?? galat?.pesan ?? 'Terjadi kesalahan sistem yang tidak terduga.'
-        ),
+        Icons.cloud_off_rounded,
+        'Gagal Memuat Data',
+        pesanKustom ??
+            galat?.pesan ??
+            'Terjadi kesalahan sistem yang tidak terduga.',
+      ),
     };
 
     return Center(
@@ -70,11 +70,7 @@ class TampilanGalat extends StatelessWidget {
                 color: Colors.red.shade50,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                ikon,
-                size: 46,
-                color: TemaWarna.merahHabis,
-              ),
+              child: Icon(ikon, size: 46, color: TemaWarna.merahHabis),
             ),
             const SizedBox(height: 24),
             Text(
@@ -102,7 +98,10 @@ class TampilanGalat extends StatelessWidget {
                 onPressed: saatCobaLagi,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: TemaWarna.cokelatUtama,
-                  side: const BorderSide(color: TemaWarna.cokelatUtama, width: 1.5),
+                  side: const BorderSide(
+                    color: TemaWarna.cokelatUtama,
+                    width: 1.5,
+                  ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,
                     vertical: 14,
@@ -114,10 +113,7 @@ class TampilanGalat extends StatelessWidget {
                 icon: const Icon(Icons.refresh_rounded, size: 20),
                 label: const Text(
                   'Coba Lagi',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -127,4 +123,3 @@ class TampilanGalat extends StatelessWidget {
     );
   }
 }
-

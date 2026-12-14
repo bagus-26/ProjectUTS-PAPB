@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
@@ -9,19 +10,23 @@ import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
 import '../umum/galat_ui.dart';
+import '../umum/notifikasi_atas.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
 import '../widget/tombol_utama.dart';
 import '../widget/gambar_menu.dart';
+import 'halaman_pembayaran_xendit.dart';
 import 'halaman_riwayat_pesanan.dart';
 import 'halaman_utama.dart';
 
 /// Halaman Rincian Pesanan (`HalamanRincianPesanan` pada PRD 7.1).
 ///
 /// * `GET /pesanan/{id}` — nomor, status, item + harga saat beli, total, metode.
-/// * `PATCH /pesanan/{id}/status` — tombol **Bayar (simulasi)** mengirim
-///   `menunggu_konfirmasi`; tombol terima mengirim `selesai` (PRD Bagian 6.7).
+/// * `PATCH /pesanan/{id}/status` — tombol terima mengirim `selesai`
+///   (PRD Bagian 6.7); tombol **Batalkan Pesanan** mengirim `dibatalkan`
+///   (stok dikembalikan dan invoice Xendit yang belum dibayar dimatikan oleh
+///   server).
 /// * Setelah aksi final → Katalog dengan tumpukan dibersihkan
 ///   (`pushAndRemoveUntil`).
 class HalamanDetailPesanan extends StatefulWidget {
@@ -42,6 +47,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
   GalatApi? _galat;
 
   bool _sedangMengirim = false;
+  bool _sedangMenyiapkanPembayaran = false;
   Timer? _timerPembaruan;
 
   @override
@@ -71,6 +77,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
       // Abaikan galat polling agar tidak mengganggu UI.
     }
   }
+
   Future<void> _muatRincian() async {
     setState(() {
       _keadaan = KeadaanMuat.memuat;
@@ -117,20 +124,147 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
 
       if (statusTujuan == 'selesai') _tampilkanKonfirmasiDiterima();
     } on GalatApi catch (g) {
+      if (!mounted) return;
       tampilkanGalat(context, g);
       // Segarkan agar layar konsisten dengan keadaan server
       await _muatRincian();
     } catch (_) {
+      if (!mounted) return;
       tampilkanGalat(context, GalatApi.umum());
     } finally {
       if (mounted) setState(() => _sedangMengirim = false);
     }
   }
 
-  /// Bayar simulasi: `menunggu_pembayaran` → `menunggu_konfirmasi` (A5-04).
-  void _bayarSimulasi() => _ubahStatus('menunggu_konfirmasi');
+  /// Membatalkan pesanan setelah pelanggan menyetujui dialog konfirmasi.
+  /// Server mengembalikan stok dan mengedaluwarsakan invoice Xendit.
+  Future<void> _batalkanPesanan() async {
+    final pesanan = _pesanan;
+    if (pesanan == null || _sedangMengirim) return;
+
+    final setuju = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Batalkan Pesanan?'),
+        content: const Text(
+          'Pesanan ini akan dibatalkan dan stok menu dikembalikan ke toko. '
+          'Tautan pembayaran yang belum dibayar juga tidak akan berlaku lagi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Kembali'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: TemaWarna.merahHabis),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Ya, Batalkan'),
+          ),
+        ],
+      ),
+    );
+
+    if (setuju != true || !mounted) return;
+
+    await _ubahStatus('dibatalkan');
+
+    if (!mounted || _pesanan?.status != 'dibatalkan') return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Pesanan berhasil dibatalkan.')),
+    );
+  }
+
+  /// Membuka halaman pembayaran Xendit di dalam aplikasi (WebView). Bila
+  /// tautan belum ada atau sudah kedaluwarsa, server diminta membuat invoice
+  /// baru lebih dulu.
+  Future<void> _bayarXendit() async {
+    final pesanan = _pesanan;
+    if (pesanan == null || _sedangMenyiapkanPembayaran) return;
+
+    setState(() => _sedangMenyiapkanPembayaran = true);
+
+    try {
+      var tautan = pesanan.pembayaran?.invoiceUrl;
+
+      if (tautan == null || tautan.isEmpty) {
+        final pembayaran = await _layanan.buatPembayaran(pesanan.id);
+        tautan = pembayaran.invoiceUrl;
+      }
+
+      if (tautan == null || tautan.isEmpty) {
+        throw GalatApi.umum('Tautan pembayaran tidak tersedia.');
+      }
+
+      if (!mounted) return;
+
+      final hasil = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (context) => HalamanPembayaranXendit(invoiceUrl: tautan!),
+        ),
+      );
+
+      if (!mounted) return;
+      await _muatRincianSenyap();
+
+      if (!mounted) return;
+      if (hasil == true) {
+        tampilkanNotifikasiAtas(
+          'Pembayaran Selesai',
+          'Status pesanan diperbarui otomatis setelah pembayaran diterima.',
+        );
+      } else if (hasil == false) {
+        tampilkanNotifikasiAtas(
+          'Pembayaran Belum Selesai',
+          'Silakan coba lagi atau pilih metode pembayaran lain.',
+        );
+      }
+    } on GalatApi catch (g) {
+      if (mounted) tampilkanGalat(context, g);
+    } catch (_) {
+      if (mounted) {
+        tampilkanGalat(
+          context,
+          GalatApi.umum('Halaman pembayaran tidak dapat dibuka.'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sedangMenyiapkanPembayaran = false);
+    }
+  }
 
   void _konfirmasiDiterima() => _ubahStatus('selesai');
+
+  /// Membuka titik pengiriman di aplikasi Google Maps perangkat.
+  Future<void> _bukaMaps(Pesanan pesanan) async {
+    if (!pesanan.punyaKoordinat) return;
+
+    final tautan = Uri.parse(
+      'https://www.google.com/maps?q=${pesanan.latitude},${pesanan.longitude}',
+    );
+
+    try {
+      final dibuka = await launchUrl(
+        tautan,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!dibuka && mounted) {
+        tampilkanGalat(
+          context,
+          GalatApi.umum('Google Maps tidak dapat dibuka.'),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        tampilkanGalat(
+          context,
+          GalatApi.umum('Google Maps tidak dapat dibuka.'),
+        );
+      }
+    }
+  }
 
   /// Kembali ke Katalog dengan tumpukan rute dibersihkan (PRD 7.1).
   void _keKatalog() {
@@ -172,8 +306,11 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 color: TemaWarna.cokelatUtama,
                 shape: BoxShape.circle,
               ),
-              child:
-                  const Icon(Icons.check_rounded, color: Colors.white, size: 36),
+              child: const Icon(
+                Icons.check_rounded,
+                color: Colors.white,
+                size: 36,
+              ),
             ),
             const SizedBox(height: 16),
             const Text(
@@ -272,16 +409,14 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
         return const TampilanMuat(pesan: 'Memuat rincian pesanan...');
 
       case KeadaanMuat.galat:
-        return TampilanGalat(
-          galat: _galat,
-          saatCobaLagi: _muatRincian,
-        );
+        return TampilanGalat(galat: _galat, saatCobaLagi: _muatRincian);
 
       case KeadaanMuat.kosong:
         return TampilanKosong(
           ikon: Icons.receipt_long_outlined,
           judul: 'Pesanan Tidak Ditemukan',
-          pesan: _galat?.pesan ??
+          pesan:
+              _galat?.pesan ??
               'Pesanan yang kamu cari tidak ada atau sudah dihapus.',
           teksAksi: 'Lihat Riwayat Pesanan',
           saatAksiDitekan: _keRiwayat,
@@ -344,7 +479,12 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                   children: [
                     for (var i = 0; i < 4; i++)
                       _StepItem(
-                        label: const ['Dibuat', 'Diracik', 'Dikirim', 'Selesai'][i],
+                        label: const [
+                          'Dibuat',
+                          'Diracik',
+                          'Dikirim',
+                          'Selesai',
+                        ][i],
                         selesai: i < langkah || pesanan.status == 'selesai',
                         aktif: i == langkah && pesanan.status != 'selesai',
                       ),
@@ -356,7 +496,80 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
 
         const SizedBox(height: 14),
 
-        // 2. Info kurir (bila server mengirimkannya)
+        // 2. Alamat pengiriman (label, penerima, WhatsApp, patokan, Maps)
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_outlined,
+                    size: 20,
+                    color: TemaWarna.cokelatUtama,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '[${pesanan.labelAlamat}]',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (pesanan.punyaKoordinat)
+                    TextButton.icon(
+                      onPressed: () => _bukaMaps(pesanan),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.map_outlined, size: 16),
+                      label: const Text('Maps', style: TextStyle(fontSize: 12)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                pesanan.namaPenerima,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (pesanan.phone != null &&
+                  pesanan.phone!.trim().isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  pesanan.phone!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: TemaWarna.teksSekunder,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                pesanan.alamatLengkap,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  height: 1.45,
+                  color: TemaWarna.teksGelap,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 14),
+
+        // 3. Info kurir (bila server mengirimkannya)
         if (pesanan.namaKurir != null) ...[
           Container(
             padding: const EdgeInsets.all(16),
@@ -410,7 +623,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
           const SizedBox(height: 14),
         ],
 
-        // 3. Rincian item + harga saat beli (snapshot D-08)
+        // 4. Rincian item + harga saat beli (snapshot D-08)
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -493,8 +706,17 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                   ),
                 ),
               const Divider(height: 20),
-              _barisTotal('Metode Pembayaran',
-                  pesanan.namaMetode ?? pesanan.kodeMetode),
+              _barisTotal(
+                'Metode Pembayaran',
+                pesanan.namaMetode ?? pesanan.kodeMetode,
+              ),
+              _barisTotal('Subtotal Produk', formatRupiah(pesanan.subtotal)),
+              if (pesanan.diskon > 0)
+                _barisTotal(
+                  'Diskon Voucher',
+                  '−${formatRupiah(pesanan.diskon)}',
+                  warnaNilai: TemaWarna.hijauBuka,
+                ),
               if (pesanan.ongkosKirim != null)
                 _barisTotal('Ongkos Kirim', formatRupiah(pesanan.ongkosKirim!)),
               _barisTotal(
@@ -502,6 +724,14 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 formatRupiah(pesanan.total),
                 tebal: true,
               ),
+              if (pesanan.poinDiberikan > 0) ...[
+                const Divider(height: 20),
+                _barisTotal(
+                  'Poin Reward Didapat',
+                  '+${pesanan.poinDiberikan} poin',
+                  warnaNilai: TemaWarna.cokelatKaramel,
+                ),
+              ],
             ],
           ),
         ),
@@ -509,26 +739,41 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     );
   }
 
-  Widget _barisTotal(String label, String nilai, {bool tebal = false}) {
+  Widget _barisTotal(
+    String label,
+    String nilai, {
+    bool tebal = false,
+    Color? warnaNilai,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: tebal ? FontWeight.w700 : FontWeight.w400,
-              color: tebal ? TemaWarna.teksUtama : TemaWarna.teksSekunder,
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: tebal ? FontWeight.w700 : FontWeight.w400,
+                color: tebal ? TemaWarna.teksUtama : TemaWarna.teksSekunder,
+              ),
             ),
           ),
-          Text(
-            nilai,
-            style: TextStyle(
-              fontSize: tebal ? 15 : 13,
-              fontWeight: tebal ? FontWeight.w800 : FontWeight.w600,
-              color: tebal ? TemaWarna.cokelatUtama : TemaWarna.teksUtama,
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: Text(
+              nilai,
+              textAlign: TextAlign.right,
+              softWrap: true,
+              style: TextStyle(
+                fontSize: tebal ? 15 : 13,
+                fontWeight: tebal ? FontWeight.w800 : FontWeight.w600,
+                color:
+                    warnaNilai ??
+                    (tebal ? TemaWarna.cokelatUtama : TemaWarna.teksUtama),
+              ),
             ),
           ),
         ],
@@ -540,10 +785,9 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     final (warna, teks) = switch (status) {
       'selesai' => (Colors.green.shade50, '● Selesai'),
       'dibatalkan' => (Colors.red.shade50, '● Dibatalkan'),
-      'dibayar' || 'diproses' || 'dikirim' => (
-          Colors.green.shade50,
-          '● ${_judulStatus(status)}',
-        ),
+      'dibayar' ||
+      'diproses' ||
+      'dikirim' => (Colors.green.shade50, '● ${_judulStatus(status)}'),
       _ => (Colors.orange.shade50, '● ${_judulStatus(status)}'),
     };
 
@@ -592,7 +836,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
 
   String _pesanStatus(String status) => switch (status) {
     'menunggu_pembayaran' =>
-      'Selesaikan pembayaran simulasi agar pesanan segera diproses.',
+      'Selesaikan pembayaran di halaman aman Xendit, lalu kembali ke aplikasi.',
     'menunggu_konfirmasi' => 'Pembayaran sedang diverifikasi oleh toko.',
     'dibayar' => 'Pembayaran diterima, pesanan segera diracik.',
     'diproses' => 'Pesanan sedang disiapkan di dapur toko.',
@@ -606,9 +850,14 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     final pesanan = _pesanan;
     if (pesanan == null) return const SizedBox.shrink();
 
+    final bool sedangProses = _sedangMengirim || _sedangMenyiapkanPembayaran;
     final bool bisaBayar =
-        pesanan.status == 'menunggu_pembayaran' && !_sedangMengirim;
-    final bool bisaTerima = pesanan.status == 'dikirim' && !_sedangMengirim;
+        pesanan.status == 'menunggu_pembayaran' && !sedangProses;
+    final bool bisaTerima = pesanan.status == 'dikirim' && !sedangProses;
+    // Pelanggan hanya boleh membatalkan pesanan yang belum dibayar. Setelah
+    // pembayaran masuk (`menunggu_konfirmasi`), pembatalan ditangani admin
+    // lewat panel agar pengembalian dana tidak terlewat.
+    final bool bisaBatal = pesanan.status == 'menunggu_pembayaran';
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
@@ -619,10 +868,10 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
           children: [
             if (bisaBayar)
               TombolUtama(
-                teks: 'Bayar (Simulasi) • ${formatRupiah(pesanan.total)}',
+                teks: 'Bayar Sekarang • ${formatRupiah(pesanan.total)}',
                 warnaLatar: TemaWarna.cokelatUtama,
-                sedangMemuat: _sedangMengirim,
-                onPressed: _bayarSimulasi,
+                sedangMemuat: _sedangMenyiapkanPembayaran,
+                onPressed: _bayarXendit,
               )
             else if (bisaTerima)
               TombolUtama(
@@ -644,6 +893,29 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 warnaLatar: TemaWarna.cokelatMuda,
                 onPressed: null,
               ),
+            if (bisaBatal) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 48,
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: sedangProses ? null : _batalkanPesanan,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  label: const Text('Batalkan Pesanan'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: TemaWarna.merahHabis,
+                    side: const BorderSide(color: TemaWarna.merahHabis),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

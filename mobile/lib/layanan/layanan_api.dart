@@ -1,17 +1,24 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../konfigurasi/konfigurasi.dart';
 import '../model/isi_keranjang.dart';
 import '../model/item_keranjang.dart';
+import '../model/katalog_promo.dart';
 import '../model/kurir.dart';
 import '../model/metode_pembayaran.dart';
+import '../model/notifikasi.dart';
+import '../model/pembayaran.dart';
+import '../model/pengguna.dart';
 import '../model/pesanan.dart';
+import '../model/pesan_dukungan.dart';
 import '../model/produk.dart';
+import '../model/profil_pelanggan.dart';
 import 'galat_api.dart';
+import 'sesi_auth.dart';
 
 /// Satu-satunya kelas yang melakukan pemanggilan HTTP (PRD Bagian 7.5).
 ///
@@ -22,11 +29,29 @@ import 'galat_api.dart';
 class LayananApi {
   LayananApi();
 
-  static final http.Client _klien = http.Client();
-
-  /// Token statis pelanggan (keputusan D-02). Hanya disebut di sini,
-  /// sehingga penggantian ke login JWT cukup mengubah satu berkas.
-  static const String _tokenPelanggan = 'kelompok1-token-statis';
+  /// Satu klien Dio untuk semua endpoint; token dibaca ulang tiap request.
+  static final Dio _klien =
+      Dio(
+          BaseOptions(
+            baseUrl: Konfigurasi.baseUrl,
+            connectTimeout: Konfigurasi.batasWaktu,
+            receiveTimeout: Konfigurasi.batasWaktu,
+            sendTimeout: Konfigurasi.batasWaktu,
+            // Status non-2xx tetap diproses _prosesRespons agar pesan server dipakai.
+            validateStatus: (_) => true,
+          ),
+        )
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (opsi, penangan) {
+              final token = SesiAuth.token;
+              if (token != null && token.isNotEmpty) {
+                opsi.headers['Authorization'] = 'Bearer $token';
+              }
+              penangan.next(opsi);
+            },
+          ),
+        );
 
   Map<String, String> _header({
     bool membawaBody = false,
@@ -35,21 +60,9 @@ class LayananApi {
     return {
       'Accept': 'application/json',
       if (membawaBody) 'Content-Type': 'application/json',
-      'Authorization': 'Bearer $_tokenPelanggan',
       if (kunciIdempoten != null && kunciIdempoten.isNotEmpty)
         'X-Kunci-Idempoten': kunciIdempoten,
     };
-  }
-
-  Uri _uri(String jalur, [Map<String, dynamic>? query]) {
-    final bersih = jalur.startsWith('/') ? jalur : '/$jalur';
-    final parameter = query == null || query.isEmpty
-        ? null
-        : query.map((kunci, nilai) => MapEntry(kunci, nilai.toString()));
-
-    return Uri.parse('${Konfigurasi.baseUrl}$bersih').replace(
-      queryParameters: parameter,
-    );
   }
 
   /// Jalur pengiriman tunggal untuk seluruh endpoint.
@@ -60,42 +73,34 @@ class LayananApi {
     Object? body,
     String? kunciIdempoten,
   }) async {
-    final uri = _uri(jalur, query);
     final header = _header(
-      membawaBody: body != null,
+      // Multipart menetapkan Content-Type sendiri, termasuk boundary.
+      membawaBody: body != null && body is! FormData,
       kunciIdempoten: kunciIdempoten,
     );
-    final isiBody = body == null ? null : jsonEncode(body);
-    final batas = Konfigurasi.batasWaktu;
 
     try {
-      final http.Response respons;
-      switch (metode) {
-        case 'POST':
-          respons = await _klien
-              .post(uri, headers: header, body: isiBody)
-              .timeout(batas);
-        case 'PUT':
-          respons = await _klien
-              .put(uri, headers: header, body: isiBody)
-              .timeout(batas);
-        case 'PATCH':
-          respons = await _klien
-              .patch(uri, headers: header, body: isiBody)
-              .timeout(batas);
-        case 'DELETE':
-          respons = await _klien.delete(uri, headers: header).timeout(batas);
-        default:
-          respons = await _klien.get(uri, headers: header).timeout(batas);
-      }
+      final respons = await _klien.request<dynamic>(
+        jalur.startsWith('/') ? jalur : '/$jalur',
+        data: body,
+        queryParameters: query,
+        options: Options(method: metode, headers: header),
+      );
 
       return _prosesRespons(respons);
-    } on TimeoutException {
-      throw GalatApi.batasWaktu();
-    } on SocketException {
-      throw GalatApi.tidakAdaSambungan();
-    } on http.ClientException {
-      throw GalatApi.tidakAdaSambungan();
+    } on DioException catch (galat) {
+      if (galat.type == DioExceptionType.connectionTimeout ||
+          galat.type == DioExceptionType.receiveTimeout ||
+          galat.type == DioExceptionType.sendTimeout) {
+        throw GalatApi.batasWaktu();
+      }
+
+      if (galat.type == DioExceptionType.connectionError ||
+          galat.error is SocketException) {
+        throw GalatApi.tidakAdaSambungan();
+      }
+
+      throw GalatApi.umum();
     } on GalatApi {
       rethrow;
     } catch (_) {
@@ -104,18 +109,24 @@ class LayananApi {
   }
 
   /// Membaca pembungkus respons dan melempar exception bertipe (PRD Bagian 6.2).
-  dynamic _prosesRespons(http.Response respons) {
+  dynamic _prosesRespons(Response<dynamic> respons) {
     Map<String, dynamic> isi = {};
-    try {
-      final hasil = jsonDecode(respons.body);
-      if (hasil is Map<String, dynamic>) {
-        isi = hasil;
+    final data = respons.data;
+
+    if (data is Map) {
+      isi = Map<String, dynamic>.from(data);
+    } else if (data is String) {
+      try {
+        final hasil = jsonDecode(data);
+        if (hasil is Map<String, dynamic>) {
+          isi = hasil;
+        }
+      } catch (_) {
+        // Bukan JSON sah; penentuan galat tetap memakai kode status.
       }
-    } catch (_) {
-      // Bukan JSON sah; penentuan galat tetap memakai kode status.
     }
 
-    final kode = respons.statusCode;
+    final kode = respons.statusCode ?? 0;
     final pesan = isi['message']?.toString();
 
     if (kode == 200 || kode == 201) {
@@ -123,7 +134,7 @@ class LayananApi {
     }
 
     if (kode == 401) {
-      throw GalatApi.aksesDitolak();
+      throw GalatApi.aksesDitolak(pesan);
     }
 
     if (kode == 404) {
@@ -171,12 +182,101 @@ class LayananApi {
         .toList();
   }
 
+  Map<String, dynamic> _peta(dynamic data) {
+    if (data is! Map) return <String, dynamic>{};
+
+    return Map<String, dynamic>.from(data);
+  }
+
+  // -------------------------------------------------------------
+  // Autentikasi Pelanggan (Email/Password & Google)
+  // -------------------------------------------------------------
+
+  ({String token, Pengguna pengguna}) _ekstrakHasilAuth(dynamic data) {
+    if (data is! Map || data['pengguna'] is! Map) {
+      throw GalatApi.umum('Respons login tidak valid.');
+    }
+
+    final pengguna = Map<String, dynamic>.from(data['pengguna'] as Map);
+    return (
+      token: data['token']?.toString() ?? '',
+      pengguna: Pengguna.fromJson(pengguna),
+    );
+  }
+
+  /// `POST /api/auth/register` — daftar akun pelanggan baru.
+  Future<({String token, Pengguna pengguna})> daftarAkun({
+    required String nama,
+    required String email,
+    required String phone,
+    required String password,
+  }) async {
+    final data = await kirim(
+      'POST',
+      '/auth/register',
+      body: {
+        'nama': nama.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'password': password,
+      },
+    );
+
+    return _ekstrakHasilAuth(data);
+  }
+
+  /// `POST /api/auth/login` — masuk dengan username/email dan password.
+  Future<({String token, Pengguna pengguna})> masukDenganKredensial({
+    required String identitas,
+    required String password,
+  }) async {
+    final data = await kirim(
+      'POST',
+      '/auth/login',
+      body: {'identitas': identitas.trim(), 'password': password},
+    );
+
+    return _ekstrakHasilAuth(data);
+  }
+
+  /// `POST /api/auth/google` — verifikasi ID token Google di server.
+  /// Login pertama otomatis membuat akun pelanggan.
+  Future<({String token, Pengguna pengguna})> masukDenganGoogle(
+    String idToken,
+  ) async {
+    final data = await kirim(
+      'POST',
+      '/auth/google',
+      body: {'id_token': idToken},
+    );
+
+    return _ekstrakHasilAuth(data);
+  }
+
+  /// `GET /api/auth/me` — memastikan token masih berlaku.
+  Future<Pengguna> ambilProfilAkun() async {
+    final data = await kirim('GET', '/auth/me');
+    if (data is! Map) {
+      throw GalatApi.umum('Profil akun tidak valid.');
+    }
+
+    return Pengguna.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// `POST /api/auth/logout` — mencabut token di server.
+  Future<void> keluarAkun() async {
+    await kirim('POST', '/auth/logout');
+  }
+
   // -------------------------------------------------------------
   // Produk (A1)
   // -------------------------------------------------------------
 
   /// `GET /api/produk?kategori=&cari=` — kosong tetap 200 dengan `data: []`.
-  Future<List<Produk>> ambilDaftarProduk({String? kategori, String? cari}) async {
+  Future<List<Produk>> ambilDaftarProduk({
+    String? kategori,
+    String? cari,
+  }) async {
     final data = await kirim(
       'GET',
       '/produk',
@@ -215,11 +315,18 @@ class LayananApi {
   // -------------------------------------------------------------
 
   /// `GET /api/keranjang?kurir_id=` — items + jumlah_item + ringkasan.
-  Future<IsiKeranjang> ambilKeranjang({int? kurirId}) async {
+  /// `tujuan` (kota/kecamatan) membuat server menghitung ongkir RajaOngkir.
+  Future<IsiKeranjang> ambilKeranjang({int? kurirId, String? tujuan}) async {
+    final query = <String, dynamic>{};
+    if (kurirId != null) query['kurir_id'] = kurirId;
+    final tujuanBersih = tujuan?.trim();
+    if (tujuanBersih != null && tujuanBersih.isNotEmpty) {
+      query['tujuan'] = tujuanBersih;
+    }
     final data = await kirim(
       'GET',
       '/keranjang',
-      query: kurirId == null ? null : {'kurir_id': kurirId},
+      query: query.isEmpty ? null : query,
     );
 
     return IsiKeranjang.fromJson(
@@ -258,11 +365,7 @@ class LayananApi {
     required int id,
     required int jumlah,
   }) async {
-    final data = await kirim(
-      'PUT',
-      '/keranjang/$id',
-      body: {'jumlah': jumlah},
-    );
+    final data = await kirim('PUT', '/keranjang/$id', body: {'jumlah': jumlah});
 
     return ItemKeranjang.fromJson(
       data is Map ? Map<String, dynamic>.from(data) : const {},
@@ -285,7 +388,7 @@ class LayananApi {
     return _daftar(data).map(Kurir.fromJson).toList();
   }
 
-  /// `GET /api/metode-pembayaran` — metode simulasi pembayaran.
+  /// `GET /api/metode-pembayaran` — metode pembayaran aktif.
   Future<List<MetodePembayaran>> ambilMetodePembayaran() async {
     final data = await kirim('GET', '/metode-pembayaran');
 
@@ -306,6 +409,14 @@ class LayananApi {
     required int kurirId,
     required String metodePembayaran,
     required String kunciIdempoten,
+    String? phone,
+    String? region,
+    String? streetAddress,
+    String? detailNote,
+    String? label,
+    double? latitude,
+    double? longitude,
+    int? voucherId,
   }) async {
     final data = await kirim(
       'POST',
@@ -316,6 +427,16 @@ class LayananApi {
         'alamat_penerima': alamatPenerima,
         'kurir_id': kurirId,
         'metode_pembayaran': metodePembayaran,
+        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+        if (region != null && region.trim().isNotEmpty) 'region': region.trim(),
+        if (streetAddress != null && streetAddress.trim().isNotEmpty)
+          'street_address': streetAddress.trim(),
+        if (detailNote != null && detailNote.trim().isNotEmpty)
+          'detail_note': detailNote.trim(),
+        if (label != null && label.trim().isNotEmpty) 'label': label.trim(),
+        'latitude': ?latitude,
+        'longitude': ?longitude,
+        'user_voucher_id': ?voucherId,
       },
     );
 
@@ -360,6 +481,168 @@ class LayananApi {
     return Pesanan.fromJson(
       data is Map ? Map<String, dynamic>.from(data) : const {},
     );
+  }
+
+  // -------------------------------------------------------------
+  // Pembayaran Xendit
+  // -------------------------------------------------------------
+
+  /// `POST /api/pesanan/{id}/pembayaran` — membuat atau memakai ulang
+  /// tautan pembayaran Xendit untuk pesanan yang masih menunggu pembayaran.
+  Future<Pembayaran> buatPembayaran(int id) async {
+    final data = await kirim('POST', '/pesanan/$id/pembayaran');
+
+    if (data is! Map) {
+      throw GalatApi.umum('Halaman pembayaran belum tersedia.');
+    }
+
+    return Pembayaran.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  // -------------------------------------------------------------
+  // Profil pelanggan
+  // -------------------------------------------------------------
+
+  /// `GET /api/profil` — identitas, poin, voucher, dan penghitung pesan.
+  Future<ProfilPelanggan> ambilProfil() async {
+    final data = await kirim('GET', '/profil');
+
+    return ProfilPelanggan.fromJson(_peta(data));
+  }
+
+  /// `PATCH /api/profil` — memperbarui nama, nomor WhatsApp, dan email.
+  Future<ProfilPelanggan> ubahProfil({
+    required String nama,
+    String? phone,
+    String? email,
+  }) async {
+    final data = await kirim(
+      'PATCH',
+      '/profil',
+      body: {
+        'nama': nama.trim(),
+        'phone': phone?.trim() ?? '',
+        'email': email?.trim() ?? '',
+      },
+    );
+
+    return ProfilPelanggan.fromJson(_peta(data));
+  }
+
+  /// `POST /api/profil/avatar` — unggah foto profil (multipart).
+  Future<ProfilPelanggan> unggahAvatar(String path) async {
+    final data = await kirim(
+      'POST',
+      '/profil/avatar',
+      body: FormData.fromMap({
+        'avatar': await MultipartFile.fromFile(
+          path,
+          filename: path.split(Platform.pathSeparator).last,
+        ),
+      }),
+    );
+
+    return ProfilPelanggan.fromJson(_peta(data));
+  }
+
+  // -------------------------------------------------------------
+  // Promo & voucher
+  // -------------------------------------------------------------
+
+  /// `GET /api/promos` — saldo poin, katalog promo, dan voucher pelanggan.
+  Future<KatalogPromo> ambilKatalogPromo() async {
+    final data = await kirim('GET', '/promos');
+
+    return KatalogPromo.fromJson(_peta(data));
+  }
+
+  /// `POST /api/promos/redeem-code` — klaim kode promo.
+  Future<HasilTukarPromo> klaimKodePromo(String kode) async {
+    final data = await kirim(
+      'POST',
+      '/promos/redeem-code',
+      body: {'code': kode.trim()},
+    );
+
+    return HasilTukarPromo.fromJson(_peta(data));
+  }
+
+  /// `POST /api/promos/redeem-point` — tukar poin menjadi voucher.
+  Future<HasilTukarPromo> tukarPoinPromo(int promoId) async {
+    final data = await kirim(
+      'POST',
+      '/promos/redeem-point',
+      body: {'promo_id': promoId},
+    );
+
+    return HasilTukarPromo.fromJson(_peta(data));
+  }
+
+  // -------------------------------------------------------------
+  // Pusat bantuan (CS chat)
+  // -------------------------------------------------------------
+
+  /// `GET /api/support/messages` — percakapan pelanggan dengan CS.
+  Future<List<PesanDukungan>> ambilPesanDukungan() async {
+    final data = await kirim('GET', '/support/messages');
+
+    return _daftar(data).map(PesanDukungan.fromJson).toList();
+  }
+
+  /// `POST /api/support/messages` — mengirim pesan ke CS.
+  Future<PesanDukungan> kirimPesanDukungan(String pesan) async {
+    final data = await kirim(
+      'POST',
+      '/support/messages',
+      body: {'message': pesan.trim()},
+    );
+
+    return PesanDukungan.fromJson(_peta(data));
+  }
+
+  /// `GET /api/support/unread-count` — jumlah balasan CS yang belum dibaca.
+  Future<int> ambilJumlahPesanBelumDibaca() async {
+    final data = await kirim('GET', '/support/unread-count');
+    final peta = _peta(data);
+
+    return peta['jumlah'] is int
+        ? peta['jumlah'] as int
+        : int.tryParse(peta['jumlah']?.toString() ?? '') ?? 0;
+  }
+
+  // -------------------------------------------------------------
+  // Notifikasi lonceng
+  // -------------------------------------------------------------
+
+  /// `GET /api/notifications` — daftar notifikasi terbaru + jumlah belum dibaca.
+  Future<DaftarNotifikasi> ambilNotifikasi() async {
+    final data = await kirim('GET', '/notifications');
+
+    return DaftarNotifikasi.fromJson(_peta(data));
+  }
+
+  /// `POST /api/notifications/read` - menandai semua notifikasi terbaca.
+  Future<void> tandaiNotifikasiTerbaca() async {
+    await kirim('POST', '/notifications/read');
+  }
+
+  /// `POST /api/device-tokens` - mendaftarkan token FCM perangkat ini.
+  Future<void> simpanTokenPerangkat(String token) async {
+    await kirim(
+      'POST',
+      '/device-tokens',
+      body: {
+        'token': token,
+        'platform': defaultTargetPlatform == TargetPlatform.iOS
+            ? 'ios'
+            : 'android',
+      },
+    );
+  }
+
+  /// `DELETE /api/device-tokens` - berhenti mengirim push ke perangkat ini.
+  Future<void> hapusTokenPerangkat(String token) async {
+    await kirim('DELETE', '/device-tokens', body: {'token': token});
   }
 
   // -------------------------------------------------------------

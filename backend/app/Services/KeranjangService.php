@@ -10,10 +10,14 @@ use Illuminate\Support\Collection;
 
 class KeranjangService
 {
+    public function __construct(
+        private readonly RajaOngkirService $rajaOngkir,
+    ) {}
+
     /**
      * @return array{items: array<int, array<string, mixed>>, jumlah_item: int, ringkasan: array{subtotal: int, ongkos_kirim: int|null, total: int|null}}
      */
-    public function ambil(int $pelangganId, ?int $kurirId = null): array
+    public function ambil(int $pelangganId, ?int $kurirId = null, ?string $tujuan = null): array
     {
         $items = $this->itemKeranjang($pelangganId);
         $subtotal = (int) $items->sum('subtotal');
@@ -32,7 +36,7 @@ class KeranjangService
                 ]);
             }
 
-            $ongkosKirim = $kurir->tarif;
+            $ongkosKirim = $this->rajaOngkir->ongkosKirim((string) $tujuan) ?? $kurir->tarif;
             $total = $subtotal + $ongkosKirim;
         }
 
