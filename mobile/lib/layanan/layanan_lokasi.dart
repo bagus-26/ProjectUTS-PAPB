@@ -4,6 +4,28 @@ import 'package:geolocator/geolocator.dart';
 class LayananLokasi {
   const LayananLokasi();
 
+  static Future<bool>? _permintaanIzinAwal;
+
+  /// Meminta izin lokasi sekali saat pertama kali aplikasi dibuka.
+  /// Pemanggilan berikutnya memakai hasil yang sama agar dialog tidak berulang.
+  static Future<bool> mintaIzinAwal() => _permintaanIzinAwal ??= _mintaIzin();
+
+  static Future<bool> _mintaIzin() async {
+    try {
+      final izin = await Geolocator.checkPermission();
+      if (izin == LocationPermission.denied) {
+        final hasil = await Geolocator.requestPermission();
+        return hasil == LocationPermission.whileInUse ||
+            hasil == LocationPermission.always;
+      }
+
+      return izin == LocationPermission.whileInUse ||
+          izin == LocationPermission.always;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static final ValueNotifier<String?> alamatPengirimanNotifier =
       ValueNotifier<String?>(null);
   static final ValueNotifier<String?> namaPenerimaNotifier =

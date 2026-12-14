@@ -30,26 +30,28 @@ class LayananApi {
   LayananApi();
 
   /// Satu klien Dio untuk semua endpoint; token dibaca ulang tiap request.
-  static final Dio _klien = Dio(
-    BaseOptions(
-      baseUrl: Konfigurasi.baseUrl,
-      connectTimeout: Konfigurasi.batasWaktu,
-      receiveTimeout: Konfigurasi.batasWaktu,
-      sendTimeout: Konfigurasi.batasWaktu,
-      // Status non-2xx tetap diproses _prosesRespons agar pesan server dipakai.
-      validateStatus: (_) => true,
-    ),
-  )..interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (opsi, penangan) {
-          final token = SesiAuth.token;
-          if (token != null && token.isNotEmpty) {
-            opsi.headers['Authorization'] = 'Bearer $token';
-          }
-          penangan.next(opsi);
-        },
-      ),
-    );
+  static final Dio _klien =
+      Dio(
+          BaseOptions(
+            baseUrl: Konfigurasi.baseUrl,
+            connectTimeout: Konfigurasi.batasWaktu,
+            receiveTimeout: Konfigurasi.batasWaktu,
+            sendTimeout: Konfigurasi.batasWaktu,
+            // Status non-2xx tetap diproses _prosesRespons agar pesan server dipakai.
+            validateStatus: (_) => true,
+          ),
+        )
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (opsi, penangan) {
+              final token = SesiAuth.token;
+              if (token != null && token.isNotEmpty) {
+                opsi.headers['Authorization'] = 'Bearer $token';
+              }
+              penangan.next(opsi);
+            },
+          ),
+        );
 
   Map<String, String> _header({
     bool membawaBody = false,
@@ -230,10 +232,7 @@ class LayananApi {
     final data = await kirim(
       'POST',
       '/auth/login',
-      body: {
-        'identitas': identitas.trim(),
-        'password': password,
-      },
+      body: {'identitas': identitas.trim(), 'password': password},
     );
 
     return _ekstrakHasilAuth(data);
@@ -315,11 +314,18 @@ class LayananApi {
   // -------------------------------------------------------------
 
   /// `GET /api/keranjang?kurir_id=` — items + jumlah_item + ringkasan.
-  Future<IsiKeranjang> ambilKeranjang({int? kurirId}) async {
+  /// `tujuan` (kota/kecamatan) membuat server menghitung ongkir RajaOngkir.
+  Future<IsiKeranjang> ambilKeranjang({int? kurirId, String? tujuan}) async {
+    final query = <String, dynamic>{};
+    if (kurirId != null) query['kurir_id'] = kurirId;
+    final tujuanBersih = tujuan?.trim();
+    if (tujuanBersih != null && tujuanBersih.isNotEmpty) {
+      query['tujuan'] = tujuanBersih;
+    }
     final data = await kirim(
       'GET',
       '/keranjang',
-      query: kurirId == null ? null : {'kurir_id': kurirId},
+      query: query.isEmpty ? null : query,
     );
 
     return IsiKeranjang.fromJson(
@@ -605,10 +611,16 @@ class LayananApi {
 
   /// `POST /api/device-tokens` - mendaftarkan token FCM perangkat ini.
   Future<void> simpanTokenPerangkat(String token) async {
-    await kirim('POST', '/device-tokens', body: {
-      'token': token,
-      'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
-    });
+    await kirim(
+      'POST',
+      '/device-tokens',
+      body: {
+        'token': token,
+        'platform': defaultTargetPlatform == TargetPlatform.iOS
+            ? 'ios'
+            : 'android',
+      },
+    );
   }
 
   /// `DELETE /api/device-tokens` - berhenti mengirim push ke perangkat ini.

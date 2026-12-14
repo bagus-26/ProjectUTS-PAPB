@@ -6,6 +6,7 @@ import 'layanan/layanan_api.dart';
 import 'layanan/layanan_push.dart';
 import 'layanan/sesi_auth.dart';
 import 'pengelola/pengelola_notifikasi.dart';
+import 'umum/notifikasi_atas.dart';
 import 'umum/tema_warna.dart';
 
 Future<void> main() async {
@@ -32,6 +33,7 @@ class AplikasiMakanYuk extends StatelessWidget {
     return MaterialApp(
       title: 'MakanYuk!',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: kunciScaffoldMessenger,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: TemaWarna.cokelatUtama),
@@ -43,7 +45,9 @@ class AplikasiMakanYuk extends StatelessWidget {
           elevation: 0,
           centerTitle: true,
         ),
-        snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+        snackBarTheme: const SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+        ),
       ),
       home: const HalamanSplash(),
     );
