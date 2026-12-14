@@ -21,6 +21,7 @@ class CheckoutService
     public function __construct(
         private readonly JamOperasiToko $jamOperasiToko,
         private readonly PembayaranService $pembayaranService,
+        private readonly RajaOngkirService $rajaOngkir,
     ) {}
 
     /**
@@ -136,7 +137,12 @@ class CheckoutService
                 ];
             }
 
-            $ongkosKirim = $kurir->tarif;
+            $tujuan = trim((string) ($data['region'] ?? ''));
+            if ($tujuan === '') {
+                $tujuan = trim((string) ($data['street_address'] ?? $data['alamat_penerima']));
+            }
+
+            $ongkosKirim = $this->rajaOngkir->ongkosKirim($tujuan) ?? $kurir->tarif;
 
             $voucher = $this->ambilVoucher($pelangganId, $data['user_voucher_id'] ?? null, $subtotal);
             $diskon = $this->hitungDiskon($voucher, $subtotal);

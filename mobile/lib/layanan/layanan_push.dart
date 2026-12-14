@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../pengelola/pengelola_notifikasi.dart';
 import 'layanan_api.dart';
 import 'sesi_auth.dart';
+import '../umum/notifikasi_atas.dart';
 
 /// Push notification Firebase Cloud Messaging.
 ///
@@ -19,9 +20,7 @@ class LayananPush {
   static bool _siap = false;
 
   /// Dipanggil main agar notifikasi latar depan memperbarui lencana.
-  static Future<void> inisialisasi(
-    PengelolaNotifikasi pengelola,
-  ) async {
+  static Future<void> inisialisasi(PengelolaNotifikasi pengelola) async {
     try {
       await _mulaiFirebase();
 
@@ -29,7 +28,20 @@ class LayananPush {
 
       await messaging.requestPermission();
 
-      FirebaseMessaging.onMessage.listen((_) => pengelola.segarkan());
+      FirebaseMessaging.onMessage.listen((pesan) {
+        pengelola.segarkan();
+
+        final notifikasi = pesan.notification;
+        final judul = notifikasi?.title?.trim();
+        final isi = notifikasi?.body?.trim();
+        if ((judul != null && judul.isNotEmpty) ||
+            (isi != null && isi.isNotEmpty)) {
+          tampilkanNotifikasiAtas(
+            judul != null && judul.isNotEmpty ? judul : 'MakanYuk!',
+            isi ?? '',
+          );
+        }
+      });
 
       final token = await messaging.getToken();
       if (token != null && token.isNotEmpty) {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
+import '../layanan/layanan_lokasi.dart';
 import '../layanan/sesi_auth.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_onboarding.dart';
@@ -40,6 +41,12 @@ class _HalamanSplashState extends State<HalamanSplash>
   void initState() {
     super.initState();
     _timerNavigasi = Timer(widget.jedaNavigasi, _lanjut);
+
+    // Izin lokasi diminta sekali saat aplikasi pertama kali dibuka. Penolakan
+    // tidak menghalangi alur; pengguna tetap dapat memilih alamat manual.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(LayananLokasi.mintaIzinAwal());
+    });
   }
 
   Future<void> _lanjut() async {
@@ -74,9 +81,8 @@ class _HalamanSplashState extends State<HalamanSplash>
   }
 
   void _buka(Widget halaman) {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => halaman),
-    );
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute<void>(builder: (_) => halaman));
   }
 
   @override
@@ -116,16 +122,12 @@ class _HalamanSplashState extends State<HalamanSplash>
                       ),
                     ),
                   ),
-                  const Positioned.fill(
-                    child: DekorasiBlobCaramelDepan(),
-                  ),
+                  const Positioned.fill(child: DekorasiBlobCaramelDepan()),
                   Positioned(
                     top: tinggi * 0.29,
                     left: 0,
                     right: 0,
-                    child: Center(
-                      child: LogoMakanYuk(lebar: lebarLogo),
-                    ),
+                    child: Center(child: LogoMakanYuk(lebar: lebarLogo)),
                   ),
                 ],
               ),

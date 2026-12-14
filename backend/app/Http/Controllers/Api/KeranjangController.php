@@ -20,10 +20,12 @@ class KeranjangController extends Controller
     public function index(IndexKeranjangRequest $request): JsonResponse
     {
         $kurirId = $request->validated('kurir_id');
+        $tujuan = $request->validated('tujuan');
 
         $data = $this->keranjangService->ambil(
             $this->pelangganId($request),
             $kurirId === null ? null : (int) $kurirId,
+            $tujuan === null ? null : (string) $tujuan,
         );
 
         return ResponsApi::sukses($data, 'Isi keranjang berhasil diambil');

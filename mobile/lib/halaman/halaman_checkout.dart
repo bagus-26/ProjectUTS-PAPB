@@ -20,6 +20,7 @@ import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
 import '../umum/galat_ui.dart';
+import '../umum/notifikasi_atas.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
@@ -90,6 +91,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   );
   final LayananGeocoding _geocoding = const LayananGeocoding();
   Timer? _jedaGeocoding;
+  Timer? _jedaOngkir;
   int _urutanGeocoding = 0;
   bool _petaSiap = false;
   LatLng? _titikPeta;
@@ -116,6 +118,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     );
     LayananLokasi.namaPenerimaNotifier.removeListener(_padaNamaGlobalBerubah);
     _jedaGeocoding?.cancel();
+    _jedaOngkir?.cancel();
     _namaController.dispose();
     _phoneController.dispose();
     _regionController.dispose();
@@ -238,7 +241,10 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
         }
       });
 
-      final isi = await _layanan.ambilKeranjang(kurirId: _kurirTerpilihId);
+      final isi = await _layanan.ambilKeranjang(
+        kurirId: _kurirTerpilihId,
+        tujuan: _tujuanOngkir,
+      );
       if (!mounted) return;
 
       setState(() {
@@ -272,7 +278,10 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
 
     setState(() => _sedangSegarkanRingkasan = true);
     try {
-      final isi = await _layanan.ambilKeranjang(kurirId: _kurirTerpilihId);
+      final isi = await _layanan.ambilKeranjang(
+        kurirId: _kurirTerpilihId,
+        tujuan: _tujuanOngkir,
+      );
       if (!mounted) return;
       setState(() => _keranjang = isi);
     } on GalatApi catch (g) {
@@ -288,6 +297,21 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     if (_kurirTerpilihId == kurir.id) return;
     setState(() => _kurirTerpilihId = kurir.id);
     _segarkanRingkasan();
+  }
+
+  /// Kota/kecamatan dipakai server untuk menghitung ongkir RajaOngkir.
+  String get _tujuanOngkir {
+    final region = _regionController.text.trim();
+    if (region.isNotEmpty) return region;
+    return _streetController.text.trim();
+  }
+
+  void _jadwalkanOngkir() {
+    _jedaOngkir?.cancel();
+    _jedaOngkir = Timer(const Duration(milliseconds: 900), () {
+      if (!mounted || _tujuanOngkir.length < 4) return;
+      _segarkanRingkasan();
+    });
   }
 
   Future<void> _ambilLokasi() async {
@@ -368,6 +392,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     _jedaGeocoding = Timer(const Duration(milliseconds: 900), () {
       unawaited(_cariAlamatDiPeta(alamat, urutan));
     });
+    _jadwalkanOngkir();
   }
 
   Future<void> _cariAlamatDiPeta(String alamat, int urutan) async {
@@ -483,6 +508,13 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           builder: (context) => HalamanDetailPesanan(pesananId: pesanan.id),
         ),
       );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        tampilkanNotifikasiAtas(
+          'Pesanan Berhasil Dibuat',
+          '${pesanan.nomorPesanan} • ${formatRupiah(pesanan.total)}. '
+              'Selesaikan pembayaran untuk mulai diracik.',
+        );
+      });
     } on GalatApi catch (g) {
       if (!mounted) return;
       _tanganiGalatKirim(g);
@@ -765,7 +797,10 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               if (teks.isEmpty) return 'Kota/kecamatan wajib diisi';
               return null;
             },
-            onChanged: (_) => _bersihkanGalatKolom(),
+            onChanged: (_) {
+              _bersihkanGalatKolom();
+              _jadwalkanOngkir();
+            },
           ),
           const SizedBox(height: 12),
           TextFormField(
@@ -959,6 +994,11 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             'Pilih Kurir Pengantaran',
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
+          const SizedBox(height: 4),
+          const Text(
+            'Ongkos kirim dihitung otomatis dari kota/kecamatan tujuan.',
+            style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+          ),
           const SizedBox(height: 10),
           if (_daftarKurir.isEmpty)
             const Text(
@@ -1029,11 +1069,6 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                 ],
               ),
             ),
-            Text(
-              formatRupiah(kurir.tarif),
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(width: 8),
             Icon(
               terpilih
                   ? Icons.radio_button_checked_rounded
@@ -1495,7 +1530,8 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: tebal ? FontWeight.w800 : FontWeight.w600,
-                color: warnaNilai ??
+                color:
+                    warnaNilai ??
                     (tebal ? TemaWarna.cokelatUtama : TemaWarna.teksUtama),
               ),
             ),
