@@ -72,4 +72,5 @@ Route::delete('/device-tokens', [DeviceTokenController::class, 'destroy'])->midd
 
 Route::get('/profil', [ProfilController::class, 'show']);
 Route::patch('/profil', [ProfilController::class, 'update']);
+Route::post('/profil/avatar', [ProfilController::class, 'unggahAvatar'])->middleware('throttle:20,1');
 Route::get('/pelanggan/profil', [ProfilController::class, 'show']);

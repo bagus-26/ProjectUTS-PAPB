@@ -41,6 +41,7 @@ class _HalamanUtamaState extends State<HalamanUtama> {
     final List<Widget> halaman = [
       HalamanKatalog(
         saatBukaKeranjang: _bukaKeranjang,
+        saatBukaAkun: () => _pindahKeTab(3),
       ),
       HalamanRiwayatPesanan(
         saatPilihMenu: () => _pindahKeTab(0),
