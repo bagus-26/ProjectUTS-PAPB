@@ -10,11 +10,13 @@ import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
 import '../umum/galat_ui.dart';
+import '../umum/notifikasi_atas.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
 import '../widget/tombol_utama.dart';
 import '../widget/gambar_menu.dart';
+import 'halaman_pembayaran_xendit.dart';
 import 'halaman_riwayat_pesanan.dart';
 import 'halaman_utama.dart';
 
@@ -174,8 +176,9 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     );
   }
 
-  /// Membuka halaman pembayaran Xendit di browser. Bila tautan belum ada
-  /// atau sudah kedaluwarsa, server diminta membuat invoice baru lebih dulu.
+  /// Membuka halaman pembayaran Xendit di dalam aplikasi (WebView). Bila
+  /// tautan belum ada atau sudah kedaluwarsa, server diminta membuat invoice
+  /// baru lebih dulu.
   Future<void> _bayarXendit() async {
     final pesanan = _pesanan;
     if (pesanan == null || _sedangMenyiapkanPembayaran) return;
@@ -194,13 +197,28 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
         throw GalatApi.umum('Tautan pembayaran tidak tersedia.');
       }
 
-      final dibuka = await launchUrl(
-        Uri.parse(tautan),
-        mode: LaunchMode.externalApplication,
+      if (!mounted) return;
+
+      final hasil = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (context) => HalamanPembayaranXendit(invoiceUrl: tautan!),
+        ),
       );
 
-      if (!dibuka && mounted) {
-        throw GalatApi.umum('Halaman pembayaran tidak dapat dibuka.');
+      if (!mounted) return;
+      await _muatRincianSenyap();
+
+      if (!mounted) return;
+      if (hasil == true) {
+        tampilkanNotifikasiAtas(
+          'Pembayaran Selesai',
+          'Status pesanan diperbarui otomatis setelah pembayaran diterima.',
+        );
+      } else if (hasil == false) {
+        tampilkanNotifikasiAtas(
+          'Pembayaran Belum Selesai',
+          'Silakan coba lagi atau pilih metode pembayaran lain.',
+        );
       }
     } on GalatApi catch (g) {
       if (mounted) tampilkanGalat(context, g);
@@ -513,10 +531,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       icon: const Icon(Icons.map_outlined, size: 16),
-                      label: const Text(
-                        'Maps',
-                        style: TextStyle(fontSize: 12),
-                      ),
+                      label: const Text('Maps', style: TextStyle(fontSize: 12)),
                     ),
                 ],
               ),
@@ -755,7 +770,8 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
               style: TextStyle(
                 fontSize: tebal ? 15 : 13,
                 fontWeight: tebal ? FontWeight.w800 : FontWeight.w600,
-                color: warnaNilai ??
+                color:
+                    warnaNilai ??
                     (tebal ? TemaWarna.cokelatUtama : TemaWarna.teksUtama),
               ),
             ),

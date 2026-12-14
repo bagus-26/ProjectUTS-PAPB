@@ -1,9 +1,11 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
+import '../layanan/layanan_geocoding.dart';
 import '../layanan/layanan_lokasi.dart';
 import '../model/produk.dart';
 import '../pengelola/pengelola_notifikasi.dart';
@@ -35,10 +37,7 @@ class HalamanKatalog extends StatefulWidget {
   /// bisa menyegarkan lencana `jumlah_item` setelah halaman keranjang ditutup.
   final Future<void> Function()? saatBukaKeranjang;
 
-  const HalamanKatalog({
-    super.key,
-    this.saatBukaKeranjang,
-  });
+  const HalamanKatalog({super.key, this.saatBukaKeranjang});
 
   @override
   State<HalamanKatalog> createState() => _HalamanKatalogState();
@@ -66,6 +65,8 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   // Data ringkas pengguna untuk top bar personal
   String _namaPengguna = 'Pelanggan';
   String? _lokasiPengguna;
+  String? _lokasiTerdekat;
+  bool _memuatLokasi = false;
 
   // Status Keranjang Ringkas untuk lencana & floating bar
   int _totalItemKeranjang = 0;
@@ -77,6 +78,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     _muatDataProduk();
     _muatStatusKeranjang();
     _muatProfilRingkas();
+    _muatLokasiTerdekat();
     context.read<PengelolaNotifikasi>().segarkan();
   }
 
@@ -112,11 +114,61 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     }
   }
 
+  /// Menampilkan kota/kecamatan terdekat dari posisi perangkat bila izin
+  /// lokasi diberikan. Bila ditolak, top bar memakai alamat pesanan terakhir.
+  Future<void> _muatLokasiTerdekat({bool paksa = false}) async {
+    if (_memuatLokasi) return;
+
+    setState(() => _memuatLokasi = true);
+    try {
+      if (!paksa) {
+        final diizinkan = await LayananLokasi.mintaIzinAwal();
+        if (!diizinkan) return;
+      }
+
+      final posisi = await const LayananLokasi().ambilPosisiSaatIni();
+      final hasil = await const LayananGeocoding().balikArah(
+        lintang: posisi.latitude,
+        bujur: posisi.longitude,
+      );
+      if (!mounted) return;
+
+      final alamat = hasil?.alamat.trim();
+      if (alamat == null || alamat.isEmpty) return;
+
+      setState(() => _lokasiTerdekat = _ringkasAlamat(alamat));
+    } catch (_) {
+      // Izin ditolak / GPS mati: pertahankan alamat pesanan terakhir.
+    } finally {
+      if (mounted) setState(() => _memuatLokasi = false);
+    }
+  }
+
+  /// Alamat Nominatim panjang; top bar cukup menampilkan kecamatan dan kota.
+  String _ringkasAlamat(String alamat) {
+    final bagian = alamat
+        .split(',')
+        .map((bagian) => bagian.trim())
+        .where((bagian) => bagian.isNotEmpty)
+        .toList();
+    if (bagian.length <= 2) return alamat;
+
+    final indeksKota = bagian.indexWhere((bagian) {
+      final teks = bagian.toLowerCase();
+      return teks.startsWith('kota ') || teks.startsWith('kabupaten ');
+    });
+    if (indeksKota > 0) {
+      return '${bagian[indeksKota - 1]}, ${bagian[indeksKota]}';
+    }
+
+    return bagian.take(2).join(', ');
+  }
+
   /// Mengambil jumlah notifikasi belum dibaca untuk lencana lonceng.
   Future<void> _bukaNotifikasi() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (context) => const HalamanNotifikasi()),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (context) => const HalamanNotifikasi()));
   }
 
   /// Produk yang boleh tampil di layar pelanggan: hanya yang stoknya tersedia.
@@ -169,8 +221,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
       setState(() {
         _daftarProduk = tersedia;
         // Keadaan kosong dipisahkan secara eksplisit dari galat.
-        _keadaan =
-            tersedia.isEmpty ? KeadaanMuat.kosong : KeadaanMuat.berhasil;
+        _keadaan = tersedia.isEmpty ? KeadaanMuat.kosong : KeadaanMuat.berhasil;
       });
     } on GalatApi catch (galat) {
       if (!mounted) return;
@@ -269,11 +320,9 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     if (widget.saatBukaKeranjang != null) {
       await widget.saatBukaKeranjang!();
     } else {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => const HalamanKeranjang(),
-        ),
-      );
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (context) => const HalamanKeranjang()));
     }
 
     if (mounted) await _muatStatusKeranjang();
@@ -310,6 +359,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   _muatDataProduk(tampilkanMemuat: false),
                   _muatStatusKeranjang(),
                   _muatProfilRingkas(),
+                  _muatLokasiTerdekat(paksa: true),
                   context.read<PengelolaNotifikasi>().segarkan(),
                 ]);
               },
@@ -321,9 +371,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   SliverToBoxAdapter(child: _bangunJudulSeksi()),
                   _bangunAreaKonten(),
                   SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: _totalItemKeranjang > 0 ? 120 : 28,
-                    ),
+                    child: SizedBox(height: _totalItemKeranjang > 0 ? 120 : 28),
                   ),
                 ],
               ),
@@ -366,43 +414,68 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   }
 
   Widget _bangunTopBar() {
+    final teksLokasi =
+        _lokasiTerdekat ?? _lokasiPengguna ?? 'Antar ke Lokasi Saya';
+
     return Row(
       children: [
         _bangunAvatarPengguna(),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.location_on_rounded,
-                size: 17,
-                color: TemaWarna.cokelatKaramel,
-              ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  _lokasiPengguna ?? 'Antar ke Lokasi Saya',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: TemaWarna.teksGelap,
-                  ),
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              onTap: _memuatLokasi
+                  ? null
+                  : () => _muatLokasiTerdekat(paksa: true),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: TemaWarna.garisAbu),
+                ),
+                child: Row(
+                  children: [
+                    if (_memuatLokasi)
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 1.6),
+                      )
+                    else
+                      const Icon(
+                        Icons.location_on_rounded,
+                        size: 17,
+                        color: TemaWarna.cokelatKaramel,
+                      ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        teksLokasi,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: TemaWarna.teksGelap,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: TemaWarna.cokelatPekat,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 2),
-              const Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 18,
-                color: TemaWarna.cokelatPekat,
-              ),
-            ],
+            ),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 8),
         _bangunTombolNotifikasi(),
         const SizedBox(width: 8),
         _bangunTombolKeranjang(),
@@ -412,8 +485,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   Widget _bangunAvatarPengguna() {
     final nama = _namaPengguna.trim();
-    final inisial =
-        nama.isEmpty ? 'P' : nama.characters.first.toUpperCase();
+    final inisial = nama.isEmpty ? 'P' : nama.characters.first.toUpperCase();
 
     return CircleAvatar(
       radius: 22,
@@ -807,10 +879,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
       case KeadaanMuat.galat:
         return SliverFillRemaining(
           hasScrollBody: false,
-          child: TampilanGalat(
-            galat: _galat,
-            saatCobaLagi: _muatDataProduk,
-          ),
+          child: TampilanGalat(galat: _galat, saatCobaLagi: _muatDataProduk),
         );
 
       case KeadaanMuat.kosong:
@@ -845,17 +914,14 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               crossAxisSpacing: 14,
               mainAxisExtent: 236,
             ),
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final produk = daftar[index];
-                return KartuProduk(
-                  produk: produk,
-                  onTap: () => _bukaRincian(produk),
-                  onTambah: () => _tambahLangsung(produk),
-                );
-              },
-              childCount: daftar.length,
-            ),
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final produk = daftar[index];
+              return KartuProduk(
+                produk: produk,
+                onTap: () => _bukaRincian(produk),
+                onTambah: () => _tambahLangsung(produk),
+              );
+            }, childCount: daftar.length),
           ),
         );
     }
