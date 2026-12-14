@@ -7,16 +7,20 @@
       "name": "MIT",
       "url": "https://opensource.org/licenses/MIT"
     },
-    "description": "REST API untuk katalog produk, keranjang, checkout, dan pesanan. Dokumentasi internal Kelompok 01.\n\n- Base URL: http://127.0.0.1:8000/api\n- Semua endpoint wajib menyertakan header `Authorization: Bearer <token pelanggan>`. Token berasal dari seeder/deploy (`backend/database/seeders/PelangganSeeder.php`).\n- Pembungkus sukses: `status`, `code` (string), `message`, `data`.\n- Pembungkus gagal: `status`, `code` (string), `message`, `data`, dan `errors` khusus 422.\n- Checkout wajib menyertakan header `X-Kunci-Idempoten` berisi UUID."
+    "description": "REST API untuk katalog produk, keranjang, checkout, dan pesanan. Dokumentasi internal Kelompok 01.\n\n- Base URL produksi: https://artandyo.cloud/api (lokal: http://127.0.0.1:8000/api)\n- Semua endpoint wajib menyertakan header `Authorization: Bearer <token pelanggan>`. Token berasal dari seeder/deploy (`backend/database/seeders/PelangganSeeder.php`).\n- Pembungkus sukses: `status`, `code` (string), `message`, `data`.\n- Pembungkus gagal: `status`, `code` (string), `message`, `data`, dan `errors` khusus 422.\n- Checkout wajib menyertakan header `X-Kunci-Idempoten` berisi UUID."
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:8000/api",
-      "description": "Base URL lokal (default)"
-    },
-    {
       "url": "/api",
       "description": "Base URL relatif terhadap host yang sedang dipakai"
+    },
+    {
+      "url": "https://artandyo.cloud/api",
+      "description": "Base URL produksi (artandyo.cloud)"
+    },
+    {
+      "url": "http://127.0.0.1:8000/api",
+      "description": "Base URL lokal (pengembangan)"
     }
   ],
   "security": [

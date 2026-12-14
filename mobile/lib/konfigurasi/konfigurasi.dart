@@ -11,7 +11,7 @@ class Konfigurasi {
 
   /// Server produksi dipakai pada build release agar APK yang dibagikan tidak
   /// menunjuk ke localhost. Build debug tetap memakai server pengembangan.
-  static const String _baseUrlProduksi = 'https://202.10.41.65.sslip.io/api';
+  static const String _baseUrlProduksi = 'https://artandyo.cloud/api';
 
   /// Alamat server pengembangan. Bisa dioverride dengan `--dart-define`.
   ///
