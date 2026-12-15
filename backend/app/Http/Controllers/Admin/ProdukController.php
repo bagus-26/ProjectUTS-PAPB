@@ -9,6 +9,7 @@ use App\Services\ProdukService;
 use App\Support\AturanProduk;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -18,9 +19,15 @@ class ProdukController extends Controller
     {
         $kategori = (string) $request->query('kategori', '');
         $cari = trim((string) $request->query('cari', ''));
+        $penawaranSpesial = (string) $request->query('penawaran_spesial', '');
+        $filterSpesial = match ($penawaranSpesial) {
+            '1' => true,
+            '0' => false,
+            default => null,
+        };
 
         $daftar = $produkService
-            ->queryDaftar($kategori, $cari)
+            ->queryDaftar($kategori, $cari, $filterSpesial)
             ->paginate(12)
             ->withQueryString();
 
@@ -37,21 +44,25 @@ class ProdukController extends Controller
             'daftar' => $daftar,
             'kategori' => $kategori,
             'cari' => $cari,
+            'penawaranSpesial' => $penawaranSpesial,
+            'jumlahPenawaranSpesial' => Produk::query()->where('penawaran_spesial', true)->count(),
             'kategoriTersedia' => $kategoriTersedia,
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         return view('admin.produk.form', [
-            'produk' => new Produk,
+            'produk' => new Produk([
+                'penawaran_spesial' => $request->boolean('penawaran_spesial'),
+            ]),
             'kategoriTersedia' => AturanProduk::kategori(),
         ]);
     }
 
     public function store(Request $request, ProdukService $produkService): RedirectResponse
     {
-        $data = $request->validate(AturanProduk::rules());
+        $data = $this->siapkanDataProduk($request);
         $produk = $produkService->buat($data);
 
         return redirect()->route('admin.produk.index')->with(
@@ -72,7 +83,7 @@ class ProdukController extends Controller
 
     public function update(Request $request, Produk $produk, ProdukService $produkService): RedirectResponse
     {
-        $data = $request->validate(AturanProduk::rules());
+        $data = $this->siapkanDataProduk($request, $produk);
         $produkService->ubah($produk, $data);
 
         return redirect()->route('admin.produk.index')->with(
@@ -132,5 +143,60 @@ class ProdukController extends Controller
                 $produk->tersedia ? 'Tersedia' : 'Habis',
             ),
         );
+    }
+
+    public function ubahPenawaranSpesial(Request $request, Produk $produk): RedirectResponse
+    {
+        $data = $request->validate([
+            'penawaran_spesial' => ['required', 'boolean'],
+        ]);
+
+        $produk->update(['penawaran_spesial' => (bool) $data['penawaran_spesial']]);
+
+        return redirect()->back()->with(
+            'sukses',
+            sprintf(
+                '"%s" %s Box Penawaran Spesial.',
+                $produk->nama,
+                $produk->penawaran_spesial ? 'ditambahkan ke' : 'dikeluarkan dari',
+            ),
+        );
+    }
+
+    /**
+     * Memvalidasi & menyiapkan payload produk (termasuk foto & penawaran spesial).
+     *
+     * @return array<string, mixed>
+     */
+    private function siapkanDataProduk(Request $request, ?Produk $produk = null): array
+    {
+        $data = $request->validate(AturanProduk::rules());
+        $data['penawaran_spesial'] = $request->boolean('penawaran_spesial');
+
+        foreach (['label_penawaran', 'teks_penawaran'] as $kolomTeks) {
+            if (array_key_exists($kolomTeks, $data)) {
+                $bersih = trim((string) ($data[$kolomTeks] ?? ''));
+                $data[$kolomTeks] = $bersih === '' ? null : $bersih;
+            }
+        }
+
+        $diskon = isset($data['diskon_persen']) ? (int) $data['diskon_persen'] : null;
+        $data['diskon_persen'] = ($diskon !== null && $diskon > 0) ? $diskon : null;
+
+        unset($data['gambar'], $data['hapus_gambar']);
+
+        if ($request->hasFile('gambar')) {
+            if ($produk !== null && is_string($produk->gambar) && $produk->gambar !== '' && ! str_starts_with($produk->gambar, 'http')) {
+                Storage::disk('public')->delete($produk->gambar);
+            }
+            $data['gambar'] = $request->file('gambar')->store('produk', 'public');
+        } elseif ($produk !== null && $request->boolean('hapus_gambar')) {
+            if (is_string($produk->gambar) && $produk->gambar !== '' && ! str_starts_with($produk->gambar, 'http')) {
+                Storage::disk('public')->delete($produk->gambar);
+            }
+            $data['gambar'] = null;
+        }
+
+        return $data;
     }
 }

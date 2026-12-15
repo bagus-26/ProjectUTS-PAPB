@@ -422,6 +422,7 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
               background: GambarMenu(
                 nama: _produk.nama,
                 kategori: _produk.kategori,
+                gambarUrl: _produk.gambarUrl,
               ),
             ),
           ),

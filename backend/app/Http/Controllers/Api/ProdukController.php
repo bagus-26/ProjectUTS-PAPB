@@ -11,6 +11,7 @@ use App\Support\PaginasiApi;
 use App\Support\ResponsApi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class ProdukController extends Controller
@@ -21,8 +22,12 @@ class ProdukController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $penawaranSpesial = $request->has('penawaran_spesial')
+            ? $request->boolean('penawaran_spesial')
+            : null;
+
         $query = $this->produkService
-            ->queryDaftarPelanggan($request->query('kategori'), $request->query('cari'));
+            ->queryDaftarPelanggan($request->query('kategori'), $request->query('cari'), $penawaranSpesial);
 
         if (PaginasiApi::diminta($request)) {
             $paginator = $query->paginate(
@@ -45,8 +50,12 @@ class ProdukController extends Controller
 
     public function adminIndex(Request $request): JsonResponse
     {
+        $penawaranSpesial = $request->has('penawaran_spesial')
+            ? $request->boolean('penawaran_spesial')
+            : null;
+
         $produk = $this->produkService
-            ->queryDaftar($request->query('kategori'), $request->query('cari'))
+            ->queryDaftar($request->query('kategori'), $request->query('cari'), $penawaranSpesial)
             ->get()
             ->map(fn (Produk $item): array => FormatProduk::item($item));
 
@@ -72,7 +81,7 @@ class ProdukController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate(AturanProduk::rules());
+        $data = $this->siapkanPayload($request);
         $produk = $this->produkService->buat($data);
 
         return ResponsApi::sukses(FormatProduk::item($produk), 'Produk berhasil ditambahkan', 201);
@@ -86,7 +95,7 @@ class ProdukController extends Controller
             return ResponsApi::gagal('Produk tidak ditemukan.', 404);
         }
 
-        $produk = $this->produkService->ubah($produk, $request->validate(AturanProduk::rules()));
+        $produk = $this->produkService->ubah($produk, $this->siapkanPayload($request, $produk));
 
         return ResponsApi::sukses(FormatProduk::item($produk), 'Produk berhasil diperbarui');
     }
@@ -126,5 +135,45 @@ class ProdukController extends Controller
         $produk->update(['stok' => $stok]);
 
         return ResponsApi::sukses(FormatProduk::item($produk), 'Stok produk berhasil diperbarui');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function siapkanPayload(Request $request, ?Produk $produk = null): array
+    {
+        $data = $request->validate(AturanProduk::rules());
+
+        if ($request->has('penawaran_spesial')) {
+            $data['penawaran_spesial'] = $request->boolean('penawaran_spesial');
+        }
+
+        foreach (['label_penawaran', 'teks_penawaran'] as $kolomTeks) {
+            if (array_key_exists($kolomTeks, $data)) {
+                $bersih = trim((string) ($data[$kolomTeks] ?? ''));
+                $data[$kolomTeks] = $bersih === '' ? null : $bersih;
+            }
+        }
+
+        if (array_key_exists('diskon_persen', $data)) {
+            $diskon = (int) $data['diskon_persen'];
+            $data['diskon_persen'] = $diskon > 0 ? $diskon : null;
+        }
+
+        unset($data['gambar'], $data['hapus_gambar']);
+
+        if ($request->hasFile('gambar')) {
+            if ($produk !== null && is_string($produk->gambar) && $produk->gambar !== '' && ! str_starts_with($produk->gambar, 'http')) {
+                Storage::disk('public')->delete($produk->gambar);
+            }
+            $data['gambar'] = $request->file('gambar')->store('produk', 'public');
+        } elseif ($produk !== null && $request->boolean('hapus_gambar')) {
+            if (is_string($produk->gambar) && $produk->gambar !== '' && ! str_starts_with($produk->gambar, 'http')) {
+                Storage::disk('public')->delete($produk->gambar);
+            }
+            $data['gambar'] = null;
+        }
+
+        return $data;
     }
 }

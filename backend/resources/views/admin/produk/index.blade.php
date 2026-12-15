@@ -6,9 +6,14 @@
     <div class="page-head">
         <div>
             <h1>Kelola Produk</h1>
-            <p>CRUD menu yang sama dengan halaman Kelola Produk di aplikasi Flutter.</p>
+            <p>CRUD menu yang sama dengan halaman Kelola Produk &amp; Box Penawaran Spesial di aplikasi Flutter.</p>
         </div>
-        <a class="btn btn-primary" href="{{ route('admin.produk.create') }}">+ Tambah Produk</a>
+        <div class="actions">
+            <a class="btn btn-outline" href="{{ route('admin.produk.create', ['penawaran_spesial' => 1]) }}">
+                + Menu Penawaran Spesial
+            </a>
+            <a class="btn btn-primary" href="{{ route('admin.produk.create') }}">+ Tambah Produk</a>
+        </div>
     </div>
 
     <form class="toolbar" method="GET" action="{{ route('admin.produk.index') }}">
@@ -23,8 +28,15 @@
                 @endforeach
             </select>
         </div>
+        <div class="field" style="min-width: 210px;">
+            <select name="penawaran_spesial">
+                <option value="">Semua tampilan</option>
+                <option value="1" @selected($penawaranSpesial === '1')>Box Penawaran Spesial ({{ $jumlahPenawaranSpesial }})</option>
+                <option value="0" @selected($penawaranSpesial === '0')>Menu Reguler</option>
+            </select>
+        </div>
         <button class="btn btn-outline" type="submit">Terapkan</button>
-        @if ($cari !== '' || $kategori !== '')
+        @if ($cari !== '' || $kategori !== '' || $penawaranSpesial !== '')
             <a class="btn btn-ghost" href="{{ route('admin.produk.index') }}">Reset</a>
         @endif
     </form>
@@ -60,7 +72,19 @@
                             @endphp
                             <tr>
                                 <td>
-                                    <div class="cell-main">{{ $produk->nama }}</div>
+                                    <div class="cell-main">
+                                        {{ $produk->nama }}
+                                        @if ($produk->penawaran_spesial)
+                                            <span class="badge badge-primary" style="margin-left: 6px;">
+                                                Penawaran Spesial
+                                                @if ($produk->label_penawaran)
+                                                    · {{ $produk->label_penawaran }}
+                                                @elseif ($produk->diskon_persen)
+                                                    · Diskon {{ $produk->diskon_persen }}%
+                                                @endif
+                                            </span>
+                                        @endif
+                                    </div>
                                     <div class="cell-sub">
                                         {{ $produk->bisa_pedas ? 'Bisa pedas' : 'Tidak pedas' }} ·
                                         persiapan {{ $produk->waktu_persiapan_menit }} menit
@@ -96,6 +120,14 @@
                                 </td>
                                 <td class="text-right">
                                     <div class="actions" style="justify-content: flex-end;">
+                                        <form class="inline-form" method="POST" action="{{ route('admin.produk.penawaran-spesial', $produk) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="penawaran_spesial" value="{{ $produk->penawaran_spesial ? 0 : 1 }}">
+                                            <button class="btn btn-sm {{ $produk->penawaran_spesial ? 'btn-ghost' : 'btn-success' }}" type="submit">
+                                                {{ $produk->penawaran_spesial ? 'Tarik Spesial' : '+ Spesial' }}
+                                            </button>
+                                        </form>
                                         <a class="btn btn-sm btn-outline" href="{{ route('admin.produk.edit', $produk) }}">Ubah</a>
                                         <form class="inline-form" method="POST" action="{{ route('admin.produk.destroy', $produk) }}"
                                               data-konfirmasi="Hapus menu &quot;{{ $produk->nama }}&quot;? Tindakan ini tidak dapat dibatalkan.">

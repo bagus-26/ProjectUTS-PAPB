@@ -312,6 +312,7 @@ class _KartuFavorit extends StatelessWidget {
   Widget build(BuildContext context) {
     final nama = _teks(produk['nama'], 'Produk');
     final kategori = _teks(produk['kategori'], 'Menu');
+    final gambarUrl = produk['gambar_url']?.toString();
     final harga = _angka(produk['harga']);
     final stok = _angka(produk['stok']);
     final tersedia = produk['tersedia'] != false && stok > 0;
@@ -340,6 +341,7 @@ class _KartuFavorit extends StatelessWidget {
               child: GambarMenu(
                 nama: nama,
                 kategori: kategori,
+                gambarUrl: gambarUrl,
               ),
             ),
           ),

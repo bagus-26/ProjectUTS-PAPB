@@ -8,6 +8,9 @@ class Kurir {
   final double? jarakKm;
   final bool disarankan;
   final bool aktif;
+  final bool tersedia;
+  final String? alasanTidakTersedia;
+  final bool luarKota;
 
   const Kurir({
     required this.id,
@@ -18,11 +21,16 @@ class Kurir {
     this.jarakKm,
     this.disarankan = false,
     this.aktif = true,
+    this.tersedia = true,
+    this.alasanTidakTersedia,
+    this.luarKota = false,
   });
 
   int get tarifEfektif => ongkosKirim ?? tarif;
 
   factory Kurir.fromJson(Map<String, dynamic> json) {
+    final alasanRaw = json['alasan_tidak_tersedia']?.toString().trim();
+
     return Kurir(
       id: _bilangan(json['id']),
       nama: json['nama']?.toString() ?? 'Kurir',
@@ -34,19 +42,27 @@ class Kurir {
       jarakKm: _pecahan(json['jarak_km']),
       disarankan: _boole(json['disarankan'], nilaiAwal: false),
       aktif: _boole(json['aktif'], nilaiAwal: true),
+      tersedia: _boole(json['tersedia'], nilaiAwal: true),
+      alasanTidakTersedia:
+          (alasanRaw == null || alasanRaw.isEmpty) ? null : alasanRaw,
+      luarKota: _boole(json['luar_kota'], nilaiAwal: false),
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'nama': nama,
-        'wilayah': wilayah,
-        'tarif': tarif,
-        if (ongkosKirim != null) 'ongkos_kirim': ongkosKirim,
-        if (jarakKm != null) 'jarak_km': jarakKm,
-        'disarankan': disarankan,
-        'aktif': aktif,
-      };
+    'id': id,
+    'nama': nama,
+    'wilayah': wilayah,
+    'tarif': tarif,
+    if (ongkosKirim != null) 'ongkos_kirim': ongkosKirim,
+    if (jarakKm != null) 'jarak_km': jarakKm,
+    'disarankan': disarankan,
+    'aktif': aktif,
+    'tersedia': tersedia,
+    if (alasanTidakTersedia != null)
+      'alasan_tidak_tersedia': alasanTidakTersedia,
+    'luar_kota': luarKota,
+  };
 }
 
 double? _pecahan(dynamic nilai) {

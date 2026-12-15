@@ -8,6 +8,7 @@ import 'package:projek_makanyuk/halaman/halaman_onboarding.dart';
 import 'package:projek_makanyuk/halaman/halaman_splash.dart';
 import 'package:projek_makanyuk/layanan/sesi_auth.dart';
 import 'package:projek_makanyuk/model/kurir.dart';
+import 'package:projek_makanyuk/model/produk.dart';
 import 'package:projek_makanyuk/pengelola/pengelola_tema.dart';
 import 'package:projek_makanyuk/umum/tema_warna.dart';
 import 'package:projek_makanyuk/widget/dekorasi_autentikasi.dart';
@@ -239,15 +240,47 @@ void main() {
 
     final kurir = Kurir.fromJson({
       'id': 1,
-      'nama': 'Kurir Toko',
-      'wilayah': 'Malang',
+      'nama': 'Kurir Toko — Area Kampus',
+      'wilayah': 'Sekitar ITSK RS dr. Soepraoen',
       'tarif': 5000,
-      'jarak_km': 4.2,
-      'ongkos_kirim': 10500,
-      'disarankan': true,
+      'jarak_km': 7.4,
+      'ongkos_kirim': 18500,
+      'disarankan': false,
+      'tersedia': false,
+      'alasan_tidak_tersedia':
+          'Kurir kampus hanya tersedia dalam radius 5 km dari Sukun.',
+      'luar_kota': false,
     });
-    expect(kurir.tarifEfektif, 10500);
-    expect(kurir.jarakKm, 4.2);
-    expect(kurir.disarankan, isTrue);
+    expect(kurir.tarifEfektif, 18500);
+    expect(kurir.jarakKm, 7.4);
+    expect(kurir.disarankan, isFalse);
+    expect(kurir.tersedia, isFalse);
+    expect(kurir.luarKota, isFalse);
+    expect(
+      kurir.alasanTidakTersedia,
+      'Kurir kampus hanya tersedia dalam radius 5 km dari Sukun.',
+    );
+
+    final produkSpesial = Produk.fromJson({
+      'id': 99,
+      'nama': 'Paket Hemat Sukun',
+      'harga': 19000,
+      'kategori': 'Makanan',
+      'stok': 10,
+      'tersedia': true,
+      'penawaran_spesial': true,
+      'label_penawaran': 'MENU BARU',
+      'diskon_persen': 25,
+      'teks_penawaran': 'Gratis sambal mantap',
+      'gambar_url': 'https://artandyo.cloud/storage/produk/hemat.jpg',
+    });
+    expect(produkSpesial.penawaranSpesial, isTrue);
+    expect(produkSpesial.labelPenawaran, 'MENU BARU');
+    expect(produkSpesial.diskonPersen, 25);
+    expect(produkSpesial.teksPenawaran, 'Gratis sambal mantap');
+    expect(
+      produkSpesial.gambarUrl,
+      'https://artandyo.cloud/storage/produk/hemat.jpg',
+    );
   });
 }

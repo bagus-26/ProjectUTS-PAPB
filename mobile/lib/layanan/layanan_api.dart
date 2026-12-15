@@ -493,12 +493,20 @@ class LayananApi {
   // Referensi (A3)
   // -------------------------------------------------------------
 
-  /// `GET /api/kurir` — kurir internal beserta tarif sesuai jarak tujuan.
-  Future<List<Kurir>> ambilKurir({double? latitude, double? longitude}) async {
+  /// `GET /api/kurir` — kurir internal beserta tarif & ketersediaan sesuai jarak tujuan.
+  Future<List<Kurir>> ambilKurir({
+    double? latitude,
+    double? longitude,
+    String? tujuan,
+  }) async {
     final query = <String, dynamic>{};
     if (latitude != null && longitude != null) {
       query['latitude'] = latitude;
       query['longitude'] = longitude;
+    }
+    final tujuanBersih = tujuan?.trim();
+    if (tujuanBersih != null && tujuanBersih.isNotEmpty) {
+      query['tujuan'] = tujuanBersih;
     }
     final data = await kirim(
       'GET',

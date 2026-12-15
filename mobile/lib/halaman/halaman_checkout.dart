@@ -183,6 +183,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       final kurir = await _layanan.ambilKurir(
         latitude: latAwal,
         longitude: lngAwal,
+        tujuan: streetAwal,
       );
       final metode = await _layanan.ambilMetodePembayaran();
 
@@ -250,12 +251,19 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
 
         _daftarKurir = kurir.where((item) => item.aktif).toList();
         _daftarMetode = metode.where((item) => item.aktif).toList();
-        if (_daftarKurir.isNotEmpty) {
-          final disarankan = _daftarKurir
+        final kurirTersedia = _daftarKurir.where((item) => item.tersedia).toList();
+        if (kurirTersedia.isNotEmpty) {
+          final disarankan = kurirTersedia
               .where((item) => item.disarankan)
               .firstOrNull;
+          final pilihanLamaValid = _kurirTerpilihId != null &&
+              kurirTersedia.any((item) => item.id == _kurirTerpilihId);
           _kurirTerpilihId =
-              disarankan?.id ?? _kurirTerpilihId ?? _daftarKurir.first.id;
+              disarankan?.id ??
+              (pilihanLamaValid ? _kurirTerpilihId : null) ??
+              kurirTersedia.first.id;
+        } else {
+          _kurirTerpilihId = null;
         }
         if (_metodeTerpilih == null && _daftarMetode.isNotEmpty) {
           _metodeTerpilih = _daftarMetode.first.kode;
@@ -312,22 +320,36 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
         final kurir = await _layanan.ambilKurir(
           latitude: _latitude,
           longitude: _longitude,
+          tujuan: _tujuanOngkir,
         );
         if (!mounted || urutan != _urutanOngkir) return;
         daftarKurirBaru = kurir.where((item) => item.aktif).toList();
-        if (daftarKurirBaru.isNotEmpty) {
-          final disarankan = daftarKurirBaru
+        final kurirTersedia =
+            daftarKurirBaru.where((item) => item.tersedia).toList();
+        if (kurirTersedia.isNotEmpty) {
+          final disarankan = kurirTersedia
               .where((item) => item.disarankan)
               .firstOrNull;
+          final pilihanLamaTersedia = kurirIdDipakai != null &&
+              kurirTersedia.any((item) => item.id == kurirIdDipakai);
           if (pilihKurirSesuaiJarak && disarankan != null) {
             kurirIdDipakai = disarankan.id;
-          } else {
-            kurirIdDipakai ??= disarankan?.id ?? daftarKurirBaru.first.id;
+          } else if (!pilihanLamaTersedia) {
+            kurirIdDipakai = disarankan?.id ?? kurirTersedia.first.id;
           }
+        } else {
+          kurirIdDipakai = null;
         }
       }
 
-      if (kurirIdDipakai == null) return;
+      if (kurirIdDipakai == null) {
+        if (!mounted || urutan != _urutanOngkir) return;
+        setState(() {
+          _daftarKurir = daftarKurirBaru;
+          _kurirTerpilihId = null;
+        });
+        return;
+      }
 
       final isi = await _layanan.ambilKeranjang(
         kurirId: kurirIdDipakai,
@@ -355,7 +377,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   }
 
   void _pilihKurir(Kurir kurir) {
-    if (_kurirTerpilihId == kurir.id) return;
+    if (!kurir.tersedia || _kurirTerpilihId == kurir.id) return;
     setState(() => _kurirTerpilihId = kurir.id);
     _segarkanRingkasan();
   }
@@ -525,10 +547,13 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
 
     if (!(_kunciForm.currentState?.validate() ?? false)) return;
 
-    if (_kurirTerpilihId == null || _metodeTerpilih == null) {
+    final kurirTerpilih = _daftarKurir
+        .where((k) => k.id == _kurirTerpilihId && k.tersedia)
+        .firstOrNull;
+    if (kurirTerpilih == null || _metodeTerpilih == null) {
       tampilkanGalat(
         context,
-        GalatApi.umum('Pilih kurir dan metode pembayaran dulu.'),
+        GalatApi.umum('Pilih kurir yang tersedia dan metode pembayaran dulu.'),
       );
       return;
     }
@@ -942,7 +967,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               child: FlutterMap(
                 mapController: _mapController,
                 options: MapOptions(
-                  initialCenter: const LatLng(-7.9666, 112.6326),
+                  initialCenter: const LatLng(-7.9912, 112.6208),
                   initialZoom: 14,
                   onTap: (_, titik) => _saatPetaDiklik(titik),
                   onMapReady: () {
@@ -1077,7 +1102,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           else if (ongkir != null)
             Text(
               jarakKm != null
-                  ? 'Jarak ~${jarakKm.toStringAsFixed(1)} km dari toko • Ongkir ${formatRupiah(ongkir)}'
+                  ? 'Jarak ~${jarakKm.toStringAsFixed(1)} km dari Sukun • Ongkir ${formatRupiah(ongkir)}'
                   : 'Ongkos kirim: ${formatRupiah(ongkir)}',
               style: TextStyle(
                 fontSize: 12.5,
@@ -1107,115 +1132,156 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   }
 
   Widget _pilihanKurir(Kurir kurir) {
-    final bool terpilih = _kurirTerpilihId == kurir.id;
-    final bool mati = _sedangKirim || _sedangSegarkanRingkasan;
+    final bool nonaktif = !kurir.tersedia;
+    final bool terpilih = !nonaktif && _kurirTerpilihId == kurir.id;
+    final bool mati = _sedangKirim || _sedangSegarkanRingkasan || nonaktif;
 
-    return InkWell(
-      onTap: mati ? null : () => _pilihKurir(kurir),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: terpilih
-              ? TemaWarna.latarAksenLembut(context)
-              : TemaWarna.latarInput(context),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
+    return Opacity(
+      opacity: nonaktif ? 0.55 : 1,
+      child: InkWell(
+        onTap: mati ? null : () => _pilihKurir(kurir),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
             color: terpilih
-                ? TemaWarna.aksenUtama(context)
-                : TemaWarna.garisBatas(context),
-            width: terpilih ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: terpilih
-                    ? TemaWarna.cokelatUtama
-                    : TemaWarna.latarKartu(context),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.delivery_dining_rounded,
-                size: 20,
-                color: terpilih ? Colors.white : TemaWarna.aksenUtama(context),
-              ),
+                ? TemaWarna.latarAksenLembut(context)
+                : TemaWarna.latarInput(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: terpilih
+                  ? TemaWarna.aksenUtama(context)
+                  : TemaWarna.garisBatas(context),
+              width: terpilih ? 1.5 : 1,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          kurir.nama,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: TemaWarna.teksIsi(context),
-                          ),
-                        ),
-                      ),
-                      if (kurir.disarankan) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: TemaWarna.latarBadgeHijau(context),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'Sesuai jarak',
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: terpilih
+                      ? TemaWarna.cokelatUtama
+                      : TemaWarna.latarKartu(context),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.delivery_dining_rounded,
+                  size: 20,
+                  color: terpilih
+                      ? Colors.white
+                      : TemaWarna.aksenUtama(context),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            kurir.nama,
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: TemaWarna.hijauBuka,
+                              color: TemaWarna.teksIsi(context),
                             ),
                           ),
                         ),
+                        if (nonaktif) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: TemaWarna.latarBadgeMerah(context),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'Tidak tersedia',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: TemaWarna.merahHabis,
+                              ),
+                            ),
+                          ),
+                        ] else if (kurir.disarankan) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: TemaWarna.latarBadgeHijau(context),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'Sesuai jarak',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: TemaWarna.hijauBuka,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    kurir.jarakKm != null
-                        ? '${kurir.wilayah} • ~${kurir.jarakKm!.toStringAsFixed(1)} km'
-                        : kurir.wilayah,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: TemaWarna.teksRedup(context),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      kurir.jarakKm != null
+                          ? '${kurir.wilayah} • ~${kurir.jarakKm!.toStringAsFixed(1)} km'
+                          : kurir.wilayah,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: TemaWarna.teksRedup(context),
+                      ),
+                    ),
+                    if (nonaktif && kurir.alasanTidakTersedia != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        kurir.alasanTidakTersedia!,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: TemaWarna.merahHabis,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              formatRupiah(kurir.tarifEfektif),
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                color: TemaWarna.aksenHarga(context),
+              const SizedBox(width: 8),
+              Text(
+                formatRupiah(kurir.tarifEfektif),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: TemaWarna.aksenHarga(context),
+                ),
               ),
-            ),
-            const SizedBox(width: 6),
-            Icon(
-              terpilih
-                  ? Icons.radio_button_checked_rounded
-                  : Icons.radio_button_off_rounded,
-              color: terpilih
-                  ? TemaWarna.aksenUtama(context)
-                  : TemaWarna.teksRedup(context),
-              size: 20,
-            ),
-          ],
+              const SizedBox(width: 6),
+              Icon(
+                nonaktif
+                    ? Icons.block_rounded
+                    : (terpilih
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded),
+                color: nonaktif
+                    ? TemaWarna.teksRedup(context)
+                    : (terpilih
+                          ? TemaWarna.aksenUtama(context)
+                          : TemaWarna.teksRedup(context)),
+                size: 20,
+              ),
+            ],
+          ),
         ),
       ),
     );

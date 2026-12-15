@@ -178,55 +178,91 @@ class CheckoutCoreTest extends TestCase
         $siap = $this->siapkanDataDasar();
 
         $kurirSedang = Kurir::query()->create([
-            'nama' => 'Kurir Kota',
+            'nama' => 'Kurir Toko — Dalam Kota',
             'wilayah' => 'Kota Malang',
             'tarif' => 12000,
             'aktif' => true,
         ]);
         $kurirJauh = Kurir::query()->create([
-            'nama' => 'Kurir Kabupaten',
+            'nama' => 'Kurir Toko — Kabupaten',
             'wilayah' => 'Kabupaten Malang',
             'tarif' => 20000,
             'aktif' => true,
         ]);
 
-        // Dekat toko (-7.9666, 112.6326): jarak ~0 km -> tarif minimum 5000 & disarankan kurir termurah
-        $resDekat = $this->getJson('/api/kurir?latitude=-7.9666&longitude=112.6326', $siap['headers'])
+        // Dekat Sukun (-7.9912, 112.6208): jarak ~0 km -> semua tersedia, tarif minimum 5000, Kurir Kampus disarankan
+        $resDekat = $this->getJson('/api/kurir?latitude=-7.9912&longitude=112.6208', $siap['headers'])
             ->assertOk()
             ->assertJsonPath('data.0.jarak_km', 0)
             ->assertJsonPath('data.0.ongkos_kirim', 5000)
+            ->assertJsonPath('data.0.tersedia', true)
             ->assertJsonPath('data.0.disarankan', true);
 
         $this->assertFalse((bool) $resDekat->json('data.2.disarankan'));
 
-        // Jauh dari toko (~5 km lurus -> ~6.3 km jalan -> ongkir > tarif minimum)
-        $resJauh = $this->getJson('/api/kurir?latitude=-8.0116&longitude=112.6326', $siap['headers'])
+        // Lebih dari 5 km dari Sukun, masih di dalam Kota Malang (-7.9320, 112.6580):
+        // Kurir Kampus dimatikan (tersedia: false), Kurir Dalam Kota disarankan
+        $resLuar5Km = $this->getJson('/api/kurir?latitude=-7.9320&longitude=112.6580', $siap['headers'])
             ->assertOk();
-        $ongkirJauh = (int) $resJauh->json('data.0.ongkos_kirim');
-        $jarakJauh = (float) $resJauh->json('data.0.jarak_km');
-        $this->assertGreaterThan(2.0, $jarakJauh);
-        $this->assertGreaterThan(5000, $ongkirJauh);
-        $this->assertTrue((bool) $resJauh->json('data.1.disarankan'));
+        $ongkirLuar5Km = (int) $resLuar5Km->json('data.1.ongkos_kirim');
+        $jarakLuar5Km = (float) $resLuar5Km->json('data.1.jarak_km');
+        $this->assertGreaterThan(5.0, $jarakLuar5Km);
+        $this->assertGreaterThan(5000, $ongkirLuar5Km);
+        $this->assertFalse((bool) $resLuar5Km->json('data.0.tersedia'));
+        $this->assertFalse((bool) $resLuar5Km->json('data.0.disarankan'));
+        $this->assertTrue((bool) $resLuar5Km->json('data.1.tersedia'));
+        $this->assertTrue((bool) $resLuar5Km->json('data.1.disarankan'));
+
+        // Checkout memakai Kurir Kampus saat > 5 km dari Sukun ditolak 422
+        $this->postJson('/api/checkout', [
+            'nama_penerima' => 'Bagus',
+            'alamat_penerima' => 'Jl. Soekarno Hatta, Kota Malang',
+            'latitude' => -7.9320,
+            'longitude' => 112.6580,
+            'kurir_id' => $siap['kurir']->id,
+            'metode_pembayaran' => 'xendit_qris',
+        ], [...$siap['headers'], 'X-Kunci-Idempoten' => (string) Str::uuid()])
+            ->assertStatus(422)
+            ->assertJsonPath('data.alasan', 'kurir_tidak_tersedia');
+
+        // Keluar kota (Kepanjen -8.1300, 112.5720): Kurir Kampus & Dalam Kota nonaktif, Kabupaten disarankan
+        $resLuarKota = $this->getJson('/api/kurir?latitude=-8.1300&longitude=112.5720', $siap['headers'])
+            ->assertOk();
+        $ongkirLuarKota = (int) $resLuarKota->json('data.2.ongkos_kirim');
+        $jarakLuarKota = (float) $resLuarKota->json('data.2.jarak_km');
+        $this->assertFalse((bool) $resLuarKota->json('data.0.tersedia'));
+        $this->assertFalse((bool) $resLuarKota->json('data.1.tersedia'));
+        $this->assertTrue((bool) $resLuarKota->json('data.2.tersedia'));
+        $this->assertTrue((bool) $resLuarKota->json('data.2.disarankan'));
+        $this->assertTrue((bool) $resLuarKota->json('data.2.luar_kota'));
+
+        // Deteksi luar kota dari teks alamat tujuan meski tanpa koordinat
+        $resTeksLuarKota = $this->getJson('/api/kurir?tujuan=Jl.+Tunjungan+Surabaya', $siap['headers'])
+            ->assertOk();
+        $this->assertFalse((bool) $resTeksLuarKota->json('data.0.tersedia'));
+        $this->assertFalse((bool) $resTeksLuarKota->json('data.1.tersedia'));
+        $this->assertTrue((bool) $resTeksLuarKota->json('data.2.tersedia'));
+        $this->assertTrue((bool) $resTeksLuarKota->json('data.2.disarankan'));
 
         // Ringkasan keranjang & checkout memakai ongkos kirim berbasis jarak yang sama
         $this->getJson(
-            '/api/keranjang?kurir_id='.$kurirSedang->id.'&latitude=-8.0116&longitude=112.6326',
+            '/api/keranjang?kurir_id='.$kurirSedang->id.'&latitude=-7.9320&longitude=112.6580',
             $siap['headers'],
         )->assertOk()
-            ->assertJsonPath('data.ringkasan.ongkos_kirim', $ongkirJauh)
-            ->assertJsonPath('data.ringkasan.jarak_km', $jarakJauh)
-            ->assertJsonPath('data.ringkasan.total', 44000 + $ongkirJauh);
+            ->assertJsonPath('data.ringkasan.ongkos_kirim', $ongkirLuar5Km)
+            ->assertJsonPath('data.ringkasan.jarak_km', $jarakLuar5Km)
+            ->assertJsonPath('data.ringkasan.total', 44000 + $ongkirLuar5Km);
 
         $this->postJson('/api/checkout', [
             'nama_penerima' => 'Bagus',
             'alamat_penerima' => 'Jl. Raya Kepanjen',
-            'latitude' => -8.0116,
-            'longitude' => 112.6326,
+            'latitude' => -8.1300,
+            'longitude' => 112.5720,
             'kurir_id' => $kurirJauh->id,
             'metode_pembayaran' => 'xendit_qris',
         ], [...$siap['headers'], 'X-Kunci-Idempoten' => (string) Str::uuid()])
             ->assertCreated()
-            ->assertJsonPath('data.ongkos_kirim', $ongkirJauh)
-            ->assertJsonPath('data.total', 44000 + $ongkirJauh);
+            ->assertJsonPath('data.ongkos_kirim', $ongkirLuarKota)
+            ->assertJsonPath('data.total', 44000 + $ongkirLuarKota);
     }
 }

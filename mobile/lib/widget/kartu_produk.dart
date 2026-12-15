@@ -82,6 +82,7 @@ class KartuProduk extends StatelessWidget {
                           child: GambarMenu(
                             nama: produk.nama,
                             kategori: produk.kategori,
+                            gambarUrl: produk.gambarUrl,
                           ),
                         ),
                       ),

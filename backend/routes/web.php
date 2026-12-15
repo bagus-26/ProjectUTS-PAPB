@@ -42,6 +42,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::resource('produk', ProdukController::class)->except(['show']);
         Route::patch('produk/{produk}/stok', [ProdukController::class, 'ubahStok'])->name('produk.stok');
         Route::patch('produk/{produk}/ketersediaan', [ProdukController::class, 'ubahKetersediaan'])->name('produk.ketersediaan');
+        Route::patch('produk/{produk}/penawaran-spesial', [ProdukController::class, 'ubahPenawaranSpesial'])->name('produk.penawaran-spesial');
 
         // Alias penamaan /admin/menus untuk keselarasan instruksi
         Route::get('menus', [ProdukController::class, 'index'])->name('menus.index');
