@@ -3,92 +3,123 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#4e342e">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('judul', 'Dashboard') · MakanYuk! Admin</title>
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
+    <link rel="preload" href="{{ asset('fonts/Poppins-Regular.ttf') }}" as="font" type="font/ttf" crossorigin>
+    <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v=2">
 </head>
-<body>
-    <div class="sidebar-backdrop" data-tutup-sidebar></div>
+<body class="panel">
+    @php
+        $menu = [
+            [
+                'label' => 'Ringkasan',
+                'tautan' => [
+                    ['rute' => 'admin.dashboard', 'pola' => 'admin.dashboard', 'ikon' => 'dashboard', 'teks' => 'Dashboard'],
+                ],
+            ],
+            [
+                'label' => 'Operasional',
+                'tautan' => [
+                    ['rute' => 'admin.pesanan.index', 'pola' => 'admin.pesanan.*', 'ikon' => 'receipt', 'teks' => 'Pesanan', 'badge' => $jumlahPerluKonfirmasi ?? 0],
+                    ['rute' => 'admin.produk.index', 'pola' => 'admin.produk.*', 'ikon' => 'utensils', 'teks' => 'Kelola Produk'],
+                    ['rute' => 'admin.promo.index', 'pola' => 'admin.promo.*', 'ikon' => 'ticket', 'teks' => 'Promo & Voucher'],
+                    ['rute' => 'admin.support.index', 'pola' => 'admin.support.*', 'ikon' => 'chat', 'teks' => 'Pesan CS', 'badge' => $jumlahPesanBelumDibaca ?? 0],
+                    ['rute' => 'admin.toko.index', 'pola' => 'admin.toko.*', 'ikon' => 'clock', 'teks' => 'Jam Kerja'],
+                    ['rute' => 'admin.pengaturan', 'pola' => 'admin.pengaturan*', 'ikon' => 'settings', 'teks' => 'Pengaturan'],
+                ],
+            ],
+            [
+                'label' => 'Referensi',
+                'tautan' => [
+                    ['rute' => 'admin.referensi.index', 'pola' => 'admin.referensi.*', 'ikon' => 'book', 'teks' => 'Kurir & Pembayaran'],
+                ],
+            ],
+        ];
+    @endphp
 
     <div class="admin-shell">
         <aside class="sidebar">
-            <div class="brand">
-                <span class="brand-mark">MY</span>
-                <div>
+            <a class="brand" href="{{ route('admin.dashboard') }}">
+                <img class="brand-logo" src="{{ asset('images/makanyuk-app-icon.png') }}" alt="" width="40" height="40">
+                <span class="brand-text">
                     <strong>MakanYuk!</strong>
                     <small>Panel Admin</small>
-                </div>
-            </div>
+                </span>
+            </a>
 
-            <nav class="nav">
-                <span class="nav-section">Ringkasan</span>
-                <a class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">
-                    <span class="nav-icon">▦</span> Dashboard
-                </a>
-
-                <span class="nav-section">Operasional</span>
-                <a class="nav-link {{ request()->routeIs('admin.pesanan.*') ? 'active' : '' }}" href="{{ route('admin.pesanan.index') }}">
-                    <span class="nav-icon">🧾</span> Pesanan
-                    @if (($jumlahPerluKonfirmasi ?? 0) > 0)
-                        <span class="nav-badge">{{ $jumlahPerluKonfirmasi }}</span>
-                    @endif
-                </a>
-                <a class="nav-link {{ request()->routeIs('admin.produk.*') ? 'active' : '' }}" href="{{ route('admin.produk.index') }}">
-                    <span class="nav-icon">🍽️</span> Kelola Produk
-                </a>
-                <a class="nav-link {{ request()->routeIs('admin.promo.*') ? 'active' : '' }}" href="{{ route('admin.promo.index') }}">
-                    <span class="nav-icon">🎟️</span> Promo &amp; Voucher
-                </a>
-                <a class="nav-link {{ request()->routeIs('admin.support.*') ? 'active' : '' }}" href="{{ route('admin.support.index') }}">
-                    <span class="nav-icon">💬</span> Pesan CS
-                    @if (($jumlahPesanBelumDibaca ?? 0) > 0)
-                        <span class="nav-badge">{{ $jumlahPesanBelumDibaca }}</span>
-                    @endif
-                </a>
-                <a class="nav-link {{ request()->routeIs('admin.toko.*') ? 'active' : '' }}" href="{{ route('admin.toko.index') }}">
-                    <span class="nav-icon">⏱️</span> Jam Kerja
-                </a>
-                <a class="nav-link {{ request()->routeIs('admin.pengaturan*') ? 'active' : '' }}" href="{{ route('admin.pengaturan') }}">
-                    <span class="nav-icon">⚙️</span> Pengaturan
-                </a>
-
-                <span class="nav-section">Referensi</span>
-                <a class="nav-link {{ request()->routeIs('admin.referensi.*') ? 'active' : '' }}" href="{{ route('admin.referensi.index') }}">
-                    <span class="nav-icon">📚</span> Kurir &amp; Pembayaran
-                </a>
+            <nav class="nav" aria-label="Navigasi utama">
+                @foreach ($menu as $grup)
+                    <span class="nav-section">{{ $grup['label'] }}</span>
+                    @foreach ($grup['tautan'] as $tautan)
+                        @php($aktif = request()->routeIs($tautan['pola']))
+                        <a class="nav-link {{ $aktif ? 'active' : '' }}" href="{{ route($tautan['rute']) }}" @if ($aktif) aria-current="page" @endif>
+                            @include('admin.partials.icon', ['nama' => $tautan['ikon'], 'kelas' => 'nav-ikon'])
+                            <span>{{ $tautan['teks'] }}</span>
+                            @if (($tautan['badge'] ?? 0) > 0)
+                                <span class="nav-badge">{{ $tautan['badge'] }}</span>
+                            @endif
+                        </a>
+                    @endforeach
+                @endforeach
             </nav>
 
             <div class="sidebar-footer">
                 <div class="user-chip">
-                    <img
-                        class="avatar"
-                        src="{{ asset('images/admin-profile.png') }}"
-                        alt="Foto profil {{ auth()->user()->name }}"
-                    >
-                    <div>
+                    <span class="avatar">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr(auth()->user()->name, 0, 1)) }}</span>
+                    <div class="user-meta">
                         <strong>{{ auth()->user()->name }}</strong>
                         <small>{{ auth()->user()->email }}</small>
                     </div>
                 </div>
                 <form method="POST" action="{{ route('admin.logout') }}">
                     @csrf
-                    <button class="btn btn-outline btn-block" type="submit">Keluar</button>
+                    <button class="btn btn-outline btn-block" type="submit">
+                        @include('admin.partials.icon', ['nama' => 'logout'])
+                        Keluar
+                    </button>
                 </form>
             </div>
         </aside>
 
         <div class="main">
             <header class="topbar">
-                <button class="icon-btn menu-toggle" type="button" data-buka-sidebar aria-label="Buka menu">☰</button>
+                <a class="topbar-brand" href="{{ route('admin.dashboard') }}">
+                    <img src="{{ asset('images/makanyuk-app-icon.png') }}" alt="" width="28" height="28">
+                    <strong>MakanYuk!</strong>
+                </a>
                 <div class="topbar-title">
-                    <span class="eyebrow">Panel Admin</span>
+                    <span class="crumb">Panel Admin</span>
+                    <span class="crumb-sep">/</span>
                     <strong>@yield('judul', 'Dashboard')</strong>
                 </div>
                 <div class="topbar-actions">
-                    <span class="live-dot"></span>
-                    <span>Data tersinkron dengan aplikasi Flutter</span>
+                    <a class="topbar-link" href="{{ route('dokumentasi.api') }}">Dokumentasi API</a>
+                    <form method="POST" action="{{ route('admin.logout') }}" class="topbar-logout">
+                        @csrf
+                        <button class="icon-btn" type="submit" aria-label="Keluar" title="Keluar">
+                            @include('admin.partials.icon', ['nama' => 'logout'])
+                        </button>
+                    </form>
                 </div>
             </header>
+
+            <nav class="mobile-nav" aria-label="Navigasi utama">
+                @foreach ($menu as $grup)
+                    @foreach ($grup['tautan'] as $tautan)
+                        @php($aktif = request()->routeIs($tautan['pola']))
+                        <a class="mobile-link {{ $aktif ? 'active' : '' }}" href="{{ route($tautan['rute']) }}" @if ($aktif) aria-current="page" @endif>
+                            @include('admin.partials.icon', ['nama' => $tautan['ikon'], 'kelas' => 'nav-ikon'])
+                            <span>{{ $tautan['teks'] }}</span>
+                            @if (($tautan['badge'] ?? 0) > 0)
+                                <span class="nav-badge">{{ $tautan['badge'] }}</span>
+                            @endif
+                        </a>
+                    @endforeach
+                @endforeach
+            </nav>
 
             <main class="content">
                 @if (session('sukses'))
@@ -115,6 +146,6 @@
         </div>
     </div>
 
-    <script src="{{ asset('js/admin.js') }}"></script>
+    <script src="{{ asset('js/admin.js') }}?v=2"></script>
 </body>
 </html>

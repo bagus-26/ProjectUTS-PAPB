@@ -62,7 +62,7 @@ class ChipKategori extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: isTerpilih
                           ? TemaWarna.cokelatUtama
-                          : TemaWarna.kremTua,
+                          : TemaWarna.latarChip(context),
                       shape: BoxShape.circle,
                       boxShadow: isTerpilih
                           ? [
@@ -76,8 +76,9 @@ class ChipKategori extends StatelessWidget {
                     ),
                     child: Icon(
                       _ikonKategori(kategori),
-                      color:
-                          isTerpilih ? Colors.white : TemaWarna.cokelatUtama,
+                      color: isTerpilih
+                          ? Colors.white
+                          : TemaWarna.aksenUtama(context),
                       size: 26,
                     ),
                   ),
@@ -88,8 +89,9 @@ class ChipKategori extends StatelessWidget {
                       fontSize: 13,
                       fontWeight:
                           isTerpilih ? FontWeight.w700 : FontWeight.w500,
-                      color:
-                          isTerpilih ? TemaWarna.teksUtama : TemaWarna.teksSekunder,
+                      color: isTerpilih
+                          ? TemaWarna.teksIsi(context)
+                          : TemaWarna.teksRedup(context),
                     ),
                   ),
                 ],
@@ -120,10 +122,18 @@ class ChipKategori extends StatelessWidget {
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: isTerpilih ? TemaWarna.hitamTombol : Colors.white,
+                color: isTerpilih
+                    ? (TemaWarna.isGelap(context)
+                        ? TemaWarna.cokelatUtama
+                        : TemaWarna.hitamTombol)
+                    : TemaWarna.latarKartu(context),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isTerpilih ? TemaWarna.hitamTombol : TemaWarna.garisAbu,
+                  color: isTerpilih
+                      ? (TemaWarna.isGelap(context)
+                          ? TemaWarna.cokelatUtama
+                          : TemaWarna.hitamTombol)
+                      : TemaWarna.garisBatas(context),
                 ),
                 boxShadow: isTerpilih
                     ? [
@@ -143,7 +153,9 @@ class ChipKategori extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: isTerpilih ? FontWeight.w700 : FontWeight.w500,
-                      color: isTerpilih ? Colors.white : TemaWarna.teksUtama,
+                      color: isTerpilih
+                          ? Colors.white
+                          : TemaWarna.teksIsi(context),
                     ),
                   ),
                   if (total != null) ...[
@@ -155,7 +167,7 @@ class ChipKategori extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         color: isTerpilih
                             ? Colors.white.withAlpha(180)
-                            : TemaWarna.teksSekunder,
+                            : TemaWarna.teksRedup(context),
                       ),
                     ),
                   ],

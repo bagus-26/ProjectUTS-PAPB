@@ -71,6 +71,9 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
   Timer? _debounceCari;
 
   int _totalItemKeranjang = 0;
+  int _halamanSekarang = 1;
+  bool _adaBerikutnya = false;
+  bool _memuatLagi = false;
 
   @override
   void initState() {
@@ -133,8 +136,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
         .length;
   }
 
-  /// `GET /api/produk?cari=` — kategori disaring lokal agar hitungan tab
-  /// selalu berasal dari seluruh menu tersedia, bukan hanya tab aktif.
+  /// `GET /api/produk?cari=&halaman=&per_halaman=` — dimuat bertahap per halaman.
   Future<void> _muatProduk({bool tampilkanMemuat = true}) async {
     if (tampilkanMemuat) {
       setState(() {
@@ -144,17 +146,21 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
     }
 
     try {
-      final hasil = await _layanan.ambilDaftarProduk(
+      final hasil = await _layanan.ambilDaftarProdukBerhalaman(
         cari: _kataKunciCari.trim().isEmpty ? null : _kataKunciCari.trim(),
+        halaman: 1,
+        perHalaman: 15,
       );
 
       if (!mounted) return;
 
-      final tersedia = hasil
+      final tersedia = hasil.items
           .where((produk) => produk.dapatDipesan)
           .toList(growable: false);
 
       setState(() {
+        _halamanSekarang = 1;
+        _adaBerikutnya = hasil.adaBerikutnya;
         _semuaProduk = tersedia;
         _keadaan = _produkTampil.isEmpty
             ? KeadaanMuat.kosong
@@ -172,6 +178,32 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
         _galat = GalatApi.umum();
         _keadaan = KeadaanMuat.galat;
       });
+    }
+  }
+
+  Future<void> _muatBerikutnya() async {
+    if (_memuatLagi || !_adaBerikutnya) return;
+    setState(() => _memuatLagi = true);
+    final targetHalaman = _halamanSekarang + 1;
+    try {
+      final hasil = await _layanan.ambilDaftarProdukBerhalaman(
+        cari: _kataKunciCari.trim().isEmpty ? null : _kataKunciCari.trim(),
+        halaman: targetHalaman,
+        perHalaman: 15,
+      );
+      if (!mounted) return;
+      final tambahan = hasil.items
+          .where((produk) => produk.dapatDipesan)
+          .toList(growable: false);
+      setState(() {
+        _halamanSekarang = targetHalaman;
+        _adaBerikutnya = hasil.adaBerikutnya;
+        _semuaProduk = [..._semuaProduk, ...tambahan];
+      });
+    } catch (_) {
+      // Abaikan galat sementara saat memuat halaman tambahan.
+    } finally {
+      if (mounted) setState(() => _memuatLagi = false);
     }
   }
 
@@ -214,7 +246,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
   Future<void> _bukaFilter() async {
     final pilihan = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: TemaWarna.latarKartu(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -232,18 +264,18 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                     width: 42,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: TemaWarna.garisAbu,
+                      color: TemaWarna.garisBatas(context),
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Filter Menu',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: TemaWarna.teksGelap,
+                    color: TemaWarna.teksIsi(context),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -258,14 +290,14 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                             ? FontWeight.w700
                             : FontWeight.w500,
                         color: _urutan == opsi
-                            ? TemaWarna.cokelatPekat
-                            : TemaWarna.teksGelap,
+                            ? TemaWarna.teksJudul(context)
+                            : TemaWarna.teksIsi(context),
                       ),
                     ),
                     trailing: _urutan == opsi
-                        ? const Icon(
+                        ? Icon(
                             Icons.check_circle_rounded,
-                            color: TemaWarna.cokelatKaramel,
+                            color: TemaWarna.aksenHarga(context),
                           )
                         : null,
                     onTap: () => Navigator.of(context).pop(opsi),
@@ -365,27 +397,27 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaWarna.latarPutih,
+      backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
-        backgroundColor: TemaWarna.latarPutih,
+        backgroundColor: TemaWarna.latarHalaman(context),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         leadingWidth: 64,
         leading: IconButton(
           tooltip: 'Kembali',
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_rounded,
-            color: TemaWarna.cokelatPekat,
+            color: TemaWarna.teksJudul(context),
           ),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text(
+        title: Text(
           'Semua Menu',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: TemaWarna.cokelatPekat,
+            color: TemaWarna.teksJudul(context),
           ),
         ),
         actions: [
@@ -419,6 +451,18 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
             ),
             SliverToBoxAdapter(child: _bangunTabKategori()),
             _bangunAreaKonten(),
+            if (_keadaan == KeadaanMuat.berhasil && _adaBerikutnya)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: OutlinedButton(
+                    onPressed: _memuatLagi ? null : _muatBerikutnya,
+                    child: Text(
+                      _memuatLagi ? 'Memuat...' : 'Muat lebih banyak',
+                    ),
+                  ),
+                ),
+              ),
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
         ),
@@ -428,7 +472,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
 
   Widget _bangunTombolKeranjang() {
     return Material(
-      color: Colors.white,
+      color: TemaWarna.latarKartu(context),
       shape: const CircleBorder(),
       child: InkWell(
         onTap: _navigasiKeKeranjang,
@@ -438,15 +482,15 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
           height: 42,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: TemaWarna.garisAbu),
+            border: Border.all(color: TemaWarna.garisBatas(context)),
           ),
           child: Stack(
             alignment: Alignment.center,
             children: [
-              const Icon(
+              Icon(
                 Icons.shopping_bag_outlined,
                 size: 21,
-                color: TemaWarna.cokelatPekat,
+                color: TemaWarna.teksJudul(context),
               ),
               if (_totalItemKeranjang > 0)
                 Positioned(
@@ -492,12 +536,14 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                 vertical: 9,
               ),
               decoration: BoxDecoration(
-                color: terpilih ? TemaWarna.cokelatPekat : Colors.white,
+                color: terpilih
+                    ? TemaWarna.cokelatPekat
+                    : TemaWarna.latarKartu(context),
                 borderRadius: BorderRadius.circular(30),
                 border: Border.all(
                   color: terpilih
                       ? TemaWarna.cokelatPekat
-                      : TemaWarna.garisAbu,
+                      : TemaWarna.garisBatas(context),
                 ),
                 boxShadow: terpilih
                     ? [
@@ -514,7 +560,9 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: terpilih ? FontWeight.w700 : FontWeight.w500,
-                  color: terpilih ? Colors.white : TemaWarna.teksGelap,
+                  color: terpilih
+                      ? Colors.white
+                      : TemaWarna.teksIsi(context),
                 ),
               ),
             ),

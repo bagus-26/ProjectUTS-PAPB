@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../layanan/sesi_auth.dart';
+import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_login.dart';
 
@@ -56,7 +58,7 @@ class _HalamanOnboardingState extends State<HalamanOnboarding> {
     super.dispose();
   }
 
-  void _lanjut() {
+  Future<void> _lanjut() async {
     if (_indeksHalaman < _slides.length - 1) {
       _pageController.animateToPage(
         _indeksHalaman + 1,
@@ -66,6 +68,9 @@ class _HalamanOnboardingState extends State<HalamanOnboarding> {
       return;
     }
 
+    await SesiAuth.tandaiSudahOnboarding();
+    if (!mounted) return;
+
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const HalamanLogin()),
     );
@@ -74,7 +79,9 @@ class _HalamanOnboardingState extends State<HalamanOnboarding> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: TemaWarna.isGelap(context)
+          ? TemaWarna.gelapLatar
+          : Colors.white,
       body: LatarOrnamenAutentikasi(
         child: SafeArea(
           child: Center(
@@ -99,7 +106,7 @@ class _HalamanOnboardingState extends State<HalamanOnboarding> {
                     padding: const EdgeInsets.only(bottom: 22),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(3, (index) {
+                      children: List.generate(_slides.length, (index) {
                         final aktif = index == _indeksHalaman;
                         return AnimatedContainer(
                           duration: const Duration(milliseconds: 220),
@@ -148,24 +155,26 @@ class _HalamanOnboardingState extends State<HalamanOnboarding> {
           Text(
             slide.judul,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: TemaAutentikasi.fontFamily,
               fontSize: 23.5,
               height: 1.25,
               fontWeight: FontWeight.w700,
-              color: TemaAutentikasi.cokelatTeks,
+              color: TemaWarna.teksJudul(context),
             ),
           ),
           const SizedBox(height: 10),
           Text(
             slide.subjudul,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: TemaAutentikasi.fontFamily,
               fontSize: 13,
               height: 1.45,
               fontWeight: FontWeight.w400,
-              color: TemaAutentikasi.teksSubjudul,
+              color: TemaWarna.isGelap(context)
+                  ? TemaWarna.gelapTeksSekunder
+                  : TemaAutentikasi.teksSubjudul,
             ),
           ),
           const SizedBox(height: 16),

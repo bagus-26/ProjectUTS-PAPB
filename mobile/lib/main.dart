@@ -6,6 +6,7 @@ import 'layanan/layanan_api.dart';
 import 'layanan/layanan_push.dart';
 import 'layanan/sesi_auth.dart';
 import 'pengelola/pengelola_notifikasi.dart';
+import 'pengelola/pengelola_tema.dart';
 import 'umum/notifikasi_atas.dart';
 import 'umum/tema_warna.dart';
 
@@ -14,11 +15,19 @@ Future<void> main() async {
   await SesiAuth.muat();
 
   final pengelolaNotifikasi = PengelolaNotifikasi(LayananApi());
+  final pengelolaTema = PengelolaTema();
   await LayananPush.inisialisasi(pengelolaNotifikasi);
 
   runApp(
-    ChangeNotifierProvider<PengelolaNotifikasi>.value(
-      value: pengelolaNotifikasi,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<PengelolaNotifikasi>.value(
+          value: pengelolaNotifikasi,
+        ),
+        ChangeNotifierProvider<PengelolaTema>.value(
+          value: pengelolaTema,
+        ),
+      ],
       child: const AplikasiMakanYuk(),
     ),
   );
@@ -30,10 +39,13 @@ class AplikasiMakanYuk extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final modeTema = context.watch<PengelolaTema>().mode;
+
     return MaterialApp(
       title: 'MakanYuk!',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: kunciScaffoldMessenger,
+      themeMode: modeTema,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: TemaWarna.cokelatUtama),
@@ -47,6 +59,73 @@ class AplikasiMakanYuk extends StatelessWidget {
         ),
         snackBarTheme: const SnackBarThemeData(
           behavior: SnackBarBehavior.floating,
+        ),
+      ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: TemaWarna.cokelatUtama,
+          brightness: Brightness.dark,
+          surface: TemaWarna.gelapPermukaan,
+        ),
+        scaffoldBackgroundColor: TemaWarna.gelapLatar,
+        cardColor: TemaWarna.gelapKartu,
+        dividerColor: TemaWarna.gelapGaris,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: TemaWarna.gelapLatar,
+          foregroundColor: TemaWarna.gelapTeksUtama,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          centerTitle: true,
+        ),
+        dialogTheme: DialogThemeData(
+          backgroundColor: TemaWarna.gelapKartu,
+          titleTextStyle: const TextStyle(
+            color: TemaWarna.gelapTeksUtama,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+          contentTextStyle: const TextStyle(
+            color: TemaWarna.gelapTeksSekunder,
+            fontSize: 14,
+          ),
+        ),
+        bottomSheetTheme: const BottomSheetThemeData(
+          backgroundColor: TemaWarna.gelapKartu,
+          surfaceTintColor: Colors.transparent,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: TemaWarna.gelapInput,
+          hintStyle: const TextStyle(color: TemaWarna.gelapTeksSekunder),
+          labelStyle: const TextStyle(color: TemaWarna.gelapTeksSekunder),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: TemaWarna.gelapGaris),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: TemaWarna.gelapGaris),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(
+              color: TemaWarna.gelapAksenCokelat,
+              width: 1.5,
+            ),
+          ),
+        ),
+        chipTheme: ChipThemeData(
+          backgroundColor: TemaWarna.gelapInput,
+          selectedColor: TemaWarna.cokelatUtama,
+          labelStyle: const TextStyle(color: TemaWarna.gelapTeksUtama),
+          side: const BorderSide(color: TemaWarna.gelapGaris),
+        ),
+        snackBarTheme: const SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: TemaWarna.gelapKartu,
+          contentTextStyle: TextStyle(color: TemaWarna.gelapTeksUtama),
         ),
       ),
       home: const HalamanSplash(),

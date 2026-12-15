@@ -7,33 +7,21 @@ use App\Http\Controllers\Controller;
 use App\Models\Pesanan;
 use App\Services\PesananService;
 use App\Support\StatusPesanan;
+use App\Support\Uang;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PesananController extends Controller
 {
     public function index(Request $request): View
     {
-        $status = (string) $request->query('status', '');
-        $cari = trim((string) $request->query('cari', ''));
+        $filter = $this->bacaFilter($request);
 
-        if (! in_array($status, StatusPesanan::semua(), true)) {
-            $status = '';
-        }
-
-        $daftar = Pesanan::query()
-            ->with(['kurir', 'metodePembayaran'])
-            ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->when($cari !== '', function ($query) use ($cari): void {
-                $query->where(function ($inner) use ($cari): void {
-                    $inner->where('nomor_pesanan', 'like', '%'.$cari.'%')
-                        ->orWhere('nama_penerima', 'like', '%'.$cari.'%');
-                });
-            })
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
+        $daftar = $this->queryFilter($filter)
             ->paginate(15)
             ->withQueryString();
 
@@ -45,10 +33,85 @@ class PesananController extends Controller
 
         return view('admin.pesanan.index', [
             'daftar' => $daftar,
-            'status' => $status,
-            'cari' => $cari,
+            'status' => $filter['status'],
+            'cari' => $filter['cari'],
+            'dari' => $filter['dari'],
+            'sampai' => $filter['sampai'],
             'hitungStatus' => $hitungStatus,
             'totalSemua' => Pesanan::query()->count(),
+        ]);
+    }
+
+    public function eksporCsv(Request $request): StreamedResponse
+    {
+        $filter = $this->bacaFilter($request);
+        $pesanan = $this->queryFilter($filter)->get();
+        $namaBerkas = 'laporan-pesanan-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($pesanan): void {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+
+            // BOM UTF-8 agar Excel membaca karakter dan format Rupiah dengan benar.
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'Nomor Pesanan',
+                'Tanggal',
+                'Penerima',
+                'Telepon',
+                'Alamat',
+                'Kurir',
+                'Metode Pembayaran',
+                'Subtotal',
+                'Ongkos Kirim',
+                'Diskon',
+                'Total',
+                'Status',
+            ]);
+
+            foreach ($pesanan as $item) {
+                fputcsv($out, [
+                    $item->nomor_pesanan,
+                    $item->created_at?->format('Y-m-d H:i:s') ?? '',
+                    $item->nama_penerima,
+                    $item->phone ?? '',
+                    $item->alamat_penerima,
+                    $item->kurir?->nama ?? '',
+                    $item->metodePembayaran?->nama ?? '',
+                    $item->subtotal,
+                    $item->ongkos_kirim,
+                    $item->discount_amount,
+                    $item->total,
+                    StatusPesanan::label($item->status),
+                ]);
+            }
+
+            fclose($out);
+        }, $namaBerkas, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function eksporLaporan(Request $request): View
+    {
+        $filter = $this->bacaFilter($request);
+        $pesanan = $this->queryFilter($filter)->get();
+        $totalPendapatan = (int) $pesanan
+            ->whereIn('status', [
+                StatusPesanan::DIBAYAR,
+                StatusPesanan::DIPROSES,
+                StatusPesanan::DIKIRIM,
+                StatusPesanan::SELESAI,
+            ])
+            ->sum('total');
+
+        return view('admin.pesanan.laporan', [
+            'pesanan' => $pesanan,
+            'filter' => $filter,
+            'totalPendapatan' => Uang::rupiah($totalPendapatan),
+            'dibuatPada' => now()->format('d/m/Y H:i').' WIB',
         ]);
     }
 
@@ -96,5 +159,63 @@ class PesananController extends Controller
                 StatusPesanan::label($data['status']),
             ),
         );
+    }
+
+    public function perbaruiTracking(Request $request, Pesanan $pesanan): RedirectResponse
+    {
+        $data = $request->validate([
+            'kurir_nama_petugas' => ['nullable', 'string', 'max:80'],
+            'kurir_telepon' => ['nullable', 'string', 'max:30'],
+            'estimasi_tiba_menit' => ['nullable', 'integer', 'min:1', 'max:360'],
+            'kurir_latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'kurir_longitude' => ['nullable', 'numeric', 'between:-180,180'],
+        ]);
+
+        $pesanan->update($data);
+
+        return redirect()->back()->with(
+            'sukses',
+            "Info pelacakan kurir untuk pesanan {$pesanan->nomor_pesanan} berhasil diperbarui.",
+        );
+    }
+
+    /**
+     * @return array{status: string, cari: string, dari: string, sampai: string}
+     */
+    private function bacaFilter(Request $request): array
+    {
+        $status = (string) $request->query('status', '');
+        if (! in_array($status, StatusPesanan::semua(), true)) {
+            $status = '';
+        }
+
+        return [
+            'status' => $status,
+            'cari' => trim((string) $request->query('cari', '')),
+            'dari' => trim((string) $request->query('dari', '')),
+            'sampai' => trim((string) $request->query('sampai', '')),
+        ];
+    }
+
+    /**
+     * @param  array{status: string, cari: string, dari: string, sampai: string}  $filter
+     * @return Builder<Pesanan>
+     */
+    private function queryFilter(array $filter): Builder
+    {
+        return Pesanan::query()
+            ->with(['kurir', 'metodePembayaran'])
+            ->when($filter['status'] !== '', fn ($query) => $query->where('status', $filter['status']))
+            ->when($filter['cari'] !== '', function ($query) use ($filter): void {
+                $cari = $filter['cari'];
+                $query->where(function ($inner) use ($cari): void {
+                    $inner->where('nomor_pesanan', 'like', '%'.$cari.'%')
+                        ->orWhere('nama_penerima', 'like', '%'.$cari.'%');
+                });
+            })
+            ->when($filter['dari'] !== '', fn ($query) => $query->whereDate('created_at', '>=', $filter['dari']))
+            ->when($filter['sampai'] !== '', fn ($query) => $query->whereDate('created_at', '<=', $filter['sampai']))
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
     }
 }

@@ -7,16 +7,20 @@
       "name": "MIT",
       "url": "https://opensource.org/licenses/MIT"
     },
-    "description": "REST API untuk katalog produk, keranjang, checkout, dan pesanan. Dokumentasi internal Kelompok 01.\n\n- Base URL: http://127.0.0.1:8000/api\n- Semua endpoint wajib menyertakan header `Authorization: Bearer <token pelanggan>`. Token berasal dari seeder/deploy (`backend/database/seeders/PelangganSeeder.php`).\n- Pembungkus sukses: `status`, `code` (string), `message`, `data`.\n- Pembungkus gagal: `status`, `code` (string), `message`, `data`, dan `errors` khusus 422.\n- Checkout wajib menyertakan header `X-Kunci-Idempoten` berisi UUID."
+    "description": "REST API untuk katalog produk, keranjang, checkout, dan pesanan. Dokumentasi internal Kelompok 01.\n\n- Base URL produksi: https://artandyo.cloud/api (lokal: http://127.0.0.1:8000/api)\n- Semua endpoint wajib menyertakan header `Authorization: Bearer <token pelanggan>`. Token berasal dari seeder/deploy (`backend/database/seeders/PelangganSeeder.php`).\n- Pembungkus sukses: `status`, `code` (string), `message`, `data`.\n- Pembungkus gagal: `status`, `code` (string), `message`, `data`, dan `errors` khusus 422.\n- Checkout wajib menyertakan header `X-Kunci-Idempoten` berisi UUID."
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:8000/api",
-      "description": "Base URL lokal (default)"
-    },
-    {
       "url": "/api",
       "description": "Base URL relatif terhadap host yang sedang dipakai"
+    },
+    {
+      "url": "https://artandyo.cloud/api",
+      "description": "Base URL produksi (artandyo.cloud)"
+    },
+    {
+      "url": "http://127.0.0.1:8000/api",
+      "description": "Base URL lokal (pengembangan)"
     }
   ],
   "security": [
@@ -51,7 +55,19 @@
     },
     {
       "name": "Pesanan",
-      "description": "Riwayat, rincian, dan perubahan status pesanan"
+      "description": "Riwayat, rincian, pelacakan, dan perubahan status pesanan"
+    },
+    {
+      "name": "Autentikasi",
+      "description": "Registrasi, login, lockout, lupa password, dan verifikasi OTP"
+    },
+    {
+      "name": "Favorit",
+      "description": "Daftar menu favorit tersinkron server"
+    },
+    {
+      "name": "Ulasan",
+      "description": "Rating dan ulasan pelanggan per produk"
     }
   ],
   "paths": {
@@ -82,6 +98,22 @@
               "type": "string"
             },
             "example": "nasi"
+          },
+          {
+            "name": "halaman",
+            "in": "query",
+            "required": false,
+            "description": "Nomor halaman (opsional; bila diisi mengaktifkan pagination dengan `meta`).",
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 1
+          },
+          {
+            "name": "per_halaman",
+            "in": "query",
+            "required": false,
+            "description": "Jumlah item per halaman (1-50, default 15).",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 50 },
+            "example": 15
           }
         ],
         "responses": {
@@ -1120,8 +1152,22 @@
       "get": {
         "tags": ["Pesanan"],
         "summary": "Riwayat pesanan",
-        "description": "Mengambil seluruh pesanan milik pelanggan, terbaru dahulu. Respons daftar tidak menyertakan `items`; gunakan endpoint rincian untuk item pesanan.",
+        "description": "Mengambil seluruh pesanan milik pelanggan, terbaru dahulu. Sertakan `?halaman=&per_halaman=` untuk hasil berhalaman disertai `meta`.",
         "operationId": "riwayatPesanan",
+        "parameters": [
+          {
+            "name": "halaman",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1 }
+          },
+          {
+            "name": "per_halaman",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 50 }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Riwayat pesanan berhasil diambil. Bila kosong tetap 200 dengan `data: []`.",
@@ -1624,6 +1670,132 @@
             "$ref": "#/components/schemas/ResponsValidasiGagal"
           }
         }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": ["Autentikasi"],
+        "security": [],
+        "summary": "Registrasi pelanggan baru",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["nama", "email", "phone", "password"],
+                "properties": {
+                  "nama": { "type": "string" },
+                  "username": { "type": "string" },
+                  "email": { "type": "string", "format": "email" },
+                  "phone": { "type": "string" },
+                  "password": { "type": "string", "minLength": 6 }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Pelanggan terdaftar dan token diterbitkan." } }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Autentikasi"],
+        "security": [],
+        "summary": "Login username/email + password (lockout 5x gagal -> 429)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["identitas", "password"],
+                "properties": {
+                  "identitas": { "type": "string" },
+                  "password": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Login berhasil dengan token berlaku 30 hari." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "description": "Akun dikunci sementara 15 menit setelah 5 percobaan gagal." }
+        }
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "tags": ["Autentikasi"],
+        "security": [],
+        "summary": "Minta OTP 6 digit reset password",
+        "responses": { "200": { "description": "Instruksi reset dikirim bila akun terdaftar." } }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "tags": ["Autentikasi"],
+        "security": [],
+        "summary": "Reset password menggunakan OTP 6 digit",
+        "responses": { "200": { "description": "Password berhasil diubah." } }
+      }
+    },
+    "/auth/verify/request": {
+      "post": {
+        "tags": ["Autentikasi"],
+        "summary": "Minta OTP verifikasi email atau nomor HP",
+        "responses": { "200": { "description": "Kode verifikasi dikirim." } }
+      }
+    },
+    "/auth/verify/confirm": {
+      "post": {
+        "tags": ["Autentikasi"],
+        "summary": "Konfirmasi OTP verifikasi email atau nomor HP",
+        "responses": { "200": { "description": "Kontak terverifikasi." } }
+      }
+    },
+    "/pesanan/{id}/tracking": {
+      "get": {
+        "tags": ["Pesanan"],
+        "summary": "Status pelacakan posisi & estimasi kurir",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "Koordinat toko, kurir, tujuan, dan ETA." } }
+      }
+    },
+    "/favorit": {
+      "get": {
+        "tags": ["Favorit"],
+        "summary": "Daftar menu favorit milik pelanggan",
+        "responses": { "200": { "description": "Daftar produk favorit." } }
+      }
+    },
+    "/favorit/{produkId}": {
+      "post": {
+        "tags": ["Favorit"],
+        "summary": "Tambah menu ke daftar favorit",
+        "parameters": [{ "name": "produkId", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "201": { "description": "Ditambahkan ke favorit." } }
+      },
+      "delete": {
+        "tags": ["Favorit"],
+        "summary": "Hapus menu dari daftar favorit",
+        "parameters": [{ "name": "produkId", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "Dihapus dari favorit." } }
+      }
+    },
+    "/produk/{id}/ulasan": {
+      "get": {
+        "tags": ["Ulasan"],
+        "summary": "Daftar ulasan & rating rata-rata produk",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "Ringkasan rating dan daftar ulasan." } }
+      },
+      "post": {
+        "tags": ["Ulasan"],
+        "summary": "Kirim rating (1-5) dan ulasan produk",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "201": { "description": "Ulasan tersimpan." } }
       }
     }
   },

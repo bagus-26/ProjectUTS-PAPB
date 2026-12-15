@@ -12,17 +12,25 @@ class KeranjangService
 {
     public function __construct(
         private readonly RajaOngkirService $rajaOngkir,
+        private readonly OngkirJarakService $ongkirJarak,
     ) {}
 
     /**
-     * @return array{items: array<int, array<string, mixed>>, jumlah_item: int, ringkasan: array{subtotal: int, ongkos_kirim: int|null, total: int|null}}
+     * @return array{items: array<int, array<string, mixed>>, jumlah_item: int, ringkasan: array{subtotal: int, ongkos_kirim: int|null, total: int|null, jarak_km: float|null}}
      */
-    public function ambil(int $pelangganId, ?int $kurirId = null, ?string $tujuan = null): array
-    {
+    public function ambil(
+        int $pelangganId,
+        ?int $kurirId = null,
+        ?string $tujuan = null,
+        ?float $latitude = null,
+        ?float $longitude = null,
+    ): array {
         $items = $this->itemKeranjang($pelangganId);
         $subtotal = (int) $items->sum('subtotal');
         $ongkosKirim = null;
         $total = null;
+        $hitungJarak = $this->ongkirJarak->hitung($latitude, $longitude);
+        $jarakKm = $hitungJarak['jarak_km'] ?? null;
 
         if ($kurirId !== null) {
             $kurir = Kurir::query()
@@ -36,7 +44,9 @@ class KeranjangService
                 ]);
             }
 
-            $ongkosKirim = $this->rajaOngkir->ongkosKirim((string) $tujuan) ?? $kurir->tarif;
+            $ongkosKirim = $hitungJarak['ongkos_kirim']
+                ?? $this->rajaOngkir->ongkosKirim((string) $tujuan)
+                ?? $kurir->tarif;
             $total = $subtotal + $ongkosKirim;
         }
 
@@ -47,6 +57,7 @@ class KeranjangService
                 'subtotal' => $subtotal,
                 'ongkos_kirim' => $ongkosKirim,
                 'total' => $total,
+                'jarak_km' => $jarakKm,
             ],
         ];
     }

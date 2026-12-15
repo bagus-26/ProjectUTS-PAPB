@@ -29,7 +29,7 @@
             @method('PUT')
         @endif
 
-        <div class="grid" style="grid-template-columns: 1.6fr 0.9fr; align-items: start;">
+        <div class="grid form-split">
             <section class="card">
                 <div class="card-header">
                     <div>

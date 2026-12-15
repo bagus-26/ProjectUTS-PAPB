@@ -9,6 +9,8 @@
             <p>Pantau pesanan masuk, pendapatan, dan status operasional MakanYuk!.</p>
         </div>
         <div class="actions">
+            <a class="btn btn-outline" href="{{ route('admin.pesanan.ekspor.csv') }}">Ekspor CSV</a>
+            <a class="btn btn-outline" href="{{ route('admin.pesanan.ekspor.laporan') }}" target="_blank" rel="noopener">Cetak Laporan (PDF)</a>
             <a class="btn btn-outline" href="{{ route('admin.toko.index') }}">Atur Jam Kerja</a>
             <a class="btn btn-primary" href="{{ route('admin.pesanan.index') }}">Lihat Pesanan</a>
         </div>
@@ -16,25 +18,25 @@
 
     <div class="grid stats">
         <div class="stat">
-            <div class="stat-icon">🧾</div>
+            <div class="stat-icon">@include('admin.partials.icon', ['nama' => 'receipt'])</div>
             <div class="stat-label">Pesanan Hari Ini</div>
             <div class="stat-value">{{ number_format($statistik['pesanan_hari_ini'], 0, ',', '.') }}</div>
             <div class="stat-hint">{{ number_format($pesananAktif, 0, ',', '.') }} pesanan masih berjalan</div>
         </div>
         <div class="stat">
-            <div class="stat-icon">⏳</div>
+            <div class="stat-icon">@include('admin.partials.icon', ['nama' => 'alert'])</div>
             <div class="stat-label">Perlu Konfirmasi</div>
             <div class="stat-value">{{ number_format($statistik['perlu_konfirmasi'], 0, ',', '.') }}</div>
             <div class="stat-hint">Menunggu ACC pembayaran admin</div>
         </div>
         <div class="stat">
-            <div class="stat-icon">💰</div>
+            <div class="stat-icon">@include('admin.partials.icon', ['nama' => 'wallet'])</div>
             <div class="stat-label">Pendapatan</div>
             <div class="stat-value" style="font-size: 22px;">{{ $pendapatan }}</div>
             <div class="stat-hint">Dari pesanan yang sudah dibayar</div>
         </div>
         <div class="stat">
-            <div class="stat-icon">🍽️</div>
+            <div class="stat-icon">@include('admin.partials.icon', ['nama' => 'package'])</div>
             <div class="stat-label">Produk Siap Jual</div>
             <div class="stat-value">{{ number_format($statistik['produk_aktif'], 0, ',', '.') }}</div>
             <div class="stat-hint">Tersedia dan stok lebih dari nol</div>
@@ -44,15 +46,19 @@
     <section class="card mb-16">
         <div class="card-header">
             <div>
-                <h2 class="card-title">Pendapatan 7 Hari Terakhir</h2>
+                <h2 class="card-title">Pendapatan {{ $rentang ?? 7 }} Hari Terakhir</h2>
                 <p class="card-sub">Pesanan berstatus dibayar sampai selesai, berdasarkan tanggal pesanan dibuat.</p>
             </div>
-            <a class="btn btn-sm btn-outline" href="{{ route('admin.pesanan.index') }}">Lihat Pesanan</a>
+            <div class="actions">
+                <a class="btn btn-sm {{ ($rentang ?? 7) === 7 ? 'btn-primary' : 'btn-outline' }}" href="{{ route('admin.dashboard', ['rentang' => 7]) }}">7 Hari</a>
+                <a class="btn btn-sm {{ ($rentang ?? 7) === 30 ? 'btn-primary' : 'btn-outline' }}" href="{{ route('admin.dashboard', ['rentang' => 30]) }}">30 Hari</a>
+                <a class="btn btn-sm btn-outline" href="{{ route('admin.pesanan.index') }}">Lihat Pesanan</a>
+            </div>
         </div>
 
-        <div class="chart">
+        <div class="chart" style="{{ ($rentang ?? 7) === 30 ? 'overflow-x: auto;' : '' }}">
             @foreach ($grafikPendapatan as $hari)
-                <div class="chart-col">
+                <div class="chart-col" style="{{ ($rentang ?? 7) === 30 ? 'min-width: 26px;' : '' }}">
                     <div class="chart-value">{{ $hari['ringkas'] }}</div>
                     <div class="chart-bar-wrap" title="{{ $hari['label'] }} {{ $hari['tanggal'] }}: {{ $hari['rupiah'] }}">
                         <div class="chart-bar" style="height: {{ $hari['persen'] }}%;"></div>
@@ -76,7 +82,7 @@
 
             @if ($pesananTerbaru->isEmpty())
                 <div class="empty">
-                    <div class="empty-icon">🧾</div>
+                    <div class="empty-icon">@include('admin.partials.icon', ['nama' => 'inbox'])</div>
                     <h3>Belum ada pesanan</h3>
                     <p>Pesanan yang dibuat dari aplikasi Flutter akan muncul di sini.</p>
                 </div>

@@ -6,7 +6,9 @@ class ProfilPelanggan {
   final int id;
   final String nama;
   final String? phone;
+  final String? phoneVerifiedAt;
   final String? email;
+  final String? emailVerifiedAt;
   final String? avatar;
   final int poin;
   final int voucherAktif;
@@ -17,13 +19,21 @@ class ProfilPelanggan {
     required this.id,
     required this.nama,
     this.phone,
+    this.phoneVerifiedAt,
     this.email,
+    this.emailVerifiedAt,
     this.avatar,
     this.poin = 0,
     this.voucherAktif = 0,
     this.pesanBelumDibaca = 0,
     this.notifikasiBelumDibaca = 0,
   });
+
+  bool get emailTerverifikasi =>
+      emailVerifiedAt != null && emailVerifiedAt!.isNotEmpty;
+
+  bool get phoneTerverifikasi =>
+      phoneVerifiedAt != null && phoneVerifiedAt!.isNotEmpty;
 
   String get inisial {
     final bersih = nama.trim();
@@ -36,7 +46,9 @@ class ProfilPelanggan {
       id: _bilangan(json['id']),
       nama: json['nama']?.toString() ?? 'Pelanggan',
       phone: json['phone']?.toString(),
+      phoneVerifiedAt: json['phone_verified_at']?.toString(),
       email: json['email']?.toString(),
+      emailVerifiedAt: json['email_verified_at']?.toString(),
       avatar: json['avatar']?.toString(),
       poin: _bilangan(json['poin']),
       voucherAktif: _bilangan(json['voucher_aktif']),

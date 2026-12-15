@@ -4,8 +4,10 @@ import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_google.dart';
 import '../layanan/sesi_auth.dart';
+import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_daftar.dart';
+import 'halaman_lupa_password.dart';
 import 'halaman_onboarding.dart';
 import 'halaman_utama.dart';
 
@@ -150,14 +152,21 @@ class _HalamanLoginState extends State<HalamanLogin> {
     );
   }
 
+  void _bukaLupaPassword() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const HalamanLupaPassword()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lebarLayar = MediaQuery.of(context).size.width;
     final tinggiLayar = MediaQuery.of(context).size.height;
     final lebarLogo = (lebarLayar * 0.56).clamp(175.0, 235.0);
+    final gelap = TemaWarna.isGelap(context);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: gelap ? TemaWarna.gelapLatar : Colors.white,
       body: LatarOrnamenAutentikasi(
         child: SafeArea(
           child: Stack(
@@ -216,6 +225,29 @@ class _HalamanLoginState extends State<HalamanLogin> {
                               if (!_sedangProses) _masukDenganKredensial();
                             },
                           ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _sedangProses ? null : _bukaLupaPassword,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 4,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Lupa password?',
+                                style: TextStyle(
+                                  fontFamily: TemaAutentikasi.fontFamily,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: TemaWarna.teksJudul(context),
+                                ),
+                              ),
+                            ),
+                          ),
                           if (_galatUmum != null) ...[
                             const SizedBox(height: 12),
                             Text(
@@ -266,16 +298,23 @@ class _HalamanLoginState extends State<HalamanLogin> {
   }
 
   Widget _tombolGoogle() {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: OutlinedButton(
+    final gelap = TemaWarna.isGelap(context);
+    return Semantics(
+      button: true,
+      label: 'Login dengan Google',
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: double.infinity,
+          minHeight: 48,
+        ),
+        child: OutlinedButton(
         onPressed: _sedangProses ? null : _masukDenganGoogle,
         style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: TemaAutentikasi.cokelatTeks,
-          side: const BorderSide(
-            color: TemaAutentikasi.cokelatBlob,
+          backgroundColor: gelap ? TemaWarna.gelapKartu : Colors.white,
+          foregroundColor: TemaWarna.teksJudul(context),
+          side: BorderSide(
+            color: gelap ? TemaWarna.gelapGaris : TemaAutentikasi.cokelatBlob,
             width: 1.25,
           ),
           shape: RoundedRectangleBorder(
@@ -292,23 +331,24 @@ class _HalamanLoginState extends State<HalamanLogin> {
                   color: TemaAutentikasi.cokelatBlob,
                 ),
               )
-            : const Row(
+            : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IkonGoogle(ukuran: 20),
-                  SizedBox(width: 10),
+                  const IkonGoogle(ukuran: 20),
+                  const SizedBox(width: 10),
                   Text(
                     'Login dengan Google',
                     style: TextStyle(
                       fontFamily: TemaAutentikasi.fontFamily,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
-                      color: TemaAutentikasi.cokelatTeks,
+                      color: TemaWarna.teksJudul(context),
                     ),
                   ),
                 ],
               ),
+        ),
       ),
     );
   }

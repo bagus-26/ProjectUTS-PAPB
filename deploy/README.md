@@ -8,11 +8,10 @@ Topologi yang dipakai:
 | 2 | `202.10.42.67` | `10.0.167.56` | Laravel A, MySQL master, queue worker |
 | 3 | `202.10.42.48` | `10.0.167.43` | Laravel B, MySQL replica, queue worker |
 
-Domain aplikasi saat ini: **https://202.10.41.65.sslip.io**.
-`makanyuk.my.id` masih mengarah ke Vercel dan subdomain `api` belum ada, jadi
-TLS memakai `sslip.io` yang otomatis menunjuk ke IP VPS 1. Bila nanti
-`api.makanyuk.my.id` diarahkan ke `202.10.41.65`, cukup ganti `server_name`,
-terbitkan sertifikat baru, dan ubah `APP_URL` + `API_BASE_URL`.
+Domain aplikasi saat ini: **https://artandyo.cloud** (sertifikat TLS juga
+mencakup `www.artandyo.cloud` dan domain cadangan `202.10.41.65.sslip.io`).
+Bila sertifikat diterbitkan ulang, cukup pastikan `server_name` sesuai,
+terbitkan sertifikat baru lewat Certbot, dan perbarui `APP_URL` + `API_BASE_URL`.
 
 ## Prasyarat server (Ubuntu 24.04)
 
@@ -76,7 +75,7 @@ commit `.env`, service account Firebase, atau kunci Xendit produksi.
 
 1. **VPS 1** — Nginx LB (`nginx/lb.conf`), Redis (`redis/redis.conf`), lalu
    sertifikat:
-   `certbot certonly --webroot -w /var/www/html -d 202.10.41.65.sslip.io`.
+   `certbot certonly --webroot -w /var/www/html --cert-name 202.10.41.65.sslip.io -d artandyo.cloud -d www.artandyo.cloud -d 202.10.41.65.sslip.io`.
 2. **VPS 2** — MySQL master (`mysql/master.cnf`). Pastikan
    `binlog_do_db` tidak diisi dan `SHOW MASTER STATUS` menunjukkan
    `Binlog_Do_DB` kosong. Clone repo ke `/var/www/makanyuk`, isi
@@ -94,7 +93,7 @@ commit `.env`, service account Firebase, atau kunci Xendit produksi.
    `Replica_IO_Running` dan `Replica_SQL_Running` = `Yes`.
 4. Isi `TRUSTED_PROXIES=10.0.166.225`, lalu `php artisan config:cache` di
    kedua server app.
-5. Arahkan `API_BASE_URL` Flutter ke `https://202.10.41.65.sslip.io/api`.
+5. Arahkan `API_BASE_URL` Flutter ke `https://artandyo.cloud/api`.
 
 ## Catatan operasional
 
@@ -132,7 +131,7 @@ berfungsi, hanya tanpa pop-up saat aplikasi tertutup.
 5. Build ulang aplikasi dengan lima nilai dari langkah 1:
    ```
    flutter build appbundle \
-     --dart-define=API_BASE_URL=https://202.10.41.65.sslip.io/api \
+     --dart-define=API_BASE_URL=https://artandyo.cloud/api \
      --dart-define=FIREBASE_PROJECT_ID=nama-proyek \
      --dart-define=FIREBASE_API_KEY=... \
      --dart-define=FIREBASE_APP_ID=1:...:android:... \

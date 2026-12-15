@@ -114,6 +114,83 @@ class AuthController extends Controller
         return ResponsApi::sukses(null, 'Berhasil keluar');
     }
 
+    public function lupaPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'identitas' => ['required', 'string', 'max:120'],
+        ], [
+            'identitas.required' => 'Email, username, atau nomor handphone wajib diisi.',
+        ]);
+
+        $this->autentikasiService->mintaResetPassword($validated['identitas']);
+
+        return ResponsApi::sukses(
+            null,
+            'Jika akun terdaftar, kode reset password 6 digit telah dikirimkan.',
+        );
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'identitas' => ['required', 'string', 'max:120'],
+            'kode' => ['required', 'string', 'size:6'],
+            'password' => ['required', 'string', 'min:6', 'max:100'],
+        ], [
+            'identitas.required' => 'Email atau username wajib diisi.',
+            'kode.required' => 'Kode reset wajib diisi.',
+            'kode.size' => 'Kode reset harus 6 digit.',
+            'password.required' => 'Password baru wajib diisi.',
+            'password.min' => 'Password baru minimal 6 karakter.',
+        ]);
+
+        $this->autentikasiService->resetPassword(
+            $validated['identitas'],
+            $validated['kode'],
+            $validated['password'],
+        );
+
+        return ResponsApi::sukses(null, 'Password berhasil diperbarui. Silakan login kembali.');
+    }
+
+    public function mintaVerifikasi(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'saluran' => ['required', 'string', Rule::in(['email', 'phone'])],
+        ]);
+
+        $this->autentikasiService->mintaKodeVerifikasi(
+            $request->attributes->get('pelanggan'),
+            $validated['saluran'],
+        );
+
+        return ResponsApi::sukses(
+            null,
+            $validated['saluran'] === 'phone'
+                ? 'Kode verifikasi nomor handphone telah dikirim (cek notifikasi aplikasi).'
+                : 'Kode verifikasi email telah dikirim.',
+        );
+    }
+
+    public function konfirmasiVerifikasi(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'saluran' => ['required', 'string', Rule::in(['email', 'phone'])],
+            'kode' => ['required', 'string', 'size:6'],
+        ], [
+            'kode.required' => 'Kode verifikasi wajib diisi.',
+            'kode.size' => 'Kode verifikasi harus 6 digit.',
+        ]);
+
+        $pelanggan = $this->autentikasiService->konfirmasiVerifikasi(
+            $request->attributes->get('pelanggan'),
+            $validated['saluran'],
+            $validated['kode'],
+        );
+
+        return ResponsApi::sukses($this->dataProfil($pelanggan), 'Verifikasi berhasil');
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -123,8 +200,11 @@ class AuthController extends Controller
             'id' => $pelanggan->id,
             'nama' => $pelanggan->nama,
             'email' => $pelanggan->email,
+            'email_verified_at' => $pelanggan->email_verified_at?->toIso8601String(),
             'phone' => $pelanggan->phone,
+            'phone_verified_at' => $pelanggan->phone_verified_at?->toIso8601String(),
             'avatar' => $pelanggan->avatar,
+            'token_expires_at' => $pelanggan->token_expires_at?->toIso8601String(),
         ];
     }
 }

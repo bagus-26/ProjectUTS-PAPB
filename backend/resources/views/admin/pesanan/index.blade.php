@@ -8,13 +8,19 @@
             <h1>Pesanan Masuk</h1>
             <p>ACC pembayaran dan jalankan pesanan sesuai state machine yang sama dengan API Flutter.</p>
         </div>
-        <form class="toolbar" method="GET" action="{{ route('admin.pesanan.index') }}" style="margin: 0;">
-            @if ($status !== '')
-                <input type="hidden" name="status" value="{{ $status }}">
-            @endif
-            <input class="input-search" style="width: 240px;" type="search" name="cari" value="{{ $cari }}" placeholder="Cari nomor atau penerima...">
-            <button class="btn btn-outline" type="submit">Cari</button>
-        </form>
+        <div class="actions" style="flex-wrap: wrap;">
+            <form class="toolbar" method="GET" action="{{ route('admin.pesanan.index') }}" style="margin: 0; gap: 6px; flex-wrap: wrap;">
+                @if ($status !== '')
+                    <input type="hidden" name="status" value="{{ $status }}">
+                @endif
+                <input class="input-search" style="width: 190px;" type="search" name="cari" value="{{ $cari }}" placeholder="Cari nomor atau penerima...">
+                <input class="input-search" style="width: 140px;" type="date" name="dari" value="{{ $dari ?? '' }}" title="Dari tanggal">
+                <input class="input-search" style="width: 140px;" type="date" name="sampai" value="{{ $sampai ?? '' }}" title="Sampai tanggal">
+                <button class="btn btn-outline" type="submit">Filter</button>
+            </form>
+            <a class="btn btn-outline" href="{{ route('admin.pesanan.ekspor.csv', array_filter(['status' => $status, 'cari' => $cari, 'dari' => $dari ?? '', 'sampai' => $sampai ?? ''])) }}">Ekspor CSV</a>
+            <a class="btn btn-outline" href="{{ route('admin.pesanan.ekspor.laporan', array_filter(['status' => $status, 'cari' => $cari, 'dari' => $dari ?? '', 'sampai' => $sampai ?? ''])) }}" target="_blank" rel="noopener">Laporan PDF</a>
+        </div>
     </div>
 
     <div class="filters">
@@ -34,7 +40,7 @@
     <section class="card">
         @if ($daftar->isEmpty())
             <div class="empty">
-                <div class="empty-icon">🧾</div>
+                <div class="empty-icon">@include('admin.partials.icon', ['nama' => 'receipt'])</div>
                 <h3>Tidak ada pesanan</h3>
                 <p>Belum ada pesanan yang cocok dengan filter saat ini.</p>
             </div>

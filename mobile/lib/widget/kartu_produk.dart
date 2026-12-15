@@ -47,12 +47,16 @@ class KartuProduk extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFF4EFE9)),
+        border: Border.all(
+          color: TemaWarna.isGelap(context)
+              ? TemaWarna.gelapGaris
+              : const Color(0xFFF4EFE9),
+        ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF5D3A1A).withAlpha(10),
+            color: Colors.black.withAlpha(TemaWarna.isGelap(context) ? 40 : 10),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -91,15 +95,15 @@ class KartuProduk extends StatelessWidget {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(242),
+                              color: TemaWarna.latarKartu(context).withAlpha(242),
                               borderRadius: BorderRadius.circular(9),
                             ),
                             child: Text(
                               produk.kategori,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
-                                color: TemaWarna.teksGelap,
+                                color: TemaWarna.teksIsi(context),
                               ),
                             ),
                           ),
@@ -118,7 +122,7 @@ class KartuProduk extends StatelessWidget {
                                 width: 32,
                                 height: 32,
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withAlpha(242),
+                                  color: TemaWarna.latarKartu(context).withAlpha(242),
                                   shape: BoxShape.circle,
                                   boxShadow: [
                                     BoxShadow(
@@ -134,7 +138,7 @@ class KartuProduk extends StatelessWidget {
                                   size: 18,
                                   color: isFavorit
                                       ? Colors.red
-                                      : const Color(0xFF9A9A9A),
+                                      : TemaWarna.teksRedup(context),
                                 ),
                               ),
                             ),
@@ -157,10 +161,10 @@ class KartuProduk extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         _rating,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: TemaWarna.teksGelap,
+                          color: TemaWarna.teksIsi(context),
                         ),
                       ),
                       const SizedBox(width: 5),
@@ -169,10 +173,10 @@ class KartuProduk extends StatelessWidget {
                           '($_jumlahUlasan)',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
-                            color: TemaWarna.teksSekunder,
+                            color: TemaWarna.teksRedup(context),
                           ),
                         ),
                       ),
@@ -187,10 +191,10 @@ class KartuProduk extends StatelessWidget {
                   produk.nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
-                    color: TemaWarna.teksGelap,
+                    color: TemaWarna.teksIsi(context),
                   ),
                 ),
 
@@ -205,10 +209,10 @@ class KartuProduk extends StatelessWidget {
                         formatRupiah(produk.harga),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: TemaWarna.teksGelap,
+                          color: TemaWarna.aksenHarga(context),
                         ),
                       ),
                     ),

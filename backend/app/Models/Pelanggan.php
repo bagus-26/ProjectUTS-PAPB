@@ -16,10 +16,15 @@ class Pelanggan extends Model
         'nama',
         'username',
         'phone',
+        'phone_verified_at',
         'email',
+        'email_verified_at',
         'password',
+        'failed_login_attempts',
+        'locked_until',
         'avatar',
         'token',
+        'token_expires_at',
         'poin',
     ];
 
@@ -33,6 +38,11 @@ class Pelanggan extends Model
         return [
             'password' => 'hashed',
             'poin' => 'integer',
+            'failed_login_attempts' => 'integer',
+            'locked_until' => 'datetime',
+            'token_expires_at' => 'datetime',
+            'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
         ];
     }
 
@@ -86,5 +96,21 @@ class Pelanggan extends Model
     public function notifikasi(): HasMany
     {
         return $this->hasMany(Notifikasi::class, 'user_id');
+    }
+
+    /**
+     * @return HasMany<FavoritProduk, $this>
+     */
+    public function favorit(): HasMany
+    {
+        return $this->hasMany(FavoritProduk::class);
+    }
+
+    /**
+     * @return HasMany<UlasanProduk, $this>
+     */
+    public function ulasan(): HasMany
+    {
+        return $this->hasMany(UlasanProduk::class);
     }
 }

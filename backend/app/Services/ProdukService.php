@@ -21,6 +21,8 @@ class ProdukService
     {
         return Produk::query()
             ->with(['varian' => fn ($query) => $query->where('aktif', true)->orderBy('id')])
+            ->withAvg('ulasan as rating_rata_rata', 'rating')
+            ->withCount('ulasan as jumlah_ulasan')
             ->when($kategori !== null && $kategori !== '', fn ($query) => $query->where('kategori', $kategori))
             ->when($cari !== null && $cari !== '', fn ($query) => $query->where('nama', 'like', '%'.$cari.'%'))
             ->orderBy('id');

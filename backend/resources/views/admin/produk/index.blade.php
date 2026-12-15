@@ -32,7 +32,7 @@
     <section class="card">
         @if ($daftar->isEmpty())
             <div class="empty">
-                <div class="empty-icon">🍽️</div>
+                <div class="empty-icon">@include('admin.partials.icon', ['nama' => 'utensils'])</div>
                 <h3>Belum ada produk</h3>
                 <p>Tambahkan menu baru agar muncul di katalog aplikasi Flutter.</p>
                 <a class="btn btn-primary" href="{{ route('admin.produk.create') }}">Tambah Produk</a>

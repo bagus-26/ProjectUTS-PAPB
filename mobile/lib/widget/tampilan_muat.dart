@@ -22,7 +22,7 @@ class TampilanMuat extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: TemaWarna.latarKrem,
+                color: TemaWarna.latarKartu(context),
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
@@ -32,12 +32,14 @@ class TampilanMuat extends StatelessWidget {
                   ),
                 ],
               ),
-              child: const SizedBox(
+              child: SizedBox(
                 width: 36,
                 height: 36,
                 child: CircularProgressIndicator(
                   strokeWidth: 3.5,
-                  valueColor: AlwaysStoppedAnimation<Color>(TemaWarna.cokelatUtama),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    TemaWarna.aksenUtama(context),
+                  ),
                 ),
               ),
             ),
@@ -45,10 +47,10 @@ class TampilanMuat extends StatelessWidget {
             Text(
               pesan,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: TemaWarna.teksSekunder,
+                color: TemaWarna.teksRedup(context),
               ),
             ),
           ],

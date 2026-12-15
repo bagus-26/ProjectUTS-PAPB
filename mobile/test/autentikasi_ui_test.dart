@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:projek_makanyuk/halaman/halaman_daftar.dart';
 import 'package:projek_makanyuk/halaman/halaman_login.dart';
+import 'package:projek_makanyuk/halaman/halaman_lupa_password.dart';
 import 'package:projek_makanyuk/halaman/halaman_onboarding.dart';
 import 'package:projek_makanyuk/halaman/halaman_splash.dart';
+import 'package:projek_makanyuk/layanan/sesi_auth.dart';
+import 'package:projek_makanyuk/model/kurir.dart';
+import 'package:projek_makanyuk/pengelola/pengelola_tema.dart';
+import 'package:projek_makanyuk/umum/tema_warna.dart';
 import 'package:projek_makanyuk/widget/dekorasi_autentikasi.dart';
 
 Widget _bungkusAplikasi(Widget child) {
@@ -14,6 +20,12 @@ Widget _bungkusAplikasi(Widget child) {
 }
 
 void main() {
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    SesiAuth.sudahOnboarding = false;
+    SesiAuth.modeTema = 'light';
+  });
+
   testWidgets('Splash screen berpindah ke OnBoarding saat belum login', (
     tester,
   ) async {
@@ -48,6 +60,13 @@ void main() {
 
     expect(find.text('Pesan Makanan\nJadi Lebih Mudah!'), findsOneWidget);
     expect(find.text('Lanjut'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(HalamanOnboarding),
+        matching: find.byType(AnimatedContainer),
+      ),
+      findsNWidgets(2),
+    );
 
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
@@ -138,4 +157,97 @@ void main() {
       expect(find.byType(HalamanLogin), findsOneWidget);
     },
   );
+
+  testWidgets('Lupa password membuka halaman pemulihan dan memvalidasi input kosong', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_bungkusAplikasi(const HalamanLogin()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lupa password?'), findsOneWidget);
+    await tester.tap(find.text('Lupa password?'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HalamanLupaPassword), findsOneWidget);
+    await tester.tap(find.text('Kirim Kode Reset'));
+    await tester.pump();
+
+    expect(
+      find.text('Email, username, atau nomor HP wajib diisi.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Tombol Google punya Semantics dan PengelolaTema mengubah mode gelap', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_bungkusAplikasi(const HalamanLogin()));
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('Login dengan Google'), findsOneWidget);
+    handle.dispose();
+
+    final tema = PengelolaTema();
+    expect(tema.isGelap, isFalse);
+    await tema.aturModeGelap(true);
+    expect(tema.isGelap, isTrue);
+    expect(SesiAuth.modeTema, 'dark');
+    await tema.aturModeGelap(false);
+  });
+
+  testWidgets('Mode gelap memperbarui palet TemaWarna dan Login tetap terbaca', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    late Color latarTerbaca;
+    late Color teksTerbaca;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        themeMode: ThemeMode.dark,
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: TemaWarna.gelapLatar,
+        ),
+        home: Builder(
+          builder: (ctx) {
+            latarTerbaca = TemaWarna.latarHalaman(ctx);
+            teksTerbaca = TemaWarna.teksIsi(ctx);
+            return const HalamanLogin();
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(latarTerbaca, TemaWarna.gelapLatar);
+    expect(teksTerbaca, TemaWarna.gelapTeksUtama);
+    expect(find.text('Login'), findsOneWidget);
+
+    final kurir = Kurir.fromJson({
+      'id': 1,
+      'nama': 'Kurir Toko',
+      'wilayah': 'Malang',
+      'tarif': 5000,
+      'jarak_km': 4.2,
+      'ongkos_kirim': 10500,
+      'disarankan': true,
+    });
+    expect(kurir.tarifEfektif, 10500);
+    expect(kurir.jarakKm, 4.2);
+    expect(kurir.disarankan, isTrue);
+  });
 }

@@ -9,12 +9,14 @@ use App\Models\Produk;
 use App\Support\JamOperasiToko;
 use App\Support\StatusPesanan;
 use App\Support\Uang;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(JamOperasiToko $jamOperasiToko): View
+    public function index(Request $request, JamOperasiToko $jamOperasiToko): View
     {
+        $rentang = (int) $request->query('rentang', 7) === 30 ? 30 : 7;
         $statusToko = $this->statusToko($jamOperasiToko);
 
         $statistik = [
@@ -53,7 +55,7 @@ class DashboardController extends Controller
             ->whereIn('status', StatusPesanan::aktif())
             ->count();
 
-        $mulaiGrafik = now()->startOfDay()->subDays(6);
+        $mulaiGrafik = now()->startOfDay()->subDays($rentang - 1);
 
         $pendapatanHarian = Pesanan::query()
             ->whereIn('status', [
@@ -67,7 +69,7 @@ class DashboardController extends Controller
             ->groupBy('tanggal')
             ->pluck('total', 'tanggal');
 
-        $grafikPendapatan = collect(range(0, 6))->map(function (int $selisih) use ($mulaiGrafik, $pendapatanHarian): array {
+        $grafikPendapatan = collect(range(0, $rentang - 1))->map(function (int $selisih) use ($mulaiGrafik, $pendapatanHarian): array {
             $tanggal = $mulaiGrafik->copy()->addDays($selisih);
             $total = (int) ($pendapatanHarian[$tanggal->toDateString()] ?? 0);
 
@@ -110,6 +112,7 @@ class DashboardController extends Controller
             'pesananAktif' => $pesananAktif,
             'statusToko' => $statusToko,
             'grafikPendapatan' => $grafikPendapatan,
+            'rentang' => $rentang,
             'stokMenipis' => $stokMenipis,
         ]);
     }

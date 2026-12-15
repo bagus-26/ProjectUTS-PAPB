@@ -140,9 +140,9 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: TemaWarna.latarHalaman(context),
         surfaceTintColor: Colors.transparent,
         titleSpacing: 0,
         title: const Column(
@@ -186,23 +186,23 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
           margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: TemaWarna.kremLembut,
+            color: TemaWarna.latarAksenLembut(context),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: const Row(
+          child: Row(
             children: [
               Icon(
                 Icons.info_outline_rounded,
                 size: 18,
-                color: TemaWarna.cokelatKaramel,
+                color: TemaWarna.aksenHarga(context),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Tim CS membalas pada jam operasional. Balasan masuk ke lonceng notifikasi.',
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: TemaWarna.cokelatPekat,
+                    color: TemaWarna.teksJudul(context),
                   ),
                 ),
               ),
@@ -236,26 +236,30 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
             Container(
               width: 86,
               height: 86,
-              decoration: const BoxDecoration(
-                color: TemaWarna.kremLembut,
+              decoration: BoxDecoration(
+                color: TemaWarna.latarAksenLembut(context),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.support_agent_rounded,
                 size: 44,
-                color: TemaWarna.cokelatKaramel,
+                color: TemaWarna.aksenHarga(context),
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Ada yang bisa kami bantu?',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: TemaWarna.teksIsi(context),
+              ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Tulis pesanmu di bawah. Tim CS MakanYuk! akan segera membalas.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: TemaWarna.teksSekunder),
+              style: TextStyle(fontSize: 12.5, color: TemaWarna.teksRedup(context)),
             ),
           ],
         ),
@@ -274,13 +278,13 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
         itemBuilder: (context, index) {
           final teks = _templatCepat[index];
           return ActionChip(
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: TemaWarna.garisAbu),
+            backgroundColor: TemaWarna.latarKartu(context),
+            side: BorderSide(color: TemaWarna.garisBatas(context)),
             label: Text(
               teks,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
-                color: TemaWarna.cokelatPekat,
+                color: TemaWarna.teksJudul(context),
               ),
             ),
             onPressed: () {
@@ -306,7 +310,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: gelap ? TemaWarna.cokelatPekat : Colors.white,
+          color: gelap ? TemaWarna.cokelatPekat : TemaWarna.latarKartu(context),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -314,19 +318,19 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
             bottomRight: Radius.circular(dariAdmin ? 16 : 4),
           ),
           border: dariAdmin
-              ? Border.all(color: TemaWarna.garisAbu)
+              ? Border.all(color: TemaWarna.garisBatas(context))
               : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (dariAdmin)
-              const Text(
+              Text(
                 'CS MakanYuk!',
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
-                  color: TemaWarna.cokelatKaramel,
+                  color: TemaWarna.aksenHarga(context),
                 ),
               ),
             Text(
@@ -334,7 +338,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               style: TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color: gelap ? Colors.white : TemaWarna.teksUtama,
+                color: gelap ? Colors.white : TemaWarna.teksIsi(context),
               ),
             ),
             const SizedBox(height: 3),
@@ -342,7 +346,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               pesan.waktu,
               style: TextStyle(
                 fontSize: 9.5,
-                color: gelap ? Colors.white70 : TemaWarna.teksSekunder,
+                color: gelap ? Colors.white70 : TemaWarna.teksRedup(context),
               ),
             ),
           ],
@@ -354,9 +358,9 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
   Widget _bangunInput() {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: TemaWarna.garisAbu)),
+      decoration: BoxDecoration(
+        color: TemaWarna.latarPermukaan(context),
+        border: Border(top: BorderSide(color: TemaWarna.garisBatas(context))),
       ),
       child: SafeArea(
         top: false,
@@ -376,7 +380,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
                   counterText: '',
                   isDense: true,
                   filled: true,
-                  fillColor: TemaWarna.abuMuda,
+                  fillColor: TemaWarna.latarInput(context),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,

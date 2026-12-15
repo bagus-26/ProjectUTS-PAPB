@@ -17,7 +17,7 @@ class HalamanKonfirmasiPesanan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: TemaWarna.latarHalaman(context),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -27,22 +27,32 @@ class HalamanKonfirmasiPesanan extends StatelessWidget {
               Container(
                 width: 80,
                 height: 80,
-                decoration: const BoxDecoration(
-                  color: TemaWarna.hitamTombol,
+                decoration: BoxDecoration(
+                  color: TemaWarna.isGelap(context)
+                      ? TemaWarna.cokelatUtama
+                      : TemaWarna.hitamTombol,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.check_rounded, color: Colors.white, size: 48),
               ),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'Pesanan Diterima!',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: TemaWarna.teksIsi(context),
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 'Nomor Pesanan: $nomorPesanan\nTotal: ${formatRupiah(totalBayar)}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, color: TemaWarna.teksSekunder, height: 1.5),
+                style: TextStyle(
+                  fontSize: 14,
+                  color: TemaWarna.teksRedup(context),
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: 32),
               TombolUtama(

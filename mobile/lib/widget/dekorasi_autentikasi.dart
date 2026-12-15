@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../umum/tema_warna.dart';
+
 /// Palet warna dan konstanta tipografi untuk Splash, Onboarding, Login,
 /// dan Daftar Akun sesuai desain MakanYuk!.
 class TemaAutentikasi {
@@ -35,14 +37,15 @@ class LatarOrnamenAutentikasi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gelap = TemaWarna.isGelap(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
+      value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
+        statusBarIconBrightness: gelap ? Brightness.light : Brightness.dark,
+        statusBarBrightness: gelap ? Brightness.dark : Brightness.light,
       ),
       child: Container(
-        color: Colors.white,
+        color: gelap ? TemaWarna.gelapLatar : Colors.white,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -236,17 +239,26 @@ class TombolKembaliAuth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(24),
-        child: const Padding(
-          padding: EdgeInsets.all(8),
-          child: Icon(
-            Icons.arrow_back_rounded,
-            size: 24,
-            color: TemaAutentikasi.cokelatBlob,
+    return Semantics(
+      button: true,
+      label: 'Kembali',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(24),
+          child: Tooltip(
+            message: 'Kembali',
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Icon(
+                Icons.arrow_back_rounded,
+                size: 24,
+                color: TemaWarna.isGelap(context)
+                    ? TemaWarna.gelapTeksUtama
+                    : TemaAutentikasi.cokelatBlob,
+              ),
+            ),
           ),
         ),
       ),
@@ -288,18 +300,19 @@ class InputPilAutentikasi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gelap = TemaWarna.isGelap(context);
     final adaGalat = pesanGalat != null && pesanGalat!.isNotEmpty;
     final warnaGaris = adaGalat
         ? TemaAutentikasi.merahGalat
-        : TemaAutentikasi.cokelatBlob;
+        : (gelap ? TemaWarna.gelapGaris : TemaAutentikasi.cokelatBlob);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          height: 48,
+          constraints: const BoxConstraints(minHeight: 48),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: gelap ? TemaWarna.gelapInput : Colors.white,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: warnaGaris, width: 1.25),
           ),
@@ -312,32 +325,41 @@ class InputPilAutentikasi extends StatelessWidget {
             textCapitalization: textCapitalization,
             onChanged: onChanged,
             onSubmitted: onSubmitted,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: TemaAutentikasi.fontFamily,
               fontSize: 13.5,
               fontWeight: FontWeight.w400,
-              color: TemaAutentikasi.cokelatTeks,
+              color: gelap
+                  ? TemaWarna.gelapTeksUtama
+                  : TemaAutentikasi.cokelatTeks,
             ),
             decoration: InputDecoration(
+              filled: false,
               isDense: true,
               border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 12,
               ),
               hintText: hintText,
-              hintStyle: const TextStyle(
+              hintStyle: TextStyle(
                 fontFamily: TemaAutentikasi.fontFamily,
                 fontSize: 13,
                 fontWeight: FontWeight.w400,
-                color: TemaAutentikasi.teksPlaceholder,
+                color: gelap
+                    ? TemaWarna.gelapTeksSekunder
+                    : TemaAutentikasi.teksPlaceholder,
               ),
               prefixIcon: Padding(
                 padding: const EdgeInsets.only(left: 16, right: 10),
                 child: Icon(
                   ikon,
                   size: 20,
-                  color: TemaAutentikasi.cokelatBlob,
+                  color: gelap
+                      ? TemaWarna.gelapAksenCokelat
+                      : TemaAutentikasi.cokelatBlob,
                 ),
               ),
               prefixIconConstraints: const BoxConstraints(
@@ -348,12 +370,17 @@ class InputPilAutentikasi extends StatelessWidget {
                   ? IconButton(
                       onPressed: saatToggleSembunyi,
                       splashRadius: 20,
+                      tooltip: sembunyikanTeks
+                          ? 'Tampilkan password'
+                          : 'Sembunyikan password',
                       icon: Icon(
                         sembunyikanTeks
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
                         size: 20,
-                        color: TemaAutentikasi.cokelatTeks,
+                        color: gelap
+                            ? TemaWarna.gelapTeksUtama
+                            : TemaAutentikasi.cokelatTeks,
                       ),
                     )
                   : null,
@@ -392,9 +419,8 @@ class TombolPilCokelat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 48),
       child: FilledButton(
         onPressed: sedangMemuat ? null : onPressed,
         style: FilledButton.styleFrom(
@@ -402,6 +428,7 @@ class TombolPilCokelat extends StatelessWidget {
           disabledBackgroundColor: TemaAutentikasi.cokelatBlob.withAlpha(180),
           foregroundColor: Colors.white,
           elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
           ),
@@ -437,32 +464,38 @@ class PemisahDenganTeks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gelap = TemaWarna.isGelap(context);
+    final warnaGaris = gelap
+        ? TemaWarna.gelapGaris
+        : TemaAutentikasi.garisPemisah;
     return Row(
       children: [
-        const Expanded(
+        Expanded(
           child: Divider(
             height: 1,
             thickness: 1,
-            color: TemaAutentikasi.garisPemisah,
+            color: warnaGaris,
           ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             teks,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: TemaAutentikasi.fontFamily,
               fontSize: 12,
               fontWeight: FontWeight.w400,
-              color: TemaAutentikasi.teksPlaceholder,
+              color: gelap
+                  ? TemaWarna.gelapTeksSekunder
+                  : TemaAutentikasi.teksPlaceholder,
             ),
           ),
         ),
-        const Expanded(
+        Expanded(
           child: Divider(
             height: 1,
             thickness: 1,
-            color: TemaAutentikasi.garisPemisah,
+            color: warnaGaris,
           ),
         ),
       ],
@@ -485,6 +518,7 @@ class TautanBawahAutentikasi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gelap = TemaWarna.isGelap(context);
     return GestureDetector(
       onTap: onTap,
       child: Padding(
@@ -492,18 +526,22 @@ class TautanBawahAutentikasi extends StatelessWidget {
         child: Text.rich(
           TextSpan(
             text: awalan,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: TemaAutentikasi.fontFamily,
               fontSize: 12,
-              color: TemaAutentikasi.teksPlaceholder,
+              color: gelap
+                  ? TemaWarna.gelapTeksSekunder
+                  : TemaAutentikasi.teksPlaceholder,
             ),
             children: [
               TextSpan(
                 text: aksi,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: TemaAutentikasi.fontFamily,
                   fontWeight: FontWeight.w700,
-                  color: TemaAutentikasi.cokelatTeks,
+                  color: gelap
+                      ? TemaWarna.gelapAksenCokelat
+                      : TemaAutentikasi.cokelatTeks,
                 ),
               ),
             ],

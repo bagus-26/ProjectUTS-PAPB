@@ -105,8 +105,9 @@ class _HalamanKelolaProdukState extends State<HalamanKelolaProduk> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaWarna.latarKrem,
+      backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
+        backgroundColor: TemaWarna.latarHalaman(context),
         title: const Text('Kelola Produk'),
         actions: [
           IconButton(
@@ -142,9 +143,9 @@ class _HalamanKelolaProdukState extends State<HalamanKelolaProduk> {
               margin: const EdgeInsets.only(bottom: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: TemaWarna.garisAbu),
+                side: BorderSide(color: TemaWarna.garisBatas(context)),
               ),
-              color: Colors.white,
+              color: TemaWarna.latarKartu(context),
               child: ListTile(
                 title: Text(p.nama, style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text('${formatRupiah(p.harga)} • Stok: ${p.stok}'),

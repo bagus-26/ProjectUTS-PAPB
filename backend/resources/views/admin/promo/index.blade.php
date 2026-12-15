@@ -11,21 +11,21 @@
         <a class="btn btn-primary" href="{{ route('admin.promo.create') }}">+ Tambah Promo</a>
     </div>
 
-    <div class="grid stats" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+    <div class="grid stats stats-3">
         <div class="stat">
-            <div class="stat-icon">🎟️</div>
+            <div class="stat-icon">@include('admin.partials.icon', ['nama' => 'ticket'])</div>
             <div class="stat-label">Promo Aktif</div>
             <div class="stat-value">{{ number_format($totalAktif, 0, ',', '.') }}</div>
             <div class="stat-hint">Tampil di aplikasi Flutter</div>
         </div>
         <div class="stat">
-            <div class="stat-icon">📦</div>
+            <div class="stat-icon">@include('admin.partials.icon', ['nama' => 'package'])</div>
             <div class="stat-label">Voucher Diklaim</div>
             <div class="stat-value">{{ number_format($totalVoucher, 0, ',', '.') }}</div>
             <div class="stat-hint">Total voucher milik pelanggan</div>
         </div>
         <div class="stat">
-            <div class="stat-icon">💡</div>
+            <div class="stat-icon">@include('admin.partials.icon', ['nama' => 'tag'])</div>
             <div class="stat-label">Cara Kerja</div>
             <div class="stat-value" style="font-size: 15px;">Kode &amp; Poin</div>
             <div class="stat-hint">Isi kode untuk klaim, isi poin untuk tukar</div>
@@ -45,7 +45,7 @@
     <section class="card">
         @if ($daftar->isEmpty())
             <div class="empty">
-                <div class="empty-icon">🎟️</div>
+                <div class="empty-icon">@include('admin.partials.icon', ['nama' => 'ticket'])</div>
                 <h3>Belum ada promo</h3>
                 <p>Buat promo pertama agar pelanggan bisa klaim kode atau tukar poin.</p>
                 <a class="btn btn-primary" href="{{ route('admin.promo.create') }}">Tambah Promo</a>

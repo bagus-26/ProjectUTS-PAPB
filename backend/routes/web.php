@@ -33,8 +33,11 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
         Route::get('pesanan', [PesananController::class, 'index'])->name('pesanan.index');
+        Route::get('pesanan/ekspor/csv', [PesananController::class, 'eksporCsv'])->name('pesanan.ekspor.csv');
+        Route::get('pesanan/ekspor/laporan', [PesananController::class, 'eksporLaporan'])->name('pesanan.ekspor.laporan');
         Route::get('pesanan/{pesanan}', [PesananController::class, 'show'])->name('pesanan.show');
         Route::patch('pesanan/{pesanan}/status', [PesananController::class, 'ubahStatus'])->name('pesanan.status');
+        Route::patch('pesanan/{pesanan}/tracking', [PesananController::class, 'perbaruiTracking'])->name('pesanan.tracking');
 
         Route::resource('produk', ProdukController::class)->except(['show']);
         Route::patch('produk/{produk}/stok', [ProdukController::class, 'ubahStok'])->name('produk.stok');

@@ -36,9 +36,16 @@ class Pesanan {
   final int? kurirId;
   final String? namaKurir;
   final String? wilayahKurir;
+  final String? kurirNamaPetugas;
+  final String? kurirTelepon;
+  final double? kurirLatitude;
+  final double? kurirLongitude;
+  final int? estimasiTibaMenit;
   final String kodeMetode;
   final String? namaMetode;
   final String? dibuatPada;
+  final String? dikirimAt;
+  final String? selesaiAt;
   final Pembayaran? pembayaran;
   final VoucherPelanggan? voucher;
   final List<DetailPesanan> items;
@@ -64,9 +71,16 @@ class Pesanan {
     this.kurirId,
     this.namaKurir,
     this.wilayahKurir,
+    this.kurirNamaPetugas,
+    this.kurirTelepon,
+    this.kurirLatitude,
+    this.kurirLongitude,
+    this.estimasiTibaMenit,
     this.kodeMetode = '',
     this.namaMetode,
     this.dibuatPada,
+    this.dikirimAt,
+    this.selesaiAt,
     this.pembayaran,
     this.voucher,
     this.items = const [],
@@ -166,6 +180,13 @@ class Pesanan {
       namaKurir: kurirMap['nama']?.toString() ??
           json['nama_kurir']?.toString(),
       wilayahKurir: kurirMap['wilayah']?.toString(),
+      kurirNamaPetugas: json['kurir_nama_petugas']?.toString(),
+      kurirTelepon: json['kurir_telepon']?.toString(),
+      kurirLatitude: _pecahan(json['kurir_latitude']),
+      kurirLongitude: _pecahan(json['kurir_longitude']),
+      estimasiTibaMenit: json['estimasi_tiba_menit'] == null
+          ? null
+          : _bilangan(json['estimasi_tiba_menit']),
       kodeMetode: metodeRaw is String
           ? metodeRaw
           : (metodeMap['kode']?.toString() ??
@@ -176,6 +197,8 @@ class Pesanan {
       dibuatPada: json['created_at']?.toString() ??
           json['dibuat_pada']?.toString() ??
           json['tanggal']?.toString(),
+      dikirimAt: json['dikirim_at']?.toString(),
+      selesaiAt: json['selesai_at']?.toString(),
       pembayaran: pembayaran,
       voucher: voucher,
       items: items,
@@ -202,9 +225,16 @@ class Pesanan {
         'poin_diberikan': poinDiberikan,
         'kurir_id': kurirId,
         'nama_kurir': namaKurir,
+        'kurir_nama_petugas': kurirNamaPetugas,
+        'kurir_telepon': kurirTelepon,
+        'kurir_latitude': kurirLatitude,
+        'kurir_longitude': kurirLongitude,
+        'estimasi_tiba_menit': estimasiTibaMenit,
         'kode_metode': kodeMetode,
         'nama_metode': namaMetode,
         'created_at': dibuatPada,
+        'dikirim_at': dikirimAt,
+        'selesai_at': selesaiAt,
         'pembayaran': pembayaran?.toJson(),
         'voucher': voucher?.toJson(),
         'items': items.map((item) => item.toJson()).toList(),
