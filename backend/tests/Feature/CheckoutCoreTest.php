@@ -172,4 +172,61 @@ class CheckoutCoreTest extends TestCase
         $siap['produk']->refresh();
         $this->assertSame(10, $siap['produk']->stok);
     }
+
+    public function test_ongkir_kurir_dan_checkout_dihitung_berdasarkan_jarak_koordinat(): void
+    {
+        $siap = $this->siapkanDataDasar();
+
+        $kurirSedang = Kurir::query()->create([
+            'nama' => 'Kurir Kota',
+            'wilayah' => 'Kota Malang',
+            'tarif' => 12000,
+            'aktif' => true,
+        ]);
+        $kurirJauh = Kurir::query()->create([
+            'nama' => 'Kurir Kabupaten',
+            'wilayah' => 'Kabupaten Malang',
+            'tarif' => 20000,
+            'aktif' => true,
+        ]);
+
+        // Dekat toko (-7.9666, 112.6326): jarak ~0 km -> tarif minimum 5000 & disarankan kurir termurah
+        $resDekat = $this->getJson('/api/kurir?latitude=-7.9666&longitude=112.6326', $siap['headers'])
+            ->assertOk()
+            ->assertJsonPath('data.0.jarak_km', 0)
+            ->assertJsonPath('data.0.ongkos_kirim', 5000)
+            ->assertJsonPath('data.0.disarankan', true);
+
+        $this->assertFalse((bool) $resDekat->json('data.2.disarankan'));
+
+        // Jauh dari toko (~5 km lurus -> ~6.3 km jalan -> ongkir > tarif minimum)
+        $resJauh = $this->getJson('/api/kurir?latitude=-8.0116&longitude=112.6326', $siap['headers'])
+            ->assertOk();
+        $ongkirJauh = (int) $resJauh->json('data.0.ongkos_kirim');
+        $jarakJauh = (float) $resJauh->json('data.0.jarak_km');
+        $this->assertGreaterThan(2.0, $jarakJauh);
+        $this->assertGreaterThan(5000, $ongkirJauh);
+        $this->assertTrue((bool) $resJauh->json('data.1.disarankan'));
+
+        // Ringkasan keranjang & checkout memakai ongkos kirim berbasis jarak yang sama
+        $this->getJson(
+            '/api/keranjang?kurir_id='.$kurirSedang->id.'&latitude=-8.0116&longitude=112.6326',
+            $siap['headers'],
+        )->assertOk()
+            ->assertJsonPath('data.ringkasan.ongkos_kirim', $ongkirJauh)
+            ->assertJsonPath('data.ringkasan.jarak_km', $jarakJauh)
+            ->assertJsonPath('data.ringkasan.total', 44000 + $ongkirJauh);
+
+        $this->postJson('/api/checkout', [
+            'nama_penerima' => 'Bagus',
+            'alamat_penerima' => 'Jl. Raya Kepanjen',
+            'latitude' => -8.0116,
+            'longitude' => 112.6326,
+            'kurir_id' => $kurirJauh->id,
+            'metode_pembayaran' => 'xendit_qris',
+        ], [...$siap['headers'], 'X-Kunci-Idempoten' => (string) Str::uuid()])
+            ->assertCreated()
+            ->assertJsonPath('data.ongkos_kirim', $ongkirJauh)
+            ->assertJsonPath('data.total', 44000 + $ongkirJauh);
+    }
 }

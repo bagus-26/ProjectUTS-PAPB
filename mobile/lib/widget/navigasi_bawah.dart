@@ -17,16 +17,16 @@ class NavigasiBawah extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: TemaWarna.latarHalaman(context),
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: TemaWarna.latarPermukaan(context),
             borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: TemaWarna.garisAbu),
+            border: Border.all(color: TemaWarna.garisBatas(context)),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withAlpha(10),
@@ -38,24 +38,28 @@ class NavigasiBawah extends StatelessWidget {
           child: Row(
             children: [
               _itemNavigasi(
+                context,
                 posisi: 0,
                 ikon: Icons.home_outlined,
                 ikonAktif: Icons.home_rounded,
                 label: 'Home',
               ),
               _itemNavigasi(
+                context,
                 posisi: 1,
                 ikon: Icons.receipt_long_outlined,
                 ikonAktif: Icons.receipt_long_rounded,
                 label: 'Riwayat Pesanan',
               ),
               _itemNavigasi(
+                context,
                 posisi: 2,
                 ikon: Icons.favorite_border_rounded,
                 ikonAktif: Icons.favorite_rounded,
                 label: 'Favorit',
               ),
               _itemNavigasi(
+                context,
                 posisi: 3,
                 ikon: Icons.person_outline_rounded,
                 ikonAktif: Icons.person_rounded,
@@ -68,7 +72,8 @@ class NavigasiBawah extends StatelessWidget {
     );
   }
 
-  Widget _itemNavigasi({
+  Widget _itemNavigasi(
+    BuildContext context, {
     required int posisi,
     required IconData ikon,
     required IconData ikonAktif,
@@ -88,8 +93,8 @@ class NavigasiBawah extends StatelessWidget {
               Icon(
                 aktif ? ikonAktif : ikon,
                 color: aktif
-                    ? TemaWarna.cokelatPekat
-                    : const Color(0xFF9A9A9A),
+                    ? TemaWarna.teksJudul(context)
+                    : TemaWarna.teksRedup(context),
                 size: 23,
               ),
               const SizedBox(height: 4),
@@ -103,8 +108,8 @@ class NavigasiBawah extends StatelessWidget {
                   letterSpacing: -0.1,
                   fontWeight: aktif ? FontWeight.w700 : FontWeight.w500,
                   color: aktif
-                      ? TemaWarna.cokelatPekat
-                      : const Color(0xFF8A8A8A),
+                      ? TemaWarna.teksJudul(context)
+                      : TemaWarna.teksRedup(context),
                 ),
               ),
             ],

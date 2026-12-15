@@ -138,17 +138,17 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaWarna.latarKrem,
+      backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
-        backgroundColor: TemaWarna.latarKrem,
+        backgroundColor: TemaWarna.latarHalaman(context),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
+        title: Text(
           'Keranjang',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: TemaWarna.teksUtama,
+            color: TemaWarna.teksIsi(context),
           ),
         ),
         centerTitle: true,
@@ -201,27 +201,30 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
                   vertical: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: TemaWarna.kremPeach,
+                  color: TemaWarna.latarAksenLembut(context),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(
                       Icons.discount_outlined,
-                      color: TemaWarna.cokelatUtama,
+                      color: TemaWarna.aksenUtama(context),
                     ),
-                    SizedBox(width: 12),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         'Klik untuk menggunakan kode promo',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: TemaWarna.teksUtama,
+                          color: TemaWarna.teksIsi(context),
                         ),
                       ),
                     ),
-                    Icon(Icons.chevron_right_rounded, color: Colors.grey),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: TemaWarna.teksRedup(context),
+                    ),
                   ],
                 ),
               ),
@@ -241,7 +244,7 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
@@ -269,18 +272,18 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
               children: [
                 Text(
                   item.nama,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: TemaWarna.teksUtama,
+                    color: TemaWarna.teksIsi(context),
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   label == null ? namaPorsi : '$namaPorsi • $label',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: TemaWarna.teksSekunder,
+                    color: TemaWarna.teksRedup(context),
                   ),
                 ),
                 if (catatan != null && catatan.isNotEmpty) ...[
@@ -289,20 +292,20 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
                     'Catatan: $catatan',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontStyle: FontStyle.italic,
-                      color: TemaWarna.teksSekunder,
+                      color: TemaWarna.teksRedup(context),
                     ),
                   ),
                 ],
                 const SizedBox(height: 8),
                 Text(
                   formatRupiah(item.hargaSatuan),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: TemaWarna.cokelatUtama,
+                    color: TemaWarna.aksenHarga(context),
                   ),
                 ),
               ],
@@ -349,8 +352,8 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: TemaWarna.garisAbu)),
+        color: TemaWarna.latarPermukaan(context),
+        border: Border(top: BorderSide(color: TemaWarna.garisBatas(context))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withAlpha(10),
@@ -366,21 +369,21 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Subtotal',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: TemaWarna.teksUtama,
+                    color: TemaWarna.teksIsi(context),
                   ),
                 ),
                 Text(
                   // Subtotal dari `ringkasan.subtotal` server (D-06)
                   formatRupiah(_subtotal),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: TemaWarna.teksUtama,
+                    color: TemaWarna.teksIsi(context),
                   ),
                 ),
               ],

@@ -416,14 +416,24 @@ class LayananApi {
   // Keranjang (A2)
   // -------------------------------------------------------------
 
-  /// `GET /api/keranjang?kurir_id=` — items + jumlah_item + ringkasan.
-  /// `tujuan` (kota/kecamatan) membuat server menghitung ongkir RajaOngkir.
-  Future<IsiKeranjang> ambilKeranjang({int? kurirId, String? tujuan}) async {
+  /// `GET /api/keranjang?kurir_id=` — `ringkasan.total` dan `ongkos_kirim`
+  /// dihitung server ketika `kurir_id` dikirim (D-06). Koordinat atau `tujuan`
+  /// dipakai server untuk menghitung ongkos kirim sesuai jarak.
+  Future<IsiKeranjang> ambilKeranjang({
+    int? kurirId,
+    String? tujuan,
+    double? latitude,
+    double? longitude,
+  }) async {
     final query = <String, dynamic>{};
     if (kurirId != null) query['kurir_id'] = kurirId;
     final tujuanBersih = tujuan?.trim();
     if (tujuanBersih != null && tujuanBersih.isNotEmpty) {
       query['tujuan'] = tujuanBersih;
+    }
+    if (latitude != null && longitude != null) {
+      query['latitude'] = latitude;
+      query['longitude'] = longitude;
     }
     final data = await kirim(
       'GET',
@@ -483,9 +493,18 @@ class LayananApi {
   // Referensi (A3)
   // -------------------------------------------------------------
 
-  /// `GET /api/kurir` — kurir internal beserta tarifnya.
-  Future<List<Kurir>> ambilKurir() async {
-    final data = await kirim('GET', '/kurir');
+  /// `GET /api/kurir` — kurir internal beserta tarif sesuai jarak tujuan.
+  Future<List<Kurir>> ambilKurir({double? latitude, double? longitude}) async {
+    final query = <String, dynamic>{};
+    if (latitude != null && longitude != null) {
+      query['latitude'] = latitude;
+      query['longitude'] = longitude;
+    }
+    final data = await kirim(
+      'GET',
+      '/kurir',
+      query: query.isEmpty ? null : query,
+    );
 
     return _daftar(data).map(Kurir.fromJson).toList();
   }

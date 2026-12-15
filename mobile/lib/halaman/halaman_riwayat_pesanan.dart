@@ -222,15 +222,15 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaWarna.latarKrem,
+      backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
-        backgroundColor: TemaWarna.latarKrem,
+        backgroundColor: TemaWarna.latarHalaman(context),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_rounded,
-            color: TemaWarna.teksUtama,
+            color: TemaWarna.teksIsi(context),
           ),
           onPressed: () {
             if (widget.saatKembali != null) {
@@ -242,12 +242,12 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             }
           },
         ),
-        title: const Text(
+        title: Text(
           'Riwayat Pesanan',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: TemaWarna.teksUtama,
+            color: TemaWarna.teksIsi(context),
           ),
         ),
       ),
@@ -315,18 +315,18 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                     if (val) setState(() => _filterTerpilih = f);
                   },
                   selectedColor: TemaWarna.cokelatUtama,
-                  backgroundColor: Colors.white,
+                  backgroundColor: TemaWarna.latarKartu(context),
                   labelStyle: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: aktif ? Colors.white : TemaWarna.teksUtama,
+                    color: aktif ? Colors.white : TemaWarna.teksIsi(context),
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                     side: BorderSide(
                       color: aktif
                           ? TemaWarna.cokelatUtama
-                          : TemaWarna.garisAbu,
+                          : TemaWarna.garisBatas(context),
                     ),
                   ),
                 ),
@@ -342,7 +342,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
               child: Center(
                 child: Text(
                   'Tidak ada pesanan berstatus $_filterTerpilih.',
-                  style: const TextStyle(color: TemaWarna.teksSekunder),
+                  style: TextStyle(color: TemaWarna.teksRedup(context)),
                 ),
               ),
             )
@@ -372,7 +372,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
       padding: const EdgeInsets.all(14),
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: TemaWarna.kremPeach,
+        color: TemaWarna.latarAksenLembut(context),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -380,7 +380,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.green.shade50,
+              color: TemaWarna.latarBadgeHijau(context),
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -390,7 +390,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             ),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -399,15 +399,15 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: TemaWarna.teksUtama,
+                    color: TemaWarna.teksIsi(context),
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
                   'Terima kasih telah menikmati sajian MakanYuk!.',
                   style: TextStyle(
                     fontSize: 11,
-                    color: TemaWarna.teksSekunder,
+                    color: TemaWarna.teksRedup(context),
                   ),
                 ),
               ],
@@ -416,7 +416,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
           IconButton(
             tooltip: 'Tutup',
             icon: const Icon(Icons.close_rounded, size: 18),
-            color: TemaWarna.teksSekunder,
+            color: TemaWarna.teksRedup(context),
             onPressed: () => setState(() => _bannerTampil = false),
           ),
         ],
@@ -432,7 +432,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
@@ -451,9 +451,9 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
               Expanded(
                 child: Text(
                   '${_formatWaktu(pesanan.dibuatPada)}\n${pesanan.nomorPesanan}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: TemaWarna.teksSekunder,
+                    color: TemaWarna.teksRedup(context),
                     height: 1.4,
                   ),
                 ),
@@ -489,10 +489,10 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                         _ringkasanMenu(pesanan),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: TemaWarna.teksUtama,
+                          color: TemaWarna.teksIsi(context),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -500,26 +500,26 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                         _subItem(pesanan),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Colors.grey,
+                          color: TemaWarna.teksRedup(context),
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         '${formatRupiah(pesanan.total)} • ${pesanan.items.length} Menu',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: TemaWarna.cokelatUtama,
+                          color: TemaWarna.aksenHarga(context),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
-                  color: Colors.grey,
+                  color: TemaWarna.teksRedup(context),
                 ),
               ],
             ),
@@ -545,8 +545,8 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                     style: TextStyle(fontSize: 12),
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: TemaWarna.teksUtama,
-                    side: const BorderSide(color: TemaWarna.garisAbu),
+                    foregroundColor: TemaWarna.teksIsi(context),
+                    side: BorderSide(color: TemaWarna.garisBatas(context)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -583,10 +583,10 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
     required bool batal,
   }) {
     final (warnaLatar, warnaTeks) = selesai
-        ? (Colors.green.shade50, TemaWarna.hijauBuka)
+        ? (TemaWarna.latarBadgeHijau(context), TemaWarna.hijauBuka)
         : batal
-            ? (Colors.red.shade50, TemaWarna.merahHabis)
-            : (Colors.orange.shade50, const Color(0xFFE67E22));
+            ? (TemaWarna.latarBadgeMerah(context), TemaWarna.merahHabis)
+            : (TemaWarna.latarAksenLembut(context), TemaWarna.aksenHarga(context));
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

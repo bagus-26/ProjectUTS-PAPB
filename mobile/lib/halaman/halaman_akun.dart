@@ -562,7 +562,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: TemaWarna.latarHalaman(context),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -571,13 +571,13 @@ class _HalamanAkunState extends State<HalamanAkun> {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Profil Saya',
                       style: TextStyle(
                         fontSize: 27,
                         fontWeight: FontWeight.w800,
-                        color: TemaWarna.cokelatPekat,
+                        color: TemaWarna.teksJudul(context),
                       ),
                     ),
                   ),
@@ -596,7 +596,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
     final jumlah = _profil?.notifikasiBelumDibaca ?? 0;
 
     return Material(
-      color: Colors.white,
+      color: TemaWarna.latarKartu(context),
       shape: const CircleBorder(),
       child: InkWell(
         onTap: _bukaNotifikasi,
@@ -606,10 +606,10 @@ class _HalamanAkunState extends State<HalamanAkun> {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              const Icon(
+              Icon(
                 Icons.notifications_none_rounded,
                 size: 26,
-                color: TemaWarna.cokelatPekat,
+                color: TemaWarna.teksJudul(context),
               ),
               if (jumlah > 0)
                 Positioned(
@@ -697,9 +697,9 @@ class _HalamanAkunState extends State<HalamanAkun> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: TemaWarna.kremLembut, width: 1.2),
+        border: Border.all(color: TemaWarna.garisBatas(context), width: 1.2),
       ),
       child: Column(
         children: [
@@ -713,16 +713,16 @@ class _HalamanAkunState extends State<HalamanAkun> {
                   children: [
                     CircleAvatar(
                       radius: 30,
-                      backgroundColor: TemaWarna.kremTua,
+                      backgroundColor: TemaWarna.latarChip(context),
                       backgroundImage: avatar?.isNotEmpty == true
                           ? NetworkImage(avatar!)
                           : null,
                       child: avatar?.isNotEmpty == true
                           ? null
-                          : const Icon(
+                          : Icon(
                               Icons.person,
                               size: 36,
-                              color: TemaWarna.cokelatUtama,
+                              color: TemaWarna.aksenUtama(context),
                             ),
                     ),
                     Positioned(
@@ -733,7 +733,10 @@ class _HalamanAkunState extends State<HalamanAkun> {
                         decoration: BoxDecoration(
                           color: TemaWarna.cokelatUtama,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
+                          border: Border.all(
+                            color: TemaWarna.latarKartu(context),
+                            width: 2,
+                          ),
                         ),
                         child: _mengunggahFoto
                             ? const SizedBox(
@@ -763,10 +766,10 @@ class _HalamanAkunState extends State<HalamanAkun> {
                       profil.nama,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: TemaWarna.cokelatPekat,
+                        color: TemaWarna.teksJudul(context),
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -776,10 +779,10 @@ class _HalamanAkunState extends State<HalamanAkun> {
                           : (profil.email ?? 'Nomor WhatsApp belum diisi'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         height: 1.4,
-                        color: TemaWarna.teksSekunder,
+                        color: TemaWarna.teksRedup(context),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -818,12 +821,12 @@ class _HalamanAkunState extends State<HalamanAkun> {
                   padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: TemaWarna.garisAbu),
+                    border: Border.all(color: TemaWarna.garisBatas(context)),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.edit_outlined,
                     size: 17,
-                    color: TemaWarna.cokelatPekat,
+                    color: TemaWarna.teksJudul(context),
                   ),
                 ),
               ),
@@ -833,9 +836,9 @@ class _HalamanAkunState extends State<HalamanAkun> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFDF8F3),
+              color: TemaWarna.latarInput(context),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: TemaWarna.kremLembut),
+              border: Border.all(color: TemaWarna.garisBatas(context)),
             ),
             child: Row(
               children: [
@@ -860,19 +863,19 @@ class _HalamanAkunState extends State<HalamanAkun> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Voucher Saya',
                               style: TextStyle(
                                 fontSize: 10.5,
-                                color: TemaWarna.teksSekunder,
+                                color: TemaWarna.teksRedup(context),
                               ),
                             ),
                             Text(
                               '${profil.voucherAktif} Voucher',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                color: TemaWarna.cokelatPekat,
+                                color: TemaWarna.teksJudul(context),
                               ),
                             ),
                           ],
@@ -881,7 +884,11 @@ class _HalamanAkunState extends State<HalamanAkun> {
                     ],
                   ),
                 ),
-                Container(width: 1, height: 38, color: TemaWarna.kremLembut),
+                Container(
+                  width: 1,
+                  height: 38,
+                  color: TemaWarna.garisBatas(context),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Row(
@@ -890,13 +897,13 @@ class _HalamanAkunState extends State<HalamanAkun> {
                         width: 38,
                         height: 38,
                         decoration: BoxDecoration(
-                          color: TemaWarna.kremLembut,
+                          color: TemaWarna.latarAksenLembut(context),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.star_rounded,
                           size: 21,
-                          color: TemaWarna.cokelatKaramel,
+                          color: TemaWarna.aksenHarga(context),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -904,19 +911,19 @@ class _HalamanAkunState extends State<HalamanAkun> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Poin Reward',
                               style: TextStyle(
                                 fontSize: 10.5,
-                                color: TemaWarna.teksSekunder,
+                                color: TemaWarna.teksRedup(context),
                               ),
                             ),
                             Text(
                               '${_formatAngka(profil.poin)} Pts',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                color: TemaWarna.cokelatPekat,
+                                color: TemaWarna.teksJudul(context),
                               ),
                             ),
                           ],
@@ -934,8 +941,8 @@ class _HalamanAkunState extends State<HalamanAkun> {
             height: 40,
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
-                foregroundColor: TemaWarna.cokelatPekat,
-                side: const BorderSide(color: TemaWarna.cokelatKaramel),
+                foregroundColor: TemaWarna.teksJudul(context),
+                side: BorderSide(color: TemaWarna.aksenHarga(context)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -955,9 +962,9 @@ class _HalamanAkunState extends State<HalamanAkun> {
   Widget _kartuMenu(ProfilPelanggan profil) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: TemaWarna.kremLembut, width: 1.2),
+        border: Border.all(color: TemaWarna.garisBatas(context), width: 1.2),
       ),
       child: Column(
         children: [
@@ -1015,7 +1022,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: TemaWarna.kremPeach,
+                      color: TemaWarna.latarAksenLembut(context),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
@@ -1023,11 +1030,11 @@ class _HalamanAkunState extends State<HalamanAkun> {
                           ? Icons.dark_mode_rounded
                           : Icons.light_mode_rounded,
                       size: 20,
-                      color: TemaWarna.cokelatUtama,
+                      color: TemaWarna.aksenUtama(context),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1036,14 +1043,14 @@ class _HalamanAkunState extends State<HalamanAkun> {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: TemaWarna.cokelatPekat,
+                            color: TemaWarna.teksJudul(context),
                           ),
                         ),
                         Text(
                           'Sesuaikan tampilan aplikasi',
                           style: TextStyle(
                             fontSize: 12,
-                            color: TemaWarna.teksSekunder,
+                            color: TemaWarna.teksRedup(context),
                           ),
                         ),
                       ],
@@ -1105,12 +1112,12 @@ class _HalamanAkunState extends State<HalamanAkun> {
   }
 
   Widget _garis() {
-    return const Divider(
+    return Divider(
       height: 1,
       thickness: 1,
       indent: 64,
       endIndent: 16,
-      color: Color(0xFFF6EEE5),
+      color: TemaWarna.garisBatas(context),
     );
   }
 
@@ -1132,10 +1139,10 @@ class _HalamanAkunState extends State<HalamanAkun> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: TemaWarna.kremLembut,
+                color: TemaWarna.latarAksenLembut(context),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(ikon, size: 21, color: TemaWarna.cokelatPekat),
+              child: Icon(ikon, size: 21, color: TemaWarna.teksJudul(context)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1144,10 +1151,10 @@ class _HalamanAkunState extends State<HalamanAkun> {
                 children: [
                   Text(
                     judul,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: TemaWarna.cokelatPekat,
+                      color: TemaWarna.teksJudul(context),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -1155,9 +1162,9 @@ class _HalamanAkunState extends State<HalamanAkun> {
                     keterangan,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: TemaWarna.teksSekunder,
+                      color: TemaWarna.teksRedup(context),
                     ),
                   ),
                 ],
@@ -1183,10 +1190,10 @@ class _HalamanAkunState extends State<HalamanAkun> {
                 ),
               )
             else
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
                 size: 20,
-                color: TemaWarna.teksSekunder,
+                color: TemaWarna.teksRedup(context),
               ),
           ],
         ),
@@ -1199,9 +1206,13 @@ class _HalamanAkunState extends State<HalamanAkun> {
       height: 50,
       child: OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
-          backgroundColor: const Color(0xFFFFF5F5),
+          backgroundColor: TemaWarna.latarBadgeMerah(context),
           foregroundColor: TemaWarna.merahHabis,
-          side: const BorderSide(color: Color(0xFFF3B6B6)),
+          side: BorderSide(
+            color: TemaWarna.isGelap(context)
+                ? const Color(0xFF7A3535)
+                : const Color(0xFFF3B6B6),
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -1413,13 +1424,13 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
               padding: const EdgeInsets.fromLTRB(20, 16, 8, 4),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Alamat Pengiriman',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: TemaWarna.cokelatPekat,
+                        color: TemaWarna.teksJudul(context),
                       ),
                     ),
                   ),
@@ -1473,10 +1484,10 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
                       valueListenable: _statusPeta,
                       builder: (context, teks, _) => Text(
                         teks,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: TemaWarna.teksSekunder,
+                          color: TemaWarna.teksRedup(context),
                         ),
                       ),
                     ),

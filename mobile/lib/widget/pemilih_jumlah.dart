@@ -28,9 +28,9 @@ class PemilihJumlah extends StatelessWidget {
       height: tinggi,
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: TemaWarna.abuMuda,
+        color: TemaWarna.latarInput(context),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: TemaWarna.garisAbu),
+        border: Border.all(color: TemaWarna.garisBatas(context)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -45,7 +45,9 @@ class PemilihJumlah extends StatelessWidget {
               child: Icon(
                 Icons.remove_rounded,
                 size: 20,
-                color: bisaKurang ? TemaWarna.teksUtama : Colors.grey.shade400,
+                color: bisaKurang
+                    ? TemaWarna.teksIsi(context)
+                    : TemaWarna.teksRedup(context).withAlpha(110),
               ),
             ),
           ),
@@ -56,10 +58,10 @@ class PemilihJumlah extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
               '$nilai',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: TemaWarna.teksUtama,
+                color: TemaWarna.teksIsi(context),
               ),
             ),
           ),
@@ -73,7 +75,9 @@ class PemilihJumlah extends StatelessWidget {
               child: Icon(
                 Icons.add_rounded,
                 size: 20,
-                color: bisaTambah ? TemaWarna.teksUtama : Colors.grey.shade400,
+                color: bisaTambah
+                    ? TemaWarna.teksIsi(context)
+                    : TemaWarna.teksRedup(context).withAlpha(110),
               ),
             ),
           ),

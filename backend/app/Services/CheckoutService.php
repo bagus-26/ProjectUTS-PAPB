@@ -22,6 +22,7 @@ class CheckoutService
         private readonly JamOperasiToko $jamOperasiToko,
         private readonly PembayaranService $pembayaranService,
         private readonly RajaOngkirService $rajaOngkir,
+        private readonly OngkirJarakService $ongkirJarak,
     ) {}
 
     /**
@@ -142,7 +143,16 @@ class CheckoutService
                 $tujuan = trim((string) ($data['street_address'] ?? $data['alamat_penerima']));
             }
 
-            $ongkosKirim = $this->rajaOngkir->ongkosKirim($tujuan) ?? $kurir->tarif;
+            $latTujuan = isset($data['latitude']) && is_numeric($data['latitude'])
+                ? (float) $data['latitude']
+                : null;
+            $lngTujuan = isset($data['longitude']) && is_numeric($data['longitude'])
+                ? (float) $data['longitude']
+                : null;
+
+            $ongkosKirim = $this->ongkirJarak->ongkosKirim($latTujuan, $lngTujuan)
+                ?? $this->rajaOngkir->ongkosKirim($tujuan)
+                ?? $kurir->tarif;
 
             $voucher = $this->ambilVoucher($pelangganId, $data['user_voucher_id'] ?? null, $subtotal);
             $diskon = $this->hitungDiskon($voucher, $subtotal);

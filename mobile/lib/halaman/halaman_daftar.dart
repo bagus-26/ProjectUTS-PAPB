@@ -4,6 +4,7 @@ import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_google.dart';
 import '../layanan/sesi_auth.dart';
+import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_utama.dart';
 
@@ -164,9 +165,10 @@ class _HalamanDaftarState extends State<HalamanDaftar> {
   Widget build(BuildContext context) {
     final lebarLayar = MediaQuery.of(context).size.width;
     final lebarLogo = (lebarLayar * 0.42).clamp(140.0, 182.0);
+    final gelap = TemaWarna.isGelap(context);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: gelap ? TemaWarna.gelapLatar : Colors.white,
       body: LatarOrnamenAutentikasi(
         child: SafeArea(
           child: Stack(
@@ -182,25 +184,27 @@ class _HalamanDaftarState extends State<HalamanDaftar> {
                         children: [
                           LogoMakanYuk(lebar: lebarLogo),
                           const SizedBox(height: 10),
-                          const Text(
+                          Text(
                             'Daftar Akun',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontFamily: TemaAutentikasi.fontFamily,
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
-                              color: TemaAutentikasi.cokelatTeks,
+                              color: TemaWarna.teksJudul(context),
                             ),
                           ),
                           const SizedBox(height: 5),
-                          const Text(
+                          Text(
                             'Yuk, buat akun untuk mulai\npesan makanan favoritmu!',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontFamily: TemaAutentikasi.fontFamily,
                               fontSize: 12.5,
                               height: 1.4,
-                              color: TemaAutentikasi.teksSubjudul,
+                              color: gelap
+                                  ? TemaWarna.gelapTeksSekunder
+                                  : TemaAutentikasi.teksSubjudul,
                             ),
                           ),
                           const SizedBox(height: 14),

@@ -7,11 +7,13 @@ class RingkasanKeranjang {
   final int subtotal;
   final int? ongkosKirim;
   final int? total;
+  final double? jarakKm;
 
   const RingkasanKeranjang({
     required this.subtotal,
     this.ongkosKirim,
     this.total,
+    this.jarakKm,
   });
 
   factory RingkasanKeranjang.fromJson(Map<String, dynamic> json) {
@@ -21,6 +23,9 @@ class RingkasanKeranjang {
           ? null
           : _bilangan(json['ongkos_kirim']),
       total: json['total'] == null ? null : _bilangan(json['total']),
+      jarakKm: json['jarak_km'] is num
+          ? (json['jarak_km'] as num).toDouble()
+          : double.tryParse(json['jarak_km']?.toString() ?? ''),
     );
   }
 
@@ -28,6 +33,7 @@ class RingkasanKeranjang {
         'subtotal': subtotal,
         'ongkos_kirim': ongkosKirim,
         'total': total,
+        if (jarakKm != null) 'jarak_km': jarakKm,
       };
 }
 

@@ -32,9 +32,9 @@ class KartuPesanan extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: TemaWarna.garisAbu),
+        side: BorderSide(color: TemaWarna.garisBatas(context)),
       ),
-      color: Colors.white,
+      color: TemaWarna.latarKartu(context),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
@@ -48,12 +48,18 @@ class KartuPesanan extends StatelessWidget {
                 children: [
                   Text(
                     nomorPesanan,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: TemaWarna.teksIsi(context),
+                    ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: isSelesai ? Colors.green.shade50 : Colors.orange.shade50,
+                      color: isSelesai
+                          ? TemaWarna.latarBadgeHijau(context)
+                          : TemaWarna.latarAksenLembut(context),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -61,7 +67,9 @@ class KartuPesanan extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: isSelesai ? Colors.green.shade700 : Colors.orange.shade800,
+                        color: isSelesai
+                            ? TemaWarna.hijauBuka
+                            : TemaWarna.aksenHarga(context),
                       ),
                     ),
                   ),
@@ -70,12 +78,16 @@ class KartuPesanan extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 tanggal,
-                style: const TextStyle(fontSize: 11, color: TemaWarna.teksSekunder),
+                style: TextStyle(fontSize: 11, color: TemaWarna.teksRedup(context)),
               ),
               const Divider(height: 16),
               Text(
                 namaProdukUtama,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: TemaWarna.teksIsi(context),
+                ),
               ),
               const SizedBox(height: 4),
               Row(
@@ -83,7 +95,7 @@ class KartuPesanan extends StatelessWidget {
                 children: [
                   Text(
                     '$jumlahItem Menu',
-                    style: const TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+                    style: TextStyle(fontSize: 12, color: TemaWarna.teksRedup(context)),
                   ),
                   Text(
                     formatRupiah(totalHarga),

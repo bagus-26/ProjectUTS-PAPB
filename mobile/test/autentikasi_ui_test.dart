@@ -7,7 +7,9 @@ import 'package:projek_makanyuk/halaman/halaman_lupa_password.dart';
 import 'package:projek_makanyuk/halaman/halaman_onboarding.dart';
 import 'package:projek_makanyuk/halaman/halaman_splash.dart';
 import 'package:projek_makanyuk/layanan/sesi_auth.dart';
+import 'package:projek_makanyuk/model/kurir.dart';
 import 'package:projek_makanyuk/pengelola/pengelola_tema.dart';
+import 'package:projek_makanyuk/umum/tema_warna.dart';
 import 'package:projek_makanyuk/widget/dekorasi_autentikasi.dart';
 
 Widget _bungkusAplikasi(Widget child) {
@@ -200,5 +202,52 @@ void main() {
     expect(tema.isGelap, isTrue);
     expect(SesiAuth.modeTema, 'dark');
     await tema.aturModeGelap(false);
+  });
+
+  testWidgets('Mode gelap memperbarui palet TemaWarna dan Login tetap terbaca', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    late Color latarTerbaca;
+    late Color teksTerbaca;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        themeMode: ThemeMode.dark,
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: TemaWarna.gelapLatar,
+        ),
+        home: Builder(
+          builder: (ctx) {
+            latarTerbaca = TemaWarna.latarHalaman(ctx);
+            teksTerbaca = TemaWarna.teksIsi(ctx);
+            return const HalamanLogin();
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(latarTerbaca, TemaWarna.gelapLatar);
+    expect(teksTerbaca, TemaWarna.gelapTeksUtama);
+    expect(find.text('Login'), findsOneWidget);
+
+    final kurir = Kurir.fromJson({
+      'id': 1,
+      'nama': 'Kurir Toko',
+      'wilayah': 'Malang',
+      'tarif': 5000,
+      'jarak_km': 4.2,
+      'ongkos_kirim': 10500,
+      'disarankan': true,
+    });
+    expect(kurir.tarifEfektif, 10500);
+    expect(kurir.jarakKm, 4.2);
+    expect(kurir.disarankan, isTrue);
   });
 }

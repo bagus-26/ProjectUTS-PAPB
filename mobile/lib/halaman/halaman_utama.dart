@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../umum/tema_warna.dart';
 import '../widget/navigasi_bawah.dart';
 import 'halaman_katalog.dart';
 import 'halaman_menu_favorit.dart';
@@ -85,7 +86,7 @@ class _HalamanUtamaState extends State<HalamanUtama> {
         _kembaliKeTabSebelumnya();
       },
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: TemaWarna.latarHalaman(context),
         body: IndexedStack(
           index: _indeks,
           children: halaman,
