@@ -302,21 +302,28 @@ class _HalamanDaftarState extends State<HalamanDaftar> {
                           const SizedBox(height: 12),
                           const PemisahDenganTeks(teks: 'atau daftar dengan'),
                           const SizedBox(height: 6),
-                          InkWell(
-                            onTap: _sedangProses ? null : _daftarDenganGoogle,
-                            borderRadius: BorderRadius.circular(24),
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: _sedangGoogle
-                                  ? const SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.2,
-                                        color: TemaAutentikasi.cokelatBlob,
-                                      ),
-                                    )
-                                  : const IkonGoogle(ukuran: 26),
+                          Semantics(
+                            button: true,
+                            label: 'Daftar dengan Google',
+                            child: Tooltip(
+                              message: 'Daftar dengan Google',
+                              child: InkWell(
+                                onTap: _sedangProses ? null : _daftarDenganGoogle,
+                                borderRadius: BorderRadius.circular(24),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(10),
+                                  child: _sedangGoogle
+                                      ? const SizedBox(
+                                          width: 24,
+                                          height: 24,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.2,
+                                            color: TemaAutentikasi.cokelatBlob,
+                                          ),
+                                        )
+                                      : const IkonGoogle(ukuran: 26),
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(height: 6),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../layanan/galat_api.dart';
@@ -85,6 +87,33 @@ class FavoritLokal {
 
   static bool berisi(int id) => _tersimpan.containsKey(id);
 
+  static Future<void>? _sedangSinkron;
+
+  static Future<void> sinkronkanDariServer({LayananApi? api}) async {
+    if (_sedangSinkron != null) return _sedangSinkron;
+
+    final proses = () async {
+      try {
+        final daftar = await (api ?? LayananApi()).ambilFavorit();
+        _tersimpan.clear();
+        for (final item in daftar) {
+          final id = _idProduk(item);
+          if (id != null) {
+            _tersimpan[id] = Map<String, dynamic>.from(item);
+          }
+        }
+        _versi.value++;
+      } catch (_) {
+        // Biarkan daftar lokal apa adanya bila offline atau sesi belum aktif.
+      } finally {
+        _sedangSinkron = null;
+      }
+    }();
+
+    _sedangSinkron = proses;
+    return proses;
+  }
+
   static void alihkan(Map<String, dynamic> produk) {
     final id = _idProduk(produk);
 
@@ -94,15 +123,31 @@ class FavoritLokal {
 
     if (_tersimpan.containsKey(id)) {
       _tersimpan.remove(id);
+      _versi.value++;
+      unawaited(_hapusDiServer(id));
     } else {
       _tersimpan[id] = Map<String, dynamic>.from(produk);
+      _versi.value++;
+      unawaited(_tambahDiServer(id));
     }
-    _versi.value++;
   }
 
   static void hapus(int id) {
     _tersimpan.remove(id);
     _versi.value++;
+    unawaited(_hapusDiServer(id));
+  }
+
+  static Future<void> _tambahDiServer(int id) async {
+    try {
+      await LayananApi().tambahFavorit(id);
+    } catch (_) {}
+  }
+
+  static Future<void> _hapusDiServer(int id) async {
+    try {
+      await LayananApi().hapusFavorit(id);
+    } catch (_) {}
   }
 }
 
@@ -114,6 +159,12 @@ class HalamanMenuFavorit extends StatefulWidget {
 }
 
 class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(FavoritLokal.sinkronkanDariServer());
+  }
+
   Future<void> _bukaPemilih() async {
     await showModalBottomSheet<void>(
       context: context,

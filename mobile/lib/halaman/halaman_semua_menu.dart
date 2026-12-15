@@ -71,6 +71,9 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
   Timer? _debounceCari;
 
   int _totalItemKeranjang = 0;
+  int _halamanSekarang = 1;
+  bool _adaBerikutnya = false;
+  bool _memuatLagi = false;
 
   @override
   void initState() {
@@ -133,8 +136,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
         .length;
   }
 
-  /// `GET /api/produk?cari=` — kategori disaring lokal agar hitungan tab
-  /// selalu berasal dari seluruh menu tersedia, bukan hanya tab aktif.
+  /// `GET /api/produk?cari=&halaman=&per_halaman=` — dimuat bertahap per halaman.
   Future<void> _muatProduk({bool tampilkanMemuat = true}) async {
     if (tampilkanMemuat) {
       setState(() {
@@ -144,17 +146,21 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
     }
 
     try {
-      final hasil = await _layanan.ambilDaftarProduk(
+      final hasil = await _layanan.ambilDaftarProdukBerhalaman(
         cari: _kataKunciCari.trim().isEmpty ? null : _kataKunciCari.trim(),
+        halaman: 1,
+        perHalaman: 15,
       );
 
       if (!mounted) return;
 
-      final tersedia = hasil
+      final tersedia = hasil.items
           .where((produk) => produk.dapatDipesan)
           .toList(growable: false);
 
       setState(() {
+        _halamanSekarang = 1;
+        _adaBerikutnya = hasil.adaBerikutnya;
         _semuaProduk = tersedia;
         _keadaan = _produkTampil.isEmpty
             ? KeadaanMuat.kosong
@@ -172,6 +178,32 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
         _galat = GalatApi.umum();
         _keadaan = KeadaanMuat.galat;
       });
+    }
+  }
+
+  Future<void> _muatBerikutnya() async {
+    if (_memuatLagi || !_adaBerikutnya) return;
+    setState(() => _memuatLagi = true);
+    final targetHalaman = _halamanSekarang + 1;
+    try {
+      final hasil = await _layanan.ambilDaftarProdukBerhalaman(
+        cari: _kataKunciCari.trim().isEmpty ? null : _kataKunciCari.trim(),
+        halaman: targetHalaman,
+        perHalaman: 15,
+      );
+      if (!mounted) return;
+      final tambahan = hasil.items
+          .where((produk) => produk.dapatDipesan)
+          .toList(growable: false);
+      setState(() {
+        _halamanSekarang = targetHalaman;
+        _adaBerikutnya = hasil.adaBerikutnya;
+        _semuaProduk = [..._semuaProduk, ...tambahan];
+      });
+    } catch (_) {
+      // Abaikan galat sementara saat memuat halaman tambahan.
+    } finally {
+      if (mounted) setState(() => _memuatLagi = false);
     }
   }
 
@@ -419,6 +451,18 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
             ),
             SliverToBoxAdapter(child: _bangunTabKategori()),
             _bangunAreaKonten(),
+            if (_keadaan == KeadaanMuat.berhasil && _adaBerikutnya)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  child: OutlinedButton(
+                    onPressed: _memuatLagi ? null : _muatBerikutnya,
+                    child: Text(
+                      _memuatLagi ? 'Memuat...' : 'Muat lebih banyak',
+                    ),
+                  ),
+                ),
+              ),
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
         ),

@@ -6,14 +6,23 @@ use Illuminate\Http\JsonResponse;
 
 class ResponsApi
 {
-    public static function sukses(mixed $data, string $message = 'Berhasil', int $kode = 200): JsonResponse
+    /**
+     * @param  array<string, mixed>|null  $meta
+     */
+    public static function sukses(mixed $data, string $message = 'Berhasil', int $kode = 200, ?array $meta = null): JsonResponse
     {
-        return response()->json([
+        $payload = [
             'status' => 'sukses',
             'code' => (string) $kode,
             'message' => $message,
             'data' => $data,
-        ], $kode, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        ];
+
+        if ($meta !== null) {
+            $payload['meta'] = $meta;
+        }
+
+        return response()->json($payload, $kode, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /**

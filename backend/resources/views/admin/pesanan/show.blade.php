@@ -224,6 +224,46 @@
                     @endif
                 </div>
             </section>
+
+            @if (in_array($pesanan->status, [\App\Support\StatusPesanan::DIPROSES, \App\Support\StatusPesanan::DIKIRIM], true))
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Pelacakan Kurir</h2>
+                            <p class="card-sub">Perbarui info petugas dan posisi kurir untuk aplikasi pelanggan.</p>
+                        </div>
+                    </div>
+                    <form method="POST" action="{{ route('admin.pesanan.tracking', $pesanan) }}">
+                        @csrf
+                        @method('PATCH')
+                        <div class="stack" style="gap: 10px;">
+                            <div>
+                                <label class="cell-sub" for="kurir_nama_petugas">Nama Petugas Kurir</label>
+                                <input class="input-search" style="width: 100%;" id="kurir_nama_petugas" type="text" name="kurir_nama_petugas" value="{{ old('kurir_nama_petugas', $pesanan->kurir_nama_petugas) }}" placeholder="Contoh: Pak Joko">
+                            </div>
+                            <div>
+                                <label class="cell-sub" for="kurir_telepon">Nomor HP Kurir</label>
+                                <input class="input-search" style="width: 100%;" id="kurir_telepon" type="text" name="kurir_telepon" value="{{ old('kurir_telepon', $pesanan->kurir_telepon) }}" placeholder="0812xxxxxxxx">
+                            </div>
+                            <div>
+                                <label class="cell-sub" for="estimasi_tiba_menit">Estimasi Tiba (menit)</label>
+                                <input class="input-search" style="width: 100%;" id="estimasi_tiba_menit" type="number" min="1" max="360" name="estimasi_tiba_menit" value="{{ old('estimasi_tiba_menit', $pesanan->estimasi_tiba_menit) }}" placeholder="20">
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                                <div>
+                                    <label class="cell-sub" for="kurir_latitude">Latitude Kurir</label>
+                                    <input class="input-search" style="width: 100%;" id="kurir_latitude" type="number" step="0.000001" name="kurir_latitude" value="{{ old('kurir_latitude', $pesanan->kurir_latitude) }}" placeholder="-7.9666">
+                                </div>
+                                <div>
+                                    <label class="cell-sub" for="kurir_longitude">Longitude Kurir</label>
+                                    <input class="input-search" style="width: 100%;" id="kurir_longitude" type="number" step="0.000001" name="kurir_longitude" value="{{ old('kurir_longitude', $pesanan->kurir_longitude) }}" placeholder="112.6326">
+                                </div>
+                            </div>
+                            <button class="btn btn-primary btn-block" type="submit">Simpan Pelacakan</button>
+                        </div>
+                    </form>
+                </section>
+            @endif
         </div>
     </div>
 @endsection

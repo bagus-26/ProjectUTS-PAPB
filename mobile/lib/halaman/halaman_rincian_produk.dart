@@ -42,11 +42,17 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
   String _tingkatPedasTerpilih = 'tidak_pedas';
   int _jumlah = 1;
   bool _sedangMenambah = false;
+  List<Map<String, dynamic>> _ulasan = const [];
+  double _ratingRataRata = 0.0;
+  int _jumlahUlasan = 0;
+  bool _sedangMemuatUlasan = false;
 
   @override
   void initState() {
     super.initState();
     _produk = widget.produk;
+    _ratingRataRata = _produk.ratingRataRata;
+    _jumlahUlasan = _produk.jumlahUlasan;
     // Inisialisasi atribut khas domain kelompok 1
     _porsiTerpilih = _produk.varianPorsi.isNotEmpty
         ? _produk.varianPorsi.first
@@ -55,6 +61,7 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
     // Sumber data resmi halaman ini adalah server (PRD 7.1: GET /produk/{id}),
     // objek dari Katalog hanya dipakai agar layar tidak kosong saat memuat.
     _muatRincian();
+    _muatUlasan();
   }
 
   @override
@@ -99,6 +106,137 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
         _galat = GalatApi.umum();
         _keadaan = KeadaanMuat.galat;
       });
+    }
+  }
+
+  Future<void> _muatUlasan() async {
+    if (_sedangMemuatUlasan) return;
+    setState(() => _sedangMemuatUlasan = true);
+    try {
+      final hasil = await _layanan.ambilUlasanProduk(_produk.id);
+      if (!mounted) return;
+      final daftarRaw = hasil['ulasan'];
+      final daftar = daftarRaw is List
+          ? daftarRaw
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList(growable: false)
+          : const <Map<String, dynamic>>[];
+      setState(() {
+        _ratingRataRata = (hasil['rating_rata_rata'] is num)
+            ? (hasil['rating_rata_rata'] as num).toDouble()
+            : double.tryParse(hasil['rating_rata_rata']?.toString() ?? '') ??
+                _ratingRataRata;
+        _jumlahUlasan = hasil['jumlah_ulasan'] is int
+            ? hasil['jumlah_ulasan'] as int
+            : int.tryParse(hasil['jumlah_ulasan']?.toString() ?? '') ??
+                daftar.length;
+        _ulasan = daftar;
+      });
+    } catch (_) {
+      // Abaikan galat memuat ulasan agar detail produk tetap tampil.
+    } finally {
+      if (mounted) {
+        setState(() => _sedangMemuatUlasan = false);
+      }
+    }
+  }
+
+  Future<void> _bukaDialogUlasan() async {
+    int ratingDipilih = 5;
+    final komentarController = TextEditingController();
+    bool sedangKirim = false;
+    String? galatForm;
+
+    final berhasil = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, perbarui) => AlertDialog(
+          title: Text('Ulas ${_produk.nama}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Pilih rating bintang:'),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (index) {
+                  final nilai = index + 1;
+                  return IconButton(
+                    onPressed: sedangKirim
+                        ? null
+                        : () => perbarui(() => ratingDipilih = nilai),
+                    icon: Icon(
+                      nilai <= ratingDipilih
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      color: Colors.amber.shade700,
+                      size: 32,
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: komentarController,
+                maxLines: 3,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  hintText: 'Ceritakan rasa, porsi, atau kualitasnya...',
+                  errorText: galatForm,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed:
+                  sedangKirim ? null : () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: sedangKirim
+                  ? null
+                  : () async {
+                      perbarui(() {
+                        sedangKirim = true;
+                        galatForm = null;
+                      });
+                      try {
+                        await _layanan.kirimUlasanProduk(
+                          produkId: _produk.id,
+                          rating: ratingDipilih,
+                          komentar: komentarController.text,
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop(true);
+                      } on GalatApi catch (g) {
+                        perbarui(() {
+                          sedangKirim = false;
+                          galatForm = g.pesan;
+                        });
+                      } catch (_) {
+                        perbarui(() {
+                          sedangKirim = false;
+                          galatForm = 'Gagal mengirim ulasan.';
+                        });
+                      }
+                    },
+              child: Text(sedangKirim ? 'Mengirim...' : 'Kirim Ulasan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    komentarController.dispose();
+
+    if (berhasil == true && mounted) {
+      await _muatUlasan();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Terima kasih! Ulasan kamu tersimpan.')),
+      );
     }
   }
 
@@ -334,7 +472,7 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
 
                   const SizedBox(height: 8),
 
-                  // Waktu Persiapan (atribut khas domain) & Status Stok
+                  // Waktu Persiapan (atribut khas domain), Rating & Status Stok
                   Row(
                     children: [
                       if (_produk.waktuPersiapanMenit > 0) ...[
@@ -349,6 +487,24 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
                           style: const TextStyle(
                             fontSize: 13,
                             color: TemaWarna.teksSekunder,
+                          ),
+                        ),
+                      ],
+                      if (_jumlahUlasan > 0) ...[
+                        if (_produk.waktuPersiapanMenit > 0)
+                          const SizedBox(width: 10),
+                        Icon(
+                          Icons.star_rounded,
+                          color: Colors.amber.shade700,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          '${_ratingRataRata.toStringAsFixed(1)} ($_jumlahUlasan)',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: TemaWarna.teksUtama,
                           ),
                         ),
                       ],
@@ -538,6 +694,135 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
                       ),
                     ),
                   ),
+
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Divider(color: TemaWarna.garisAbu),
+                  ),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Ulasan Pelanggan',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: TemaWarna.teksUtama,
+                            ),
+                          ),
+                          Text(
+                            _jumlahUlasan > 0
+                                ? 'Rata-rata ${_ratingRataRata.toStringAsFixed(1)} dari $_jumlahUlasan ulasan'
+                                : 'Belum ada ulasan',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: TemaWarna.teksSekunder,
+                            ),
+                          ),
+                        ],
+                      ),
+                      TextButton.icon(
+                        onPressed: _bukaDialogUlasan,
+                        icon: const Icon(Icons.rate_review_outlined, size: 18),
+                        label: const Text('Tulis Ulasan'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (_sedangMemuatUlasan)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    )
+                  else if (_ulasan.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: TemaWarna.latarPutih,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: TemaWarna.garisAbu),
+                      ),
+                      child: const Text(
+                        'Jadilah yang pertama memberikan ulasan untuk menu ini.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: TemaWarna.teksSekunder,
+                        ),
+                      ),
+                    )
+                  else
+                    Column(
+                      children: _ulasan.take(5).map((item) {
+                        final rating = (item['rating'] is num)
+                            ? (item['rating'] as num).toInt()
+                            : int.tryParse(item['rating']?.toString() ?? '') ??
+                                5;
+                        final komentar =
+                            item['komentar']?.toString().trim() ?? '';
+                        final nama =
+                            item['pelanggan_nama']?.toString() ?? 'Pelanggan';
+                        return Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: TemaWarna.garisAbu),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      nama,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  ...List.generate(
+                                    5,
+                                    (idx) => Icon(
+                                      idx < rating
+                                          ? Icons.star_rounded
+                                          : Icons.star_border_rounded,
+                                      size: 16,
+                                      color: Colors.amber.shade700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (komentar.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  komentar,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    height: 1.4,
+                                    color: TemaWarna.teksSekunder,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      }).toList(growable: false),
+                    ),
                 ],
               ),
             ),

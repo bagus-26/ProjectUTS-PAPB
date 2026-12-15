@@ -6,6 +6,7 @@ import '../layanan/layanan_google.dart';
 import '../layanan/sesi_auth.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_daftar.dart';
+import 'halaman_lupa_password.dart';
 import 'halaman_onboarding.dart';
 import 'halaman_utama.dart';
 
@@ -150,6 +151,12 @@ class _HalamanLoginState extends State<HalamanLogin> {
     );
   }
 
+  void _bukaLupaPassword() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const HalamanLupaPassword()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lebarLayar = MediaQuery.of(context).size.width;
@@ -216,6 +223,29 @@ class _HalamanLoginState extends State<HalamanLogin> {
                               if (!_sedangProses) _masukDenganKredensial();
                             },
                           ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _sedangProses ? null : _bukaLupaPassword,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 4,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                'Lupa password?',
+                                style: TextStyle(
+                                  fontFamily: TemaAutentikasi.fontFamily,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: TemaAutentikasi.cokelatTeks,
+                                ),
+                              ),
+                            ),
+                          ),
                           if (_galatUmum != null) ...[
                             const SizedBox(height: 12),
                             Text(
@@ -266,10 +296,16 @@ class _HalamanLoginState extends State<HalamanLogin> {
   }
 
   Widget _tombolGoogle() {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: OutlinedButton(
+    return Semantics(
+      button: true,
+      label: 'Login dengan Google',
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: double.infinity,
+          minHeight: 48,
+        ),
+        child: OutlinedButton(
         onPressed: _sedangProses ? null : _masukDenganGoogle,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
@@ -309,6 +345,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
                   ),
                 ],
               ),
+        ),
       ),
     );
   }

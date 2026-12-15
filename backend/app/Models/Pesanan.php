@@ -14,6 +14,11 @@ class Pesanan extends Model
         'nomor_pesanan',
         'pelanggan_id',
         'kurir_id',
+        'kurir_nama_petugas',
+        'kurir_telepon',
+        'kurir_latitude',
+        'kurir_longitude',
+        'estimasi_tiba_menit',
         'metode_pembayaran_id',
         'nama_penerima',
         'phone',
@@ -36,6 +41,8 @@ class Pesanan extends Model
         'xendit_invoice_url',
         'xendit_status',
         'dibayar_pada',
+        'dikirim_at',
+        'selesai_at',
     ];
 
     /**
@@ -51,7 +58,12 @@ class Pesanan extends Model
             'poin_diberikan' => 'integer',
             'latitude' => 'float',
             'longitude' => 'float',
+            'kurir_latitude' => 'float',
+            'kurir_longitude' => 'float',
+            'estimasi_tiba_menit' => 'integer',
             'dibayar_pada' => 'datetime',
+            'dikirim_at' => 'datetime',
+            'selesai_at' => 'datetime',
         ];
     }
 

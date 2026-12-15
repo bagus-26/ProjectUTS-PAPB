@@ -40,6 +40,9 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
   String _filterTerpilih = 'Semua';
   bool _bannerTampil = true;
   bool _sedangPesanLagi = false;
+  int _halamanSekarang = 1;
+  bool _adaBerikutnya = false;
+  bool _memuatLagi = false;
   Timer? _timerPembaruan;
 
   @override
@@ -60,31 +63,46 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
 
   /// Pembaruan senyap tiap 3 detik.
   Future<void> _muatRiwayatSenyap() async {
-    if (_sedangPesanLagi) return;
+    if (_sedangPesanLagi || _memuatLagi) return;
     try {
-      final data = await _layanan.ambilDaftarPesanan();
+      final hasil = await _layanan.ambilDaftarPesananBerhalaman(
+        halaman: 1,
+        perHalaman: _halamanSekarang * 15,
+      );
       if (!mounted) return;
       setState(() {
-        _daftarPesanan = data;
-        _keadaan = data.isEmpty ? KeadaanMuat.kosong : KeadaanMuat.berhasil;
+        _daftarPesanan = hasil.items;
+        _adaBerikutnya = hasil.adaBerikutnya;
+        _keadaan = hasil.items.isEmpty
+            ? KeadaanMuat.kosong
+            : KeadaanMuat.berhasil;
       });
     } catch (_) {
       // Abaikan galat polling.
     }
   }
+
   Future<void> _muatRiwayat() async {
     setState(() {
       _keadaan = KeadaanMuat.memuat;
       _galat = null;
+      _halamanSekarang = 1;
+      _adaBerikutnya = false;
     });
 
     try {
-      final data = await _layanan.ambilDaftarPesanan();
+      final hasil = await _layanan.ambilDaftarPesananBerhalaman(
+        halaman: 1,
+        perHalaman: 15,
+      );
       if (!mounted) return;
 
       setState(() {
-        _daftarPesanan = data;
-        _keadaan = data.isEmpty ? KeadaanMuat.kosong : KeadaanMuat.berhasil;
+        _daftarPesanan = hasil.items;
+        _adaBerikutnya = hasil.adaBerikutnya;
+        _keadaan = hasil.items.isEmpty
+            ? KeadaanMuat.kosong
+            : KeadaanMuat.berhasil;
       });
     } on GalatApi catch (g) {
       if (!mounted) return;
@@ -98,6 +116,28 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
         _galat = GalatApi.umum();
         _keadaan = KeadaanMuat.galat;
       });
+    }
+  }
+
+  Future<void> _muatBerikutnya() async {
+    if (_memuatLagi || !_adaBerikutnya) return;
+    setState(() => _memuatLagi = true);
+    final targetHalaman = _halamanSekarang + 1;
+    try {
+      final hasil = await _layanan.ambilDaftarPesananBerhalaman(
+        halaman: targetHalaman,
+        perHalaman: 15,
+      );
+      if (!mounted) return;
+      setState(() {
+        _halamanSekarang = targetHalaman;
+        _daftarPesanan = [..._daftarPesanan, ...hasil.items];
+        _adaBerikutnya = hasil.adaBerikutnya;
+      });
+    } catch (_) {
+      // Abaikan galat pemuatan halaman tambahan; pengguna bisa mencoba lagi.
+    } finally {
+      if (mounted) setState(() => _memuatLagi = false);
     }
   }
 
@@ -297,8 +337,22 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                 ),
               ),
             )
-          else
+          else ...[
             ...pesananTampil.map(_kartuPesanan),
+            if (_adaBerikutnya)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: _memuatLagi ? null : _muatBerikutnya,
+                    child: Text(
+                      _memuatLagi ? 'Memuat...' : 'Muat lebih banyak',
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\DeviceTokenController;
+use App\Http\Controllers\Api\FavoritController;
 use App\Http\Controllers\Api\KategoriController;
 use App\Http\Controllers\Api\KeranjangController;
 use App\Http\Controllers\Api\KurirController;
@@ -14,12 +15,17 @@ use App\Http\Controllers\Api\ProdukController;
 use App\Http\Controllers\Api\ProfilController;
 use App\Http\Controllers\Api\PromoController;
 use App\Http\Controllers\Api\SupportController;
+use App\Http\Controllers\Api\UlasanController;
 use App\Http\Controllers\Api\XenditCallbackController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/google', [AuthController::class, 'masukDenganGoogle'])->middleware('throttle:10,1');
 Route::post('/auth/register', [AuthController::class, 'daftar'])->middleware('throttle:10,1');
 Route::post('/auth/login', [AuthController::class, 'masuk'])->middleware('throttle:10,1');
+Route::post('/auth/forgot-password', [AuthController::class, 'lupaPassword'])->middleware('throttle:10,1');
+Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,1');
+Route::post('/auth/verify/request', [AuthController::class, 'mintaVerifikasi'])->middleware('throttle:10,1');
+Route::post('/auth/verify/confirm', [AuthController::class, 'konfirmasiVerifikasi'])->middleware('throttle:10,1');
 Route::get('/auth/me', [AuthController::class, 'profil']);
 Route::post('/auth/logout', [AuthController::class, 'keluar']);
 
@@ -30,6 +36,8 @@ Route::get('/admin/menus', [ProdukController::class, 'adminIndex']);
 Route::patch('/admin/menus/{id}/stock', [ProdukController::class, 'ubahStok']);
 Route::get('/produk/{id}', [ProdukController::class, 'show']);
 Route::get('/menus/{id}', [ProdukController::class, 'show']);
+Route::get('/produk/{id}/ulasan', [UlasanController::class, 'index']);
+Route::post('/produk/{id}/ulasan', [UlasanController::class, 'store']);
 Route::post('/produk', [ProdukController::class, 'store']);
 Route::put('/produk/{id}', [ProdukController::class, 'update']);
 Route::delete('/produk/{id}', [ProdukController::class, 'destroy']);
@@ -53,8 +61,13 @@ Route::get('/pesanan', [PesananController::class, 'index']);
 Route::get('/orders', [PesananController::class, 'index']);
 Route::get('/pesanan/{id}', [PesananController::class, 'show']);
 Route::get('/orders/{id}', [PesananController::class, 'show']);
+Route::get('/pesanan/{id}/tracking', [PesananController::class, 'tracking']);
 Route::post('/pesanan/{id}/pembayaran', [PembayaranController::class, 'store']);
 Route::patch('/pesanan/{id}/status', [PesananController::class, 'ubahStatus']);
+
+Route::get('/favorit', [FavoritController::class, 'index']);
+Route::post('/favorit/{produkId}', [FavoritController::class, 'store']);
+Route::delete('/favorit/{produkId}', [FavoritController::class, 'destroy']);
 
 Route::get('/promos', [PromoController::class, 'index']);
 Route::post('/promos/redeem-code', [PromoController::class, 'redeemCode']);

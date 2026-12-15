@@ -49,7 +49,16 @@ class PesananService
                 $this->kembalikanStok($pesanan);
             }
 
-            $pesanan->update(['status' => $statusBaru]);
+            $perubahan = ['status' => $statusBaru];
+            if ($statusBaru === StatusPesanan::DIKIRIM) {
+                $perubahan['dikirim_at'] = $pesanan->dikirim_at ?? now();
+                $perubahan['estimasi_tiba_menit'] = $pesanan->estimasi_tiba_menit ?? 25;
+            }
+            if ($statusBaru === StatusPesanan::SELESAI) {
+                $perubahan['selesai_at'] = $pesanan->selesai_at ?? now();
+            }
+
+            $pesanan->update($perubahan);
 
             if ($statusBaru === StatusPesanan::SELESAI) {
                 $this->selesaikanReward($pesanan);

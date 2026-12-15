@@ -65,8 +65,33 @@ class LayananApi {
     };
   }
 
-  /// Jalur pengiriman tunggal untuk seluruh endpoint.
+  /// Jalur pengiriman tunggal untuk seluruh endpoint (mengembalikan `data`).
   Future<dynamic> kirim(
+    String metode,
+    String jalur, {
+    Map<String, dynamic>? query,
+    Object? body,
+    String? kunciIdempoten,
+  }) async {
+    final isi = await _kirimPembungkus(
+      metode,
+      jalur,
+      query: query,
+      body: body,
+      kunciIdempoten: kunciIdempoten,
+    );
+    return isi['data'];
+  }
+
+  /// Jalur pengiriman untuk endpoint berhalaman yang membutuhkan `data` + `meta`.
+  Future<Map<String, dynamic>> kirimDenganMeta(
+    String metode,
+    String jalur, {
+    Map<String, dynamic>? query,
+    Object? body,
+  }) => _kirimPembungkus(metode, jalur, query: query, body: body);
+
+  Future<Map<String, dynamic>> _kirimPembungkus(
     String metode,
     String jalur, {
     Map<String, dynamic>? query,
@@ -109,7 +134,7 @@ class LayananApi {
   }
 
   /// Membaca pembungkus respons dan melempar exception bertipe (PRD Bagian 6.2).
-  dynamic _prosesRespons(Response<dynamic> respons) {
+  Map<String, dynamic> _prosesRespons(Response<dynamic> respons) {
     Map<String, dynamic> isi = {};
     final data = respons.data;
 
@@ -130,7 +155,7 @@ class LayananApi {
     final pesan = isi['message']?.toString();
 
     if (kode == 200 || kode == 201) {
-      return isi['data'];
+      return isi;
     }
 
     if (kode == 401) {
@@ -163,6 +188,12 @@ class LayananApi {
       throw GalatApi.validasi(
         pesan: pesan ?? 'Data yang dikirim tidak lengkap.',
         errors: rincian,
+      );
+    }
+
+    if (kode == 429) {
+      throw GalatApi.umum(
+        pesan ?? 'Terlalu banyak percobaan. Silakan tunggu beberapa saat.',
       );
     }
 
@@ -268,6 +299,50 @@ class LayananApi {
     await kirim('POST', '/auth/logout');
   }
 
+  /// `POST /api/auth/forgot-password` — meminta OTP reset password 6 digit.
+  Future<void> mintaResetPassword(String identitas) async {
+    await kirim(
+      'POST',
+      '/auth/forgot-password',
+      body: {'identitas': identitas.trim()},
+    );
+  }
+
+  /// `POST /api/auth/reset-password` — memvalidasi OTP dan mengganti password.
+  Future<void> resetPassword({
+    required String identitas,
+    required String kode,
+    required String password,
+  }) async {
+    await kirim(
+      'POST',
+      '/auth/reset-password',
+      body: {
+        'identitas': identitas.trim(),
+        'kode': kode.trim(),
+        'password': password,
+      },
+    );
+  }
+
+  /// `POST /api/auth/verify/request` — meminta OTP verifikasi email / phone.
+  Future<void> mintaKodeVerifikasi(String saluran) async {
+    await kirim('POST', '/auth/verify/request', body: {'saluran': saluran});
+  }
+
+  /// `POST /api/auth/verify/confirm` — mengonfirmasi OTP verifikasi.
+  Future<Pengguna> konfirmasiVerifikasi({
+    required String saluran,
+    required String kode,
+  }) async {
+    final data = await kirim(
+      'POST',
+      '/auth/verify/confirm',
+      body: {'saluran': saluran, 'kode': kode.trim()},
+    );
+    return Pengguna.fromJson(_peta(data));
+  }
+
   // -------------------------------------------------------------
   // Produk (A1)
   // -------------------------------------------------------------
@@ -288,6 +363,33 @@ class LayananApi {
     );
 
     return _daftar(data).map(Produk.fromJson).toList();
+  }
+
+  /// `GET /api/produk?halaman=&per_halaman=` — dengan metadata pagination.
+  Future<({List<Produk> items, bool adaBerikutnya, int total})>
+  ambilDaftarProdukBerhalaman({
+    String? kategori,
+    String? cari,
+    int halaman = 1,
+    int perHalaman = 15,
+  }) async {
+    final isi = await kirimDenganMeta(
+      'GET',
+      '/produk',
+      query: {
+        if (kategori != null && kategori.isNotEmpty && kategori != 'Semua')
+          'kategori': kategori,
+        if (cari != null && cari.trim().isNotEmpty) 'cari': cari.trim(),
+        'halaman': halaman,
+        'per_halaman': perHalaman,
+      },
+    );
+    final meta = _peta(isi['meta']);
+    return (
+      items: _daftar(isi['data']).map(Produk.fromJson).toList(),
+      adaBerikutnya: meta['ada_halaman_berikutnya'] == true,
+      total: meta['total'] is int ? meta['total'] as int : 0,
+    );
   }
 
   /// `GET /api/produk/{id}` — 404 → `GalatTidakDitemukan`.
@@ -454,6 +556,28 @@ class LayananApi {
     final data = await kirim('GET', '/pesanan');
 
     return _daftar(data).map(Pesanan.fromJson).toList();
+  }
+
+  /// `GET /api/pesanan?halaman=&per_halaman=` — riwayat dengan pagination.
+  Future<({List<Pesanan> items, bool adaBerikutnya, int total})>
+  ambilDaftarPesananBerhalaman({int halaman = 1, int perHalaman = 15}) async {
+    final isi = await kirimDenganMeta(
+      'GET',
+      '/pesanan',
+      query: {'halaman': halaman, 'per_halaman': perHalaman},
+    );
+    final meta = _peta(isi['meta']);
+    return (
+      items: _daftar(isi['data']).map(Pesanan.fromJson).toList(),
+      adaBerikutnya: meta['ada_halaman_berikutnya'] == true,
+      total: meta['total'] is int ? meta['total'] as int : 0,
+    );
+  }
+
+  /// `GET /api/pesanan/{id}/tracking` — pelacakan posisi & estimasi kurir.
+  Future<Map<String, dynamic>> ambilTrackingPesanan(int id) async {
+    final data = await kirim('GET', '/pesanan/$id/tracking');
+    return _peta(data);
   }
 
   /// `GET /api/pesanan/{id}` — rincian + item dengan harga saat beli.
@@ -643,6 +767,52 @@ class LayananApi {
   /// `DELETE /api/device-tokens` - berhenti mengirim push ke perangkat ini.
   Future<void> hapusTokenPerangkat(String token) async {
     await kirim('DELETE', '/device-tokens', body: {'token': token});
+  }
+
+  // -------------------------------------------------------------
+  // Favorit & Ulasan Produk
+  // -------------------------------------------------------------
+
+  /// `GET /api/favorit` — daftar menu favorit milik pelanggan.
+  Future<List<Map<String, dynamic>>> ambilFavorit() async {
+    final data = await kirim('GET', '/favorit');
+    return _daftar(data);
+  }
+
+  /// `POST /api/favorit/{produkId}` — menambah menu ke favorit.
+  Future<void> tambahFavorit(int produkId) async {
+    await kirim('POST', '/favorit/$produkId');
+  }
+
+  /// `DELETE /api/favorit/{produkId}` — menghapus menu dari favorit.
+  Future<void> hapusFavorit(int produkId) async {
+    await kirim('DELETE', '/favorit/$produkId');
+  }
+
+  /// `GET /api/produk/{id}/ulasan` — rating rata-rata dan daftar ulasan.
+  Future<Map<String, dynamic>> ambilUlasanProduk(int produkId) async {
+    final data = await kirim('GET', '/produk/$produkId/ulasan');
+    return _peta(data);
+  }
+
+  /// `POST /api/produk/{id}/ulasan` — mengirim rating & ulasan menu.
+  Future<Map<String, dynamic>> kirimUlasanProduk({
+    required int produkId,
+    required int rating,
+    String? komentar,
+    int? pesananId,
+  }) async {
+    final data = await kirim(
+      'POST',
+      '/produk/$produkId/ulasan',
+      body: {
+        'rating': rating,
+        if (komentar != null && komentar.trim().isNotEmpty)
+          'komentar': komentar.trim(),
+        'pesanan_id': ?pesananId,
+      },
+    );
+    return _peta(data);
   }
 
   // -------------------------------------------------------------

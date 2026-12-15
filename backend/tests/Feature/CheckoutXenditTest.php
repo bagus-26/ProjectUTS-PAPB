@@ -17,5 +17,4 @@ class CheckoutXenditTest extends TestCase
 
         app(PembayaranService::class)->pastikanTerkonfigurasi('xendit_qris');
     }
-
 }

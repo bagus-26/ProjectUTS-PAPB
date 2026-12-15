@@ -236,17 +236,24 @@ class TombolKembaliAuth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(24),
-        child: const Padding(
-          padding: EdgeInsets.all(8),
-          child: Icon(
-            Icons.arrow_back_rounded,
-            size: 24,
-            color: TemaAutentikasi.cokelatBlob,
+    return Semantics(
+      button: true,
+      label: 'Kembali',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(24),
+          child: const Tooltip(
+            message: 'Kembali',
+            child: Padding(
+              padding: EdgeInsets.all(8),
+              child: Icon(
+                Icons.arrow_back_rounded,
+                size: 24,
+                color: TemaAutentikasi.cokelatBlob,
+              ),
+            ),
           ),
         ),
       ),
@@ -297,7 +304,7 @@ class InputPilAutentikasi extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          height: 48,
+          constraints: const BoxConstraints(minHeight: 48),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(999),
@@ -348,6 +355,9 @@ class InputPilAutentikasi extends StatelessWidget {
                   ? IconButton(
                       onPressed: saatToggleSembunyi,
                       splashRadius: 20,
+                      tooltip: sembunyikanTeks
+                          ? 'Tampilkan password'
+                          : 'Sembunyikan password',
                       icon: Icon(
                         sembunyikanTeks
                             ? Icons.visibility_off_outlined
@@ -392,9 +402,8 @@ class TombolPilCokelat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 48),
       child: FilledButton(
         onPressed: sedangMemuat ? null : onPressed,
         style: FilledButton.styleFrom(
@@ -402,6 +411,7 @@ class TombolPilCokelat extends StatelessWidget {
           disabledBackgroundColor: TemaAutentikasi.cokelatBlob.withAlpha(180),
           foregroundColor: Colors.white,
           elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
           ),

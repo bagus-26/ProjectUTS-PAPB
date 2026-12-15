@@ -29,7 +29,9 @@ class HasilGeocoding {
 /// Nominatim membatasi ±1 permintaan per detik, jadi ketikan manual diberi
 /// jeda (debounce) oleh pemanggil.
 class LayananGeocoding {
-  const LayananGeocoding();
+  final Dio? _klienKustom;
+
+  const LayananGeocoding({Dio? klien}) : _klienKustom = klien;
 
   static const String _nominatim = 'https://nominatim.openstreetmap.org';
   static const String _photon = 'https://photon.komoot.io';
@@ -262,7 +264,8 @@ class LayananGeocoding {
   /// GET dengan batas waktu; `null` + log bila gagal (offline, CORS, rate-limit).
   Future<String?> _ambil(Uri uri) async {
     try {
-      final respons = await _klien.get<String>(
+      final klien = _klienKustom ?? _klien;
+      final respons = await klien.get<String>(
         uri.toString(),
         options: Options(
           headers: _header,
