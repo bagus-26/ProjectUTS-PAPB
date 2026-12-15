@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../widget/navigasi_bawah.dart';
@@ -16,6 +18,12 @@ class HalamanUtama extends StatefulWidget {
 
 class _HalamanUtamaState extends State<HalamanUtama> {
   int _indeks = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(FavoritLokal.sinkronkanDariServer());
+  }
 
   void _pindahKeTab(int indeks) {
     setState(() {

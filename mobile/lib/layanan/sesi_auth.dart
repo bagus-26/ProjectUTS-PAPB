@@ -13,15 +13,21 @@ class SesiAuth {
   static const FlutterSecureStorage _penyimpanan = FlutterSecureStorage();
   static const String _kunciToken = 'token_api';
   static const String _kunciPengguna = 'pengguna';
+  static const String _kunciOnboarding = 'sudah_onboarding';
+  static const String _kunciModeTema = 'mode_tema';
 
   static String? token;
   static Pengguna? pengguna;
+  static bool sudahOnboarding = false;
+  static String modeTema = 'light';
 
   static bool get sudahMasuk => token != null && token!.isNotEmpty;
 
   static Future<void> muat() async {
     try {
       token = await _penyimpanan.read(key: _kunciToken);
+      sudahOnboarding = (await _penyimpanan.read(key: _kunciOnboarding)) == '1';
+      modeTema = (await _penyimpanan.read(key: _kunciModeTema)) ?? 'light';
 
       final isi = await _penyimpanan.read(key: _kunciPengguna);
       if (isi != null) {
@@ -34,6 +40,24 @@ class SesiAuth {
       // Data lokal rusak atau keychain tidak tersedia: mulai dari login.
       token = null;
       pengguna = null;
+    }
+  }
+
+  static Future<void> tandaiSudahOnboarding() async {
+    sudahOnboarding = true;
+    try {
+      await _penyimpanan.write(key: _kunciOnboarding, value: '1');
+    } catch (_) {
+      // Abaikan jika penyimpanan aman tidak tersedia saat pengujian widget.
+    }
+  }
+
+  static Future<void> simpanModeTema(String mode) async {
+    modeTema = mode;
+    try {
+      await _penyimpanan.write(key: _kunciModeTema, value: mode);
+    } catch (_) {
+      // Abaikan jika penyimpanan aman tidak tersedia saat pengujian widget.
     }
   }
 

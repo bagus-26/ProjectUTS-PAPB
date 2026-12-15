@@ -15,6 +15,7 @@ import '../layanan/sesi_auth.dart';
 import '../model/pengguna.dart';
 import '../model/profil_pelanggan.dart';
 import '../pengelola/pengelola_notifikasi.dart';
+import '../pengelola/pengelola_tema.dart';
 import '../umum/galat_ui.dart';
 import '../umum/notifikasi_atas.dart';
 import '../umum/tema_warna.dart';
@@ -630,6 +631,121 @@ class _HalamanAkunState extends State<HalamanAkun> {
     }
   }
 
+  Future<void> _bukaVerifikasi(String saluran) async {
+    final profil = _profil;
+    if (profil == null) return;
+
+    final target = saluran == 'email' ? profil.email : profil.phone;
+    if (target == null || target.trim().isEmpty) {
+      _tampilkanPesan(
+        saluran == 'email'
+            ? 'Isi alamat email melalui tombol Ubah Profil terlebih dahulu.'
+            : 'Isi nomor WhatsApp melalui tombol Ubah Profil terlebih dahulu.',
+      );
+      return;
+    }
+
+    try {
+      await _api.mintaKodeVerifikasi(saluran);
+    } on GalatApi catch (g) {
+      _tampilkanPesan(g.pesan);
+      return;
+    } catch (_) {
+      _tampilkanPesan('Gagal mengirim kode verifikasi.');
+      return;
+    }
+
+    if (!mounted) return;
+    final kodeController = TextEditingController();
+    bool sedangKonfirmasi = false;
+    String? galatKode;
+
+    final berhasil = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, perbarui) => AlertDialog(
+          title: Text(
+            saluran == 'email' ? 'Verifikasi Email' : 'Verifikasi Nomor HP',
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Masukkan kode OTP 6 digit yang dikirim ke '
+                '${saluran == 'email' ? 'email & ' : ''}kotak notifikasi akun '
+                'untuk ${target.trim()}.',
+                style: const TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: kodeController,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: InputDecoration(
+                  labelText: 'Kode OTP (6 digit)',
+                  errorText: galatKode,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: sedangKonfirmasi
+                  ? null
+                  : () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: sedangKonfirmasi
+                  ? null
+                  : () async {
+                      final kode = kodeController.text.trim();
+                      if (kode.length < 6) {
+                        perbarui(() => galatKode = 'Kode harus 6 digit.');
+                        return;
+                      }
+                      perbarui(() {
+                        sedangKonfirmasi = true;
+                        galatKode = null;
+                      });
+                      try {
+                        await _api.konfirmasiVerifikasi(
+                          saluran: saluran,
+                          kode: kode,
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop(true);
+                      } on GalatApi catch (g) {
+                        perbarui(() {
+                          sedangKonfirmasi = false;
+                          galatKode = g.pesan;
+                        });
+                      } catch (_) {
+                        perbarui(() {
+                          sedangKonfirmasi = false;
+                          galatKode = 'Gagal memverifikasi kode.';
+                        });
+                      }
+                    },
+              child: Text(sedangKonfirmasi ? 'Memproses...' : 'Verifikasi'),
+            ),
+          ],
+        ),
+      ),
+    );
+    kodeController.dispose();
+
+    if (berhasil == true && mounted) {
+      await _muatProfil(tampilkanMemuat: false);
+      _tampilkanPesan(
+        saluran == 'email'
+            ? 'Email berhasil diverifikasi.'
+            : 'Nomor HP berhasil diverifikasi.',
+      );
+    }
+  }
+
   Future<void> _bukaPromo() async {
     await Navigator.of(context)
         .push(MaterialPageRoute(builder: (context) => const HalamanPromo()));
@@ -1044,6 +1160,31 @@ class _HalamanAkunState extends State<HalamanAkun> {
                         color: TemaWarna.teksSekunder,
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _chipVerifikasi(
+                          label: profil.emailTerverifikasi
+                              ? 'Email Terverifikasi'
+                              : 'Verifikasi Email',
+                          terverifikasi: profil.emailTerverifikasi,
+                          onTap: profil.emailTerverifikasi
+                              ? null
+                              : () => _bukaVerifikasi('email'),
+                        ),
+                        _chipVerifikasi(
+                          label: profil.phoneTerverifikasi
+                              ? 'HP Terverifikasi'
+                              : 'Verifikasi HP',
+                          terverifikasi: profil.phoneTerverifikasi,
+                          onTap: profil.phoneTerverifikasi
+                              ? null
+                              : () => _bukaVerifikasi('phone'),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -1242,7 +1383,101 @@ class _HalamanAkunState extends State<HalamanAkun> {
                 : null,
             saatDitekan: _bukaBantuan,
           ),
+          _garis(),
+          Consumer<PengelolaTema>(
+            builder: (context, pengelolaTema, _) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: TemaWarna.kremPeach,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      pengelolaTema.isGelap
+                          ? Icons.dark_mode_rounded
+                          : Icons.light_mode_rounded,
+                      size: 20,
+                      color: TemaWarna.cokelatUtama,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Mode Gelap',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: TemaWarna.cokelatPekat,
+                          ),
+                        ),
+                        Text(
+                          'Sesuaikan tampilan aplikasi',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: TemaWarna.teksSekunder,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch.adaptive(
+                    value: pengelolaTema.isGelap,
+                    activeTrackColor: TemaWarna.cokelatUtama,
+                    onChanged: pengelolaTema.aturModeGelap,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _chipVerifikasi({
+    required String label,
+    required bool terverifikasi,
+    VoidCallback? onTap,
+  }) {
+    final warna = terverifikasi ? TemaWarna.hijauBuka : TemaWarna.cokelatKaramel;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: warna.withAlpha(22),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: warna.withAlpha(80)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              terverifikasi
+                  ? Icons.verified_rounded
+                  : Icons.mark_email_unread_outlined,
+              size: 12,
+              color: warna,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: warna,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

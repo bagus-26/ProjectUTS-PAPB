@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../layanan/galat_api.dart';
@@ -48,6 +50,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
 
   bool _sedangMengirim = false;
   bool _sedangMenyiapkanPembayaran = false;
+  Map<String, dynamic>? _tracking;
   Timer? _timerPembaruan;
 
   @override
@@ -71,8 +74,17 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     if (_sedangMengirim) return;
     try {
       final hasil = await _layanan.ambilRincianPesanan(widget.pesananId);
+      Map<String, dynamic>? tracking;
+      if (hasil.status == 'dikirim') {
+        try {
+          tracking = await _layanan.ambilTrackingPesanan(widget.pesananId);
+        } catch (_) {}
+      }
       if (!mounted) return;
-      setState(() => _pesanan = hasil);
+      setState(() {
+        _pesanan = hasil;
+        if (tracking != null) _tracking = tracking;
+      });
     } catch (_) {
       // Abaikan galat polling agar tidak mengganggu UI.
     }
@@ -86,9 +98,16 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
 
     try {
       final hasil = await _layanan.ambilRincianPesanan(widget.pesananId);
+      Map<String, dynamic>? tracking;
+      if (hasil.status == 'dikirim') {
+        try {
+          tracking = await _layanan.ambilTrackingPesanan(widget.pesananId);
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
         _pesanan = hasil;
+        _tracking = tracking;
         _keadaan = KeadaanMuat.berhasil;
       });
     } on GalatApi catch (g) {
@@ -569,57 +588,11 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
 
         const SizedBox(height: 14),
 
-        // 3. Info kurir (bila server mengirimkannya)
-        if (pesanan.namaKurir != null) ...[
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Row(
-              children: [
-                const CircleAvatar(
-                  backgroundColor: TemaWarna.kremTua,
-                  child: Text(
-                    'KT',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: TemaWarna.cokelatUtama,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${pesanan.namaKurir} • Kurir Toko',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                      if (pesanan.wilayahKurir != null &&
-                          pesanan.wilayahKurir!.isNotEmpty)
-                        Text(
-                          pesanan.wilayahKurir!,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: TemaWarna.teksSekunder,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const Icon(
-                  Icons.delivery_dining_rounded,
-                  color: TemaWarna.cokelatUtama,
-                ),
-              ],
-            ),
-          ),
+        // 3. Info & Pelacakan Kurir (bila server mengirimkannya / sedang dikirim)
+        if (pesanan.namaKurir != null ||
+            pesanan.status == 'dikirim' ||
+            pesanan.kurirLatitude != null) ...[
+          _kartuPelacakanKurir(pesanan),
           const SizedBox(height: 14),
         ],
 
@@ -692,6 +665,26 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                                   color: Colors.grey,
                                 ),
                               ),
+                            if (pesanan.status == 'selesai' &&
+                                item.produkId != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: InkWell(
+                                  onTap: () => _bukaDialogUlasanItem(
+                                    produkId: item.produkId!,
+                                    namaProduk: item.namaProduk,
+                                    pesananId: pesanan.id,
+                                  ),
+                                  child: const Text(
+                                    'Beri Ulasan ★',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: TemaWarna.cokelatUtama,
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -737,6 +730,273 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
         ),
       ],
     );
+  }
+
+  double? _ambilKoordinat(dynamic nilai) {
+    if (nilai is num) return nilai.toDouble();
+    return double.tryParse(nilai?.toString() ?? '');
+  }
+
+  Widget _kartuPelacakanKurir(Pesanan pesanan) {
+    final namaPetugas =
+        _tracking?['kurir_nama_petugas']?.toString() ??
+        pesanan.kurirNamaPetugas ??
+        pesanan.namaKurir ??
+        'Kurir Toko';
+    final telepon =
+        _tracking?['kurir_telepon']?.toString() ?? pesanan.kurirTelepon;
+    final estimasi =
+        (_tracking?['estimasi_tiba_menit'] is num
+            ? (_tracking!['estimasi_tiba_menit'] as num).toInt()
+            : null) ??
+        pesanan.estimasiTibaMenit;
+
+    final kurirLat =
+        _ambilKoordinat(_tracking?['kurir_latitude']) ?? pesanan.kurirLatitude;
+    final kurirLng =
+        _ambilKoordinat(_tracking?['kurir_longitude']) ?? pesanan.kurirLongitude;
+    final tujuanLat =
+        _ambilKoordinat(_tracking?['tujuan_latitude']) ?? pesanan.latitude;
+    final tujuanLng =
+        _ambilKoordinat(_tracking?['tujuan_longitude']) ?? pesanan.longitude;
+    final tokoLat = _ambilKoordinat(_tracking?['toko_latitude']);
+    final tokoLng = _ambilKoordinat(_tracking?['toko_longitude']);
+
+    final pusatLat = kurirLat ?? tujuanLat ?? tokoLat;
+    final pusatLng = kurirLng ?? tujuanLng ?? tokoLng;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                backgroundColor: TemaWarna.kremTua,
+                child: Icon(
+                  Icons.delivery_dining_rounded,
+                  color: TemaWarna.cokelatUtama,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$namaPetugas • Kurir Toko',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    if (pesanan.wilayahKurir != null &&
+                        pesanan.wilayahKurir!.isNotEmpty)
+                      Text(
+                        pesanan.wilayahKurir!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: TemaWarna.teksSekunder,
+                        ),
+                      ),
+                    if (estimasi != null)
+                      Text(
+                        'Estimasi tiba ~$estimasi menit',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: TemaWarna.cokelatUtama,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (telepon != null && telepon.trim().isNotEmpty)
+                IconButton(
+                  tooltip: 'Hubungi kurir',
+                  onPressed: () {
+                    final uri = Uri(scheme: 'tel', path: telepon.trim());
+                    launchUrl(uri);
+                  },
+                  icon: const Icon(
+                    Icons.call_rounded,
+                    color: TemaWarna.hijauBuka,
+                  ),
+                ),
+            ],
+          ),
+          if (pusatLat != null &&
+              pusatLng != null &&
+              pusatLat.isFinite &&
+              pusatLng.isFinite) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                height: 165,
+                child: FlutterMap(
+                  options: MapOptions(
+                    initialCenter: LatLng(pusatLat, pusatLng),
+                    initialZoom: 14,
+                    interactionOptions: const InteractionOptions(
+                      flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
+                    ),
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.kelompok1.makanyuk',
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        if (tokoLat != null && tokoLng != null)
+                          Marker(
+                            point: LatLng(tokoLat, tokoLng),
+                            width: 34,
+                            height: 34,
+                            child: const Icon(
+                              Icons.storefront_rounded,
+                              color: TemaWarna.cokelatPekat,
+                              size: 28,
+                            ),
+                          ),
+                        if (kurirLat != null && kurirLng != null)
+                          Marker(
+                            point: LatLng(kurirLat, kurirLng),
+                            width: 38,
+                            height: 38,
+                            child: const Icon(
+                              Icons.delivery_dining_rounded,
+                              color: TemaWarna.cokelatUtama,
+                              size: 32,
+                            ),
+                          ),
+                        if (tujuanLat != null && tujuanLng != null)
+                          Marker(
+                            point: LatLng(tujuanLat, tujuanLng),
+                            width: 34,
+                            height: 34,
+                            child: const Icon(
+                              Icons.location_on_rounded,
+                              color: TemaWarna.hijauBuka,
+                              size: 30,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _bukaDialogUlasanItem({
+    required int produkId,
+    required String namaProduk,
+    required int pesananId,
+  }) async {
+    int ratingDipilih = 5;
+    final komentarController = TextEditingController();
+    bool sedangKirim = false;
+    String? galatForm;
+
+    final berhasil = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, perbarui) => AlertDialog(
+          title: Text('Ulas $namaProduk'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (index) {
+                  final nilai = index + 1;
+                  return IconButton(
+                    onPressed: sedangKirim
+                        ? null
+                        : () => perbarui(() => ratingDipilih = nilai),
+                    icon: Icon(
+                      nilai <= ratingDipilih
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      color: Colors.amber.shade700,
+                      size: 32,
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: komentarController,
+                maxLines: 3,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  hintText: 'Tulis pengalaman kamu menikmati menu ini...',
+                  errorText: galatForm,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed:
+                  sedangKirim ? null : () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: sedangKirim
+                  ? null
+                  : () async {
+                      perbarui(() {
+                        sedangKirim = true;
+                        galatForm = null;
+                      });
+                      try {
+                        await _layanan.kirimUlasanProduk(
+                          produkId: produkId,
+                          rating: ratingDipilih,
+                          komentar: komentarController.text,
+                          pesananId: pesananId,
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop(true);
+                      } on GalatApi catch (g) {
+                        perbarui(() {
+                          sedangKirim = false;
+                          galatForm = g.pesan;
+                        });
+                      } catch (_) {
+                        perbarui(() {
+                          sedangKirim = false;
+                          galatForm = 'Gagal mengirim ulasan.';
+                        });
+                      }
+                    },
+              child: Text(sedangKirim ? 'Mengirim...' : 'Kirim'),
+            ),
+          ],
+        ),
+      ),
+    );
+    komentarController.dispose();
+
+    if (berhasil == true && mounted) {
+      tampilkanNotifikasiAtas(
+        'Ulasan Terkirim',
+        'Ulasan untuk $namaProduk tersimpan.',
+      );
+    }
   }
 
   Widget _barisTotal(

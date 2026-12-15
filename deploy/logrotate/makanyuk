@@ -1,0 +1,10 @@
+/var/www/makanyuk/backend/storage/logs/*.log {
+    daily
+    missingok
+    rotate 14
+    compress
+    delaycompress
+    notifempty
+    copytruncate
+    create 0644 www-data www-data
+}

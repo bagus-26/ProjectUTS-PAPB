@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../layanan/sesi_auth.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_login.dart';
 
@@ -56,7 +57,7 @@ class _HalamanOnboardingState extends State<HalamanOnboarding> {
     super.dispose();
   }
 
-  void _lanjut() {
+  Future<void> _lanjut() async {
     if (_indeksHalaman < _slides.length - 1) {
       _pageController.animateToPage(
         _indeksHalaman + 1,
@@ -65,6 +66,9 @@ class _HalamanOnboardingState extends State<HalamanOnboarding> {
       );
       return;
     }
+
+    await SesiAuth.tandaiSudahOnboarding();
+    if (!mounted) return;
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const HalamanLogin()),
@@ -99,7 +103,7 @@ class _HalamanOnboardingState extends State<HalamanOnboarding> {
                     padding: const EdgeInsets.only(bottom: 22),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(3, (index) {
+                      children: List.generate(_slides.length, (index) {
                         final aktif = index == _indeksHalaman;
                         return AnimatedContainer(
                           duration: const Duration(milliseconds: 220),

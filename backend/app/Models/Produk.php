@@ -60,4 +60,20 @@ class Produk extends Model
     {
         return $this->hasMany(DetailPesanan::class);
     }
+
+    /**
+     * @return HasMany<FavoritProduk, $this>
+     */
+    public function favorit(): HasMany
+    {
+        return $this->hasMany(FavoritProduk::class);
+    }
+
+    /**
+     * @return HasMany<UlasanProduk, $this>
+     */
+    public function ulasan(): HasMany
+    {
+        return $this->hasMany(UlasanProduk::class);
+    }
 }

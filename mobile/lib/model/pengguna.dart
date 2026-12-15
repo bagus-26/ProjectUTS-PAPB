@@ -3,23 +3,35 @@ class Pengguna {
   final int id;
   final String nama;
   final String? email;
+  final String? emailVerifiedAt;
   final String? phone;
+  final String? phoneVerifiedAt;
   final String? avatar;
 
   const Pengguna({
     required this.id,
     required this.nama,
     this.email,
+    this.emailVerifiedAt,
     this.phone,
+    this.phoneVerifiedAt,
     this.avatar,
   });
+
+  bool get emailTerverifikasi =>
+      emailVerifiedAt != null && emailVerifiedAt!.isNotEmpty;
+
+  bool get phoneTerverifikasi =>
+      phoneVerifiedAt != null && phoneVerifiedAt!.isNotEmpty;
 
   factory Pengguna.fromJson(Map<String, dynamic> json) {
     return Pengguna(
       id: _bilangan(json['id']),
       nama: json['nama']?.toString() ?? 'Pelanggan',
       email: json['email']?.toString(),
+      emailVerifiedAt: json['email_verified_at']?.toString(),
       phone: json['phone']?.toString(),
+      phoneVerifiedAt: json['phone_verified_at']?.toString(),
       avatar: json['avatar']?.toString(),
     );
   }
@@ -28,7 +40,9 @@ class Pengguna {
     'id': id,
     'nama': nama,
     'email': email,
+    'email_verified_at': emailVerifiedAt,
     'phone': phone,
+    'phone_verified_at': phoneVerifiedAt,
     'avatar': avatar,
   };
 }

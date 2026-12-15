@@ -19,7 +19,9 @@ class PelangganStatis
         if ($request->is('api/xendit/callback')
             || $request->is('api/auth/google')
             || $request->is('api/auth/login')
-            || $request->is('api/auth/register')) {
+            || $request->is('api/auth/register')
+            || $request->is('api/auth/forgot-password')
+            || $request->is('api/auth/reset-password')) {
             return $next($request);
         }
 
@@ -36,6 +38,10 @@ class PelangganStatis
 
         if ($pelanggan === null) {
             return ResponsApi::gagal('Akses ditolak. Token pelanggan tidak valid.', 401);
+        }
+
+        if ($pelanggan->token_expires_at !== null && $pelanggan->token_expires_at->isPast()) {
+            return ResponsApi::gagal('Sesi Anda telah kedaluwarsa. Silakan login kembali.', 401);
         }
 
         $request->attributes->set('pelanggan_id', $pelanggan->id);

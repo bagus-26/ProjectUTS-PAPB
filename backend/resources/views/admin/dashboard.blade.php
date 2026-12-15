@@ -9,6 +9,8 @@
             <p>Pantau pesanan masuk, pendapatan, dan status operasional MakanYuk!.</p>
         </div>
         <div class="actions">
+            <a class="btn btn-outline" href="{{ route('admin.pesanan.ekspor.csv') }}">Ekspor CSV</a>
+            <a class="btn btn-outline" href="{{ route('admin.pesanan.ekspor.laporan') }}" target="_blank" rel="noopener">Cetak Laporan (PDF)</a>
             <a class="btn btn-outline" href="{{ route('admin.toko.index') }}">Atur Jam Kerja</a>
             <a class="btn btn-primary" href="{{ route('admin.pesanan.index') }}">Lihat Pesanan</a>
         </div>
@@ -44,15 +46,19 @@
     <section class="card mb-16">
         <div class="card-header">
             <div>
-                <h2 class="card-title">Pendapatan 7 Hari Terakhir</h2>
+                <h2 class="card-title">Pendapatan {{ $rentang ?? 7 }} Hari Terakhir</h2>
                 <p class="card-sub">Pesanan berstatus dibayar sampai selesai, berdasarkan tanggal pesanan dibuat.</p>
             </div>
-            <a class="btn btn-sm btn-outline" href="{{ route('admin.pesanan.index') }}">Lihat Pesanan</a>
+            <div class="actions">
+                <a class="btn btn-sm {{ ($rentang ?? 7) === 7 ? 'btn-primary' : 'btn-outline' }}" href="{{ route('admin.dashboard', ['rentang' => 7]) }}">7 Hari</a>
+                <a class="btn btn-sm {{ ($rentang ?? 7) === 30 ? 'btn-primary' : 'btn-outline' }}" href="{{ route('admin.dashboard', ['rentang' => 30]) }}">30 Hari</a>
+                <a class="btn btn-sm btn-outline" href="{{ route('admin.pesanan.index') }}">Lihat Pesanan</a>
+            </div>
         </div>
 
-        <div class="chart">
+        <div class="chart" style="{{ ($rentang ?? 7) === 30 ? 'overflow-x: auto;' : '' }}">
             @foreach ($grafikPendapatan as $hari)
-                <div class="chart-col">
+                <div class="chart-col" style="{{ ($rentang ?? 7) === 30 ? 'min-width: 26px;' : '' }}">
                     <div class="chart-value">{{ $hari['ringkas'] }}</div>
                     <div class="chart-bar-wrap" title="{{ $hari['label'] }} {{ $hari['tanggal'] }}: {{ $hari['rupiah'] }}">
                         <div class="chart-bar" style="height: {{ $hari['persen'] }}%;"></div>

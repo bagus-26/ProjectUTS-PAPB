@@ -1,0 +1,379 @@
+{
+  "info": {
+    "name": "MakanYuk! API (Kelompok 1)",
+    "_postman_id": "7f6b4b3d-8a1e-4d5a-9b2a-2026makanyuk01",
+    "description": "Koleksi Postman v2.1 lengkap untuk REST API MakanYuk! (Laravel 12). Default base_url mengarah ke https://artandyo.cloud/api (ganti ke http://127.0.0.1:8000/api untuk pengujian lokal).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://artandyo.cloud/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "produk_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "pesanan_id",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Autentikasi & Keamanan",
+      "item": [
+        {
+          "name": "Register Akun",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"nama\": \"Pelanggan Baru\",\n  \"username\": \"pelanggan_baru\",\n  \"email\": \"baru@makanyuk.test\",\n  \"phone\": \"081234567890\",\n  \"password\": \"rahasia123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.token) {",
+                  "  pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"identitas\": \"baru@makanyuk.test\",\n  \"password\": \"rahasia123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login Google",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/auth/google",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"id_token\": \"GOOGLE_ID_TOKEN\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Lupa Password (Minta OTP)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"identitas\": \"baru@makanyuk.test\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reset Password (Konfirmasi OTP)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"identitas\": \"baru@makanyuk.test\",\n  \"kode\": \"123456\",\n  \"password\": \"sandibaru123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Minta OTP Verifikasi Kontak",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/auth/verify/request",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"saluran\": \"email\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Konfirmasi OTP Verifikasi Kontak",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/auth/verify/confirm",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"saluran\": \"email\",\n  \"kode\": \"123456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Profil Saya (/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/auth/me"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Katalog, Favorit, & Ulasan",
+      "item": [
+        {
+          "name": "Daftar Produk Berhalaman",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/produk?halaman=1&per_halaman=15"
+          }
+        },
+        {
+          "name": "Rincian Produk",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/produk/{{produk_id}}"
+          }
+        },
+        {
+          "name": "Daftar Kategori",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/kategori"
+          }
+        },
+        {
+          "name": "Daftar Favorit",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/favorit"
+          }
+        },
+        {
+          "name": "Tambah Favorit",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/favorit/{{produk_id}}"
+          }
+        },
+        {
+          "name": "Hapus Favorit",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/favorit/{{produk_id}}"
+          }
+        },
+        {
+          "name": "Ambil Ulasan Produk",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/produk/{{produk_id}}/ulasan"
+          }
+        },
+        {
+          "name": "Kirim Ulasan Produk",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/produk/{{produk_id}}/ulasan",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"rating\": 5,\n  \"komentar\": \"Enak dan porsinya pas!\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Keranjang, Checkout, & Pesanan",
+      "item": [
+        {
+          "name": "Isi Keranjang",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/keranjang"
+          }
+        },
+        {
+          "name": "Tambah ke Keranjang",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/keranjang",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"produk_id\": 1,\n  \"jumlah\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Daftar Kurir & Metode Pembayaran",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/kurir"
+          }
+        },
+        {
+          "name": "Checkout (Idempoten)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Kunci-Idempoten", "value": "{{$guid}}" }
+            ],
+            "url": "{{base_url}}/checkout",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"nama_penerima\": \"Budi Santoso\",\n  \"alamat_penerima\": \"Jl. Ijen No. 10, Malang\",\n  \"kurir_id\": 1,\n  \"metode_pembayaran\": \"xendit_qris\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Riwayat Pesanan Berhalaman",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/pesanan?halaman=1&per_halaman=15"
+          }
+        },
+        {
+          "name": "Rincian Pesanan",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/pesanan/{{pesanan_id}}"
+          }
+        },
+        {
+          "name": "Tracking Kurir Pesanan",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/pesanan/{{pesanan_id}}/tracking"
+          }
+        },
+        {
+          "name": "Buat Tautan Pembayaran Xendit",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/pesanan/{{pesanan_id}}/pembayaran"
+          }
+        },
+        {
+          "name": "Ubah Status / Batalkan Pesanan",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/pesanan/{{pesanan_id}}/status",
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"status\": \"dibatalkan\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Profil, Promo, Bantuan, Notifikasi",
+      "item": [
+        {
+          "name": "Ambil Profil Lengkap",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/profil"
+          }
+        },
+        {
+          "name": "Daftar Promo",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/promos"
+          }
+        },
+        {
+          "name": "Pesan Pusat Bantuan",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/support/messages"
+          }
+        },
+        {
+          "name": "Notifikasi Lonceng",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/notifications"
+          }
+        }
+      ]
+    }
+  ]
+}

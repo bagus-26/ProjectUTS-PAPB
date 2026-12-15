@@ -14,6 +14,8 @@ class Produk {
   final String? deskripsi;
   final bool bisaPedas;
   final int waktuPersiapanMenit;
+  final double ratingRataRata;
+  final int jumlahUlasan;
   final List<VarianProduk> varian;
 
   const Produk({
@@ -26,6 +28,8 @@ class Produk {
     this.deskripsi,
     this.bisaPedas = false,
     this.waktuPersiapanMenit = 0,
+    this.ratingRataRata = 0.0,
+    this.jumlahUlasan = 0,
     this.varian = const [],
   });
 
@@ -73,6 +77,8 @@ class Produk {
       deskripsi: json['deskripsi']?.toString(),
       bisaPedas: _boole(json['bisa_pedas'], nilaiAwal: false),
       waktuPersiapanMenit: _bilangan(json['waktu_persiapan_menit']),
+      ratingRataRata: _pecahan(json['rating_rata_rata']),
+      jumlahUlasan: _bilangan(json['jumlah_ulasan']),
       varian: varian,
     );
   }
@@ -87,6 +93,8 @@ class Produk {
         'deskripsi': deskripsi,
         'bisa_pedas': bisaPedas,
         'waktu_persiapan_menit': waktuPersiapanMenit,
+        'rating_rata_rata': ratingRataRata,
+        'jumlah_ulasan': jumlahUlasan,
         'varian': varian.map((item) => item.toJson()).toList(),
       };
 
@@ -100,6 +108,8 @@ class Produk {
     String? deskripsi,
     bool? bisaPedas,
     int? waktuPersiapanMenit,
+    double? ratingRataRata,
+    int? jumlahUlasan,
     List<VarianProduk>? varian,
   }) {
     return Produk(
@@ -112,9 +122,17 @@ class Produk {
       deskripsi: deskripsi ?? this.deskripsi,
       bisaPedas: bisaPedas ?? this.bisaPedas,
       waktuPersiapanMenit: waktuPersiapanMenit ?? this.waktuPersiapanMenit,
+      ratingRataRata: ratingRataRata ?? this.ratingRataRata,
+      jumlahUlasan: jumlahUlasan ?? this.jumlahUlasan,
       varian: varian ?? this.varian,
     );
   }
+}
+
+double _pecahan(dynamic nilai) {
+  if (nilai is num) return nilai.toDouble();
+
+  return double.tryParse(nilai?.toString() ?? '') ?? 0.0;
 }
 
 /// Pembaca angka yang tahan terhadap perbedaan `int`/`num`/`String`.

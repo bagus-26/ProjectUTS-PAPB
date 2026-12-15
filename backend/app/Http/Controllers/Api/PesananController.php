@@ -7,6 +7,7 @@ use App\Models\DetailPesanan;
 use App\Models\Pesanan;
 use App\Services\PembayaranService;
 use App\Services\PesananService;
+use App\Support\PaginasiApi;
 use App\Support\ResponsApi;
 use App\Support\StatusPesanan;
 use Illuminate\Http\JsonResponse;
@@ -21,11 +22,25 @@ class PesananController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $pesanan = Pesanan::query()
+        $query = Pesanan::query()
             ->with(['kurir', 'metodePembayaran', 'voucher.promo'])
             ->where('pelanggan_id', $this->pelangganId($request))
             ->orderByDesc('created_at')
-            ->orderByDesc('id')
+            ->orderByDesc('id');
+
+        if (PaginasiApi::diminta($request)) {
+            $paginator = $query->paginate(
+                PaginasiApi::perHalaman($request),
+                ['*'],
+                'halaman',
+                PaginasiApi::halaman($request),
+            );
+            $items = collect($paginator->items())->map(fn (Pesanan $item): array => $this->representasi($item))->values();
+
+            return ResponsApi::sukses($items, 'Riwayat pesanan berhasil diambil', 200, PaginasiApi::meta($paginator));
+        }
+
+        $pesanan = $query
             ->get()
             ->map(fn (Pesanan $item): array => $this->representasi($item));
 
@@ -64,6 +79,52 @@ class PesananController extends Controller
         );
 
         return ResponsApi::sukses($this->representasi($pesanan, true), 'Status pesanan berhasil diperbarui');
+    }
+
+    public function tracking(Request $request, string $id): JsonResponse
+    {
+        $pesanan = Pesanan::query()
+            ->with('kurir')
+            ->where('pelanggan_id', $this->pelangganId($request))
+            ->whereKey($id)
+            ->first();
+
+        if ($pesanan === null) {
+            return ResponsApi::gagal('Pesanan tidak ditemukan.', 404);
+        }
+
+        $tokoLat = -7.9666;
+        $tokoLng = 112.6326;
+        $kurirLat = $pesanan->kurir_latitude;
+        $kurirLng = $pesanan->kurir_longitude;
+
+        if ($kurirLat === null && $kurirLng === null
+            && $pesanan->status === StatusPesanan::DIKIRIM
+            && $pesanan->latitude !== null
+            && $pesanan->longitude !== null) {
+            $kurirLat = round(($tokoLat + $pesanan->latitude) / 2, 6);
+            $kurirLng = round(($tokoLng + $pesanan->longitude) / 2, 6);
+        }
+
+        return ResponsApi::sukses([
+            'pesanan_id' => $pesanan->id,
+            'nomor_pesanan' => $pesanan->nomor_pesanan,
+            'status' => $pesanan->status,
+            'kurir_nama' => $pesanan->kurir?->nama,
+            'kurir_nama_petugas' => $pesanan->kurir_nama_petugas ?? $pesanan->kurir?->nama,
+            'kurir_telepon' => $pesanan->kurir_telepon,
+            'kurir_latitude' => $kurirLat,
+            'kurir_longitude' => $kurirLng,
+            'estimasi_tiba_menit' => $pesanan->estimasi_tiba_menit,
+            'tujuan_latitude' => $pesanan->latitude,
+            'tujuan_longitude' => $pesanan->longitude,
+            'toko_latitude' => $tokoLat,
+            'toko_longitude' => $tokoLng,
+            'dibuat_pada' => $pesanan->created_at?->toIso8601String(),
+            'dibayar_pada' => $pesanan->dibayar_pada?->toIso8601String(),
+            'dikirim_at' => $pesanan->dikirim_at?->toIso8601String(),
+            'selesai_at' => $pesanan->selesai_at?->toIso8601String(),
+        ], 'Status pelacakan pesanan berhasil diambil');
     }
 
     /**
@@ -114,6 +175,13 @@ class PesananController extends Controller
                 'nama' => $pesanan->kurir?->nama,
                 'wilayah' => $pesanan->kurir?->wilayah,
             ],
+            'kurir_nama_petugas' => $pesanan->kurir_nama_petugas,
+            'kurir_telepon' => $pesanan->kurir_telepon,
+            'kurir_latitude' => $pesanan->kurir_latitude,
+            'kurir_longitude' => $pesanan->kurir_longitude,
+            'estimasi_tiba_menit' => $pesanan->estimasi_tiba_menit,
+            'dikirim_at' => $pesanan->dikirim_at?->toIso8601String(),
+            'selesai_at' => $pesanan->selesai_at?->toIso8601String(),
             'created_at' => $pesanan->created_at?->toIso8601String(),
         ];
 

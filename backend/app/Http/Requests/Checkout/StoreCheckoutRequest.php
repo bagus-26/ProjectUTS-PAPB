@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Checkout;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class StoreCheckoutRequest extends FormRequest
@@ -29,7 +30,7 @@ class StoreCheckoutRequest extends FormRequest
 
         $kunciIdempoten = $this->header('X-Kunci-Idempoten')
             ?? $this->input('kunci_idempoten')
-            ?? (string) \Illuminate\Support\Str::uuid();
+            ?? (string) Str::uuid();
         $metodePembayaran = $this->input('metode_pembayaran', $this->input('payment_method'));
         $userVoucherId = $this->input('user_voucher_id', $this->input('voucher_id'));
 
