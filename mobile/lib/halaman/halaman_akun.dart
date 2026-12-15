@@ -47,19 +47,6 @@ class _HalamanAkunState extends State<HalamanAkun> {
   bool _memuat = true;
   bool _mengunggahFoto = false;
 
-  final TextEditingController _alamatController = TextEditingController();
-  final MapController _mapController = MapController();
-  final LayananGeocoding _geocoding = const LayananGeocoding();
-  final ValueNotifier<String> _statusPeta = ValueNotifier<String>(
-    'Peta alamat pengiriman',
-  );
-  bool _sedangAmbilLokasi = false;
-  bool _petaSiap = false;
-  LatLng? _titikPeta;
-  LatLng? _targetPeta;
-  Timer? _jedaGeocoding;
-  int _urutanGeocoding = 0;
-
   @override
   void initState() {
     super.initState();
@@ -74,9 +61,6 @@ class _HalamanAkunState extends State<HalamanAkun> {
     LayananLokasi.alamatPengirimanNotifier.removeListener(
       _padaAlamatGlobalBerubah,
     );
-    _jedaGeocoding?.cancel();
-    _alamatController.dispose();
-    _statusPeta.dispose();
     super.dispose();
   }
 
@@ -84,15 +68,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
     if (!mounted) return;
     final alamat = LayananLokasi.alamatPengirimanPilihan;
     if (_alamat != alamat) {
-      setState(() {
-        _alamat = alamat;
-        _alamatController.text = alamat ?? '';
-      });
-      if (alamat != null && alamat.trim().length >= 10) {
-        _jedaGeocoding?.cancel();
-        final urutan = ++_urutanGeocoding;
-        unawaited(_cariAlamatDiPeta(alamat.trim(), urutan));
-      }
+      setState(() => _alamat = alamat);
     }
   }
 
@@ -118,15 +94,9 @@ class _HalamanAkunState extends State<HalamanAkun> {
             terakhir?.alamatLengkap ??
             terakhir?.alamatPenerima;
         LayananLokasi.alamatPengirimanPilihan ??= _alamat;
-        _alamatController.text = _alamat ?? '';
         _memuat = false;
         _galat = null;
       });
-      final alamatAwal = _alamatController.text.trim();
-      if (alamatAwal.length >= 10) {
-        final urutan = ++_urutanGeocoding;
-        unawaited(_cariAlamatDiPeta(alamatAwal, urutan));
-      }
     } on GalatApi catch (galat) {
       if (!mounted) return;
       setState(() {
@@ -139,118 +109,6 @@ class _HalamanAkunState extends State<HalamanAkun> {
         _galat = 'Profil tidak dapat dimuat. Coba lagi.';
         _memuat = false;
       });
-    }
-  }
-
-  void _saatAlamatDiubah(String nilai) {
-    final alamat = nilai.trim();
-    setState(() {
-      _alamat = alamat.isEmpty ? null : alamat;
-      LayananLokasi.alamatPengirimanPilihan = _alamat;
-    });
-
-    _jedaGeocoding?.cancel();
-    final urutan = ++_urutanGeocoding;
-    if (alamat.length < 10) {
-      _statusPeta.value = 'Tulis alamat lengkap agar peta dapat mengikuti.';
-      return;
-    }
-    _jedaGeocoding = Timer(const Duration(milliseconds: 900), () {
-      unawaited(_cariAlamatDiPeta(alamat, urutan));
-    });
-  }
-
-  Future<void> _cariAlamatDiPeta(String alamat, int urutan) async {
-    _statusPeta.value = 'Mencari alamat di peta...';
-    final hasil = await _geocoding.cariAlamat(alamat);
-    if (!mounted || urutan != _urutanGeocoding) return;
-    if (hasil == null) {
-      _statusPeta.value =
-          'Alamat belum ditemukan atau layanan alamat tidak terjangkau.';
-      return;
-    }
-    final titik = LatLng(hasil.lintang, hasil.bujur);
-    setState(() => _titikPeta = titik);
-    _geserPetaKe(titik);
-    _statusPeta.value = 'Peta menampilkan: ${hasil.alamat}';
-  }
-
-  Future<void> _ambilLokasiPerangkat() async {
-    if (_sedangAmbilLokasi) return;
-    _jedaGeocoding?.cancel();
-    final urutan = ++_urutanGeocoding;
-    setState(() => _sedangAmbilLokasi = true);
-    _statusPeta.value = 'Mengambil lokasi perangkat...';
-
-    try {
-      final posisi = await const LayananLokasi().ambilPosisiSaatIni();
-      if (!mounted || urutan != _urutanGeocoding) return;
-      final titik = LatLng(posisi.latitude, posisi.longitude);
-      setState(() => _titikPeta = titik);
-      _geserPetaKe(titik);
-      _statusPeta.value = 'Mencari alamat dari lokasi perangkat...';
-
-      final hasil = await _geocoding.balikArah(
-        lintang: titik.latitude,
-        bujur: titik.longitude,
-      );
-      if (!mounted || urutan != _urutanGeocoding) return;
-      final alamat =
-          hasil?.alamat ??
-          'Lokasi perangkat: ${titik.latitude.toStringAsFixed(6)}, '
-              '${titik.longitude.toStringAsFixed(6)}';
-      setState(() {
-        _alamat = alamat;
-        _alamatController.text = alamat;
-        LayananLokasi.alamatPengirimanPilihan = alamat;
-      });
-      _statusPeta.value = hasil == null
-          ? 'Alamat tidak ditemukan; koordinat perangkat ditampilkan.'
-          : 'Alamat diambil dari lokasi perangkat';
-    } on LayananLokasiException catch (error) {
-      if (mounted) _statusPeta.value = error.pesan;
-    } catch (error) {
-      if (mounted) {
-        _statusPeta.value = 'Lokasi gagal diambil ($error). Coba lagi.';
-      }
-    } finally {
-      if (mounted) setState(() => _sedangAmbilLokasi = false);
-    }
-  }
-
-  Future<void> _saatPetaDiklik(LatLng titik) async {
-    _jedaGeocoding?.cancel();
-    final urutan = ++_urutanGeocoding;
-    setState(() => _titikPeta = titik);
-    _statusPeta.value = 'Membaca alamat titik yang dipilih...';
-
-    final hasil = await _geocoding.balikArah(
-      lintang: titik.latitude,
-      bujur: titik.longitude,
-    );
-    if (!mounted || urutan != _urutanGeocoding) return;
-    if (hasil == null) {
-      _statusPeta.value =
-          'Alamat titik belum terbaca. Coba lagi atau tulis manual.';
-      return;
-    }
-    setState(() {
-      _alamat = hasil.alamat;
-      _alamatController.text = hasil.alamat;
-      LayananLokasi.alamatPengirimanPilihan = hasil.alamat;
-    });
-    _statusPeta.value = 'Alamat dari titik yang dipilih di peta';
-  }
-
-  void _geserPetaKe(LatLng titik) {
-    if (!_petaSiap) {
-      _targetPeta = titik;
-      return;
-    }
-    try {
-      _mapController.move(titik, 16);
-    } catch (_) {
-      _targetPeta = titik;
     }
   }
 
@@ -449,142 +307,22 @@ class _HalamanAkunState extends State<HalamanAkun> {
     }
   }
 
+  /// Membuka pop-up Alamat Pengiriman yang memuat kolom alamat, tombol
+  /// ambil lokasi otomatis, dan peta pemilih titik.
   Future<void> _pilihAlamat() async {
-    final controller = TextEditingController(
-      text: LayananLokasi.alamatPengirimanPilihan ?? _alamat ?? '',
-    );
-    String? galat;
-    var mengambilLokasi = false;
-    var dialogMasihAktif = true;
-
     final hasil = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => PopScope<String>(
-        onPopInvokedWithResult: (didPop, _) {
-          if (didPop) dialogMasihAktif = false;
-        },
-        child: StatefulBuilder(
-          builder: (context, ubahDialog) => AlertDialog(
-            title: const Text('Alamat untuk checkout'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: controller,
-                  minLines: 2,
-                  maxLines: 4,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Alamat pengiriman',
-                    hintText: 'Lengkapi jalan, nomor rumah, dan patokan',
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: mengambilLokasi
-                        ? null
-                        : () async {
-                            ubahDialog(() {
-                              mengambilLokasi = true;
-                              galat = null;
-                            });
-                            try {
-                              final posisi = await const LayananLokasi()
-                                  .ambilPosisiSaatIni();
-                              final hasil = await _geocoding.balikArah(
-                                lintang: posisi.latitude,
-                                bujur: posisi.longitude,
-                              );
-                              if (!dialogMasihAktif) return;
-                              controller.text =
-                                  hasil?.alamat ??
-                                  'Lokasi perangkat: '
-                                      '${posisi.latitude.toStringAsFixed(6)}, '
-                                      '${posisi.longitude.toStringAsFixed(6)}';
-                            } on LayananLokasiException catch (error) {
-                              if (dialogMasihAktif) {
-                                ubahDialog(() => galat = error.pesan);
-                              }
-                            } catch (_) {
-                              if (dialogMasihAktif) {
-                                ubahDialog(() {
-                                  galat =
-                                      'Lokasi tidak dapat diambil. Coba lagi.';
-                                });
-                              }
-                            } finally {
-                              if (dialogMasihAktif) {
-                                ubahDialog(() => mengambilLokasi = false);
-                              }
-                            }
-                          },
-                    icon: mengambilLokasi
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.my_location_rounded),
-                    label: Text(
-                      mengambilLokasi ? 'Mengambil lokasi...' : 'Ambil lokasi',
-                    ),
-                  ),
-                ),
-                const Text(
-                  'Koordinat perangkat bukan alamat lengkap. Lengkapi detail pengiriman sebelum checkout.',
-                  style: TextStyle(color: TemaWarna.teksSekunder, fontSize: 12),
-                ),
-                if (galat != null) ...[
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      galat!,
-                      style: const TextStyle(color: TemaWarna.merahHabis),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  dialogMasihAktif = false;
-                  Navigator.of(dialogContext).pop();
-                },
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  if (controller.text.trim().isEmpty) {
-                    ubahDialog(() => galat = 'Alamat pengiriman wajib diisi.');
-                    return;
-                  }
-                  dialogMasihAktif = false;
-                  Navigator.of(dialogContext).pop(controller.text.trim());
-                },
-                child: const Text('Gunakan alamat'),
-              ),
-            ],
-          ),
-        ),
+      barrierDismissible: false,
+      builder: (dialogContext) => DialogAlamatPengiriman(
+        alamatAwal: LayananLokasi.alamatPengirimanPilihan ?? _alamat ?? '',
       ),
     );
 
-    controller.dispose();
-
-    if (hasil != null && mounted) {
-      setState(() {
-        _alamat = hasil;
-        _alamatController.text = hasil;
-        LayananLokasi.alamatPengirimanPilihan = hasil;
-      });
-      if (hasil.trim().length >= 10) {
-        final urutan = ++_urutanGeocoding;
-        unawaited(_cariAlamatDiPeta(hasil.trim(), urutan));
-      }
-    }
+    if (hasil == null || !mounted) return;
+    setState(() {
+      _alamat = hasil;
+      LayananLokasi.alamatPengirimanPilihan = hasil;
+    });
   }
 
   Future<void> _tampilkanMetodePembayaran() async {
@@ -794,7 +532,6 @@ class _HalamanAkunState extends State<HalamanAkun> {
     if (konfirmasi != true) return;
 
     LayananLokasi.alamatPengirimanPilihan = null;
-    _alamatController.clear();
 
     try {
       await _api.keluarAkun();
@@ -947,123 +684,8 @@ class _HalamanAkunState extends State<HalamanAkun> {
           _kartuIdentitas(profil),
           const SizedBox(height: 16),
           _kartuMenu(profil),
-          const SizedBox(height: 16),
-          _kartuAlamat(),
           const SizedBox(height: 18),
           _tombolKeluar(),
-        ],
-      ),
-    );
-  }
-
-  Widget _kartuAlamat() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: TemaWarna.kremLembut, width: 1.2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Peta Alamat Pengiriman',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: TemaWarna.cokelatPekat,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _alamatController,
-            minLines: 2,
-            maxLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Alamat pengiriman',
-              hintText: 'Contoh: Jl. Mawar No. 12, Klojen, Kota Malang',
-            ),
-            onChanged: _saatAlamatDiubah,
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _sedangAmbilLokasi ? null : _ambilLokasiPerangkat,
-            icon: _sedangAmbilLokasi
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.my_location_rounded),
-            label: Text(
-              _sedangAmbilLokasi
-                  ? 'Mengambil lokasi...'
-                  : 'Ambil lokasi otomatis',
-            ),
-          ),
-          const SizedBox(height: 8),
-          ValueListenableBuilder<String>(
-            valueListenable: _statusPeta,
-            builder: (context, teks, _) => Text(
-              teks,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: TemaWarna.teksSekunder,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              height: 200,
-              child: FlutterMap(
-                mapController: _mapController,
-                options: MapOptions(
-                  initialCenter: const LatLng(-7.9666, 112.6326),
-                  initialZoom: 14,
-                  onTap: (_, titik) => _saatPetaDiklik(titik),
-                  onMapReady: () {
-                    _petaSiap = true;
-                    final target = _targetPeta;
-                    if (target != null) _geserPetaKe(target);
-                  },
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    fallbackUrl: 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.example.makanyuk',
-                  ),
-                  if (_titikPeta != null)
-                    MarkerLayer(
-                      markers: [
-                        Marker(
-                          point: _titikPeta!,
-                          width: 44,
-                          height: 44,
-                          alignment: Alignment.topCenter,
-                          child: Icon(
-                            Icons.location_pin,
-                            size: 44,
-                            color: Colors.red.shade700,
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Ketik alamat, ambil lokasi otomatis, atau ketuk peta untuk memilih titik.',
-            style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
-          ),
         ],
       ),
     );
@@ -1607,4 +1229,343 @@ String _formatAngka(int nilai) {
   }
 
   return hasil.toString();
+}
+
+/// Pop-up "Alamat Pengiriman": kolom alamat, ambil lokasi otomatis, dan peta
+/// pemilih titik. Alamat terpilih dikembalikan lewat `Navigator.pop`.
+class DialogAlamatPengiriman extends StatefulWidget {
+  final String alamatAwal;
+
+  const DialogAlamatPengiriman({required this.alamatAwal, super.key});
+
+  @override
+  State<DialogAlamatPengiriman> createState() =>
+      DialogAlamatPengirimanState();
+}
+
+class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
+  final LayananGeocoding _geocoding = const LayananGeocoding();
+  final MapController _mapController = MapController();
+  final ValueNotifier<String> _statusPeta = ValueNotifier<String>(
+    'Ketik alamat, ambil lokasi otomatis, atau ketuk peta untuk memilih titik.',
+  );
+
+  late final TextEditingController _controller;
+  bool _sedangAmbilLokasi = false;
+  bool _petaSiap = false;
+  LatLng? _titikPeta;
+  LatLng? _targetPeta;
+  Timer? _jedaGeocoding;
+  int _urutanGeocoding = 0;
+  String? _galat;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.alamatAwal);
+
+    final awal = widget.alamatAwal.trim();
+    if (awal.length >= 10) {
+      unawaited(_cariAlamatDiPeta(awal, ++_urutanGeocoding));
+    }
+  }
+
+  @override
+  void dispose() {
+    _jedaGeocoding?.cancel();
+    _controller.dispose();
+    _statusPeta.dispose();
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  void _saatAlamatDiubah(String nilai) {
+    if (_galat != null) setState(() => _galat = null);
+
+    final alamat = nilai.trim();
+    _jedaGeocoding?.cancel();
+    final urutan = ++_urutanGeocoding;
+    if (alamat.length < 10) {
+      _statusPeta.value = 'Tulis alamat lengkap agar peta dapat mengikuti.';
+      return;
+    }
+    _jedaGeocoding = Timer(const Duration(milliseconds: 900), () {
+      unawaited(_cariAlamatDiPeta(alamat, urutan));
+    });
+  }
+
+  Future<void> _cariAlamatDiPeta(String alamat, int urutan) async {
+    _statusPeta.value = 'Mencari alamat di peta...';
+    final hasil = await _geocoding.cariAlamat(alamat);
+    if (!mounted || urutan != _urutanGeocoding) return;
+    if (hasil == null) {
+      _statusPeta.value =
+          'Alamat belum ditemukan atau layanan alamat tidak terjangkau.';
+      return;
+    }
+
+    final titik = LatLng(hasil.lintang, hasil.bujur);
+    setState(() => _titikPeta = titik);
+    _geserPetaKe(titik);
+    _statusPeta.value = 'Peta menampilkan: ${hasil.alamat}';
+  }
+
+  Future<void> _ambilLokasiPerangkat() async {
+    if (_sedangAmbilLokasi) return;
+
+    _jedaGeocoding?.cancel();
+    final urutan = ++_urutanGeocoding;
+    setState(() {
+      _sedangAmbilLokasi = true;
+      _galat = null;
+    });
+    _statusPeta.value = 'Mengambil lokasi perangkat...';
+
+    try {
+      final posisi = await const LayananLokasi().ambilPosisiSaatIni();
+      if (!mounted || urutan != _urutanGeocoding) return;
+
+      final titik = LatLng(posisi.latitude, posisi.longitude);
+      setState(() => _titikPeta = titik);
+      _geserPetaKe(titik);
+      _statusPeta.value = 'Mencari alamat dari lokasi perangkat...';
+
+      final hasil = await _geocoding.balikArah(
+        lintang: titik.latitude,
+        bujur: titik.longitude,
+      );
+      if (!mounted || urutan != _urutanGeocoding) return;
+
+      final alamat =
+          hasil?.alamat ??
+          'Lokasi perangkat: ${titik.latitude.toStringAsFixed(6)}, '
+              '${titik.longitude.toStringAsFixed(6)}';
+      _controller.text = alamat;
+      _statusPeta.value = hasil == null
+          ? 'Alamat tidak ditemukan; koordinat perangkat ditampilkan.'
+          : 'Alamat diambil dari lokasi perangkat';
+    } on LayananLokasiException catch (error) {
+      if (mounted) _statusPeta.value = error.pesan;
+    } catch (error) {
+      if (mounted) {
+        _statusPeta.value = 'Lokasi gagal diambil ($error). Coba lagi.';
+      }
+    } finally {
+      if (mounted) setState(() => _sedangAmbilLokasi = false);
+    }
+  }
+
+  Future<void> _saatPetaDiklik(LatLng titik) async {
+    _jedaGeocoding?.cancel();
+    final urutan = ++_urutanGeocoding;
+    setState(() => _titikPeta = titik);
+    _statusPeta.value = 'Membaca alamat titik yang dipilih...';
+
+    final hasil = await _geocoding.balikArah(
+      lintang: titik.latitude,
+      bujur: titik.longitude,
+    );
+    if (!mounted || urutan != _urutanGeocoding) return;
+    if (hasil == null) {
+      _statusPeta.value =
+          'Alamat titik belum terbaca. Coba lagi atau tulis manual.';
+      return;
+    }
+
+    _controller.text = hasil.alamat;
+    _statusPeta.value = 'Alamat dari titik yang dipilih di peta';
+  }
+
+  void _geserPetaKe(LatLng titik) {
+    if (!_petaSiap) {
+      _targetPeta = titik;
+      return;
+    }
+    try {
+      _mapController.move(titik, 16);
+    } catch (_) {
+      _targetPeta = titik;
+    }
+  }
+
+  void _simpan() {
+    final alamat = _controller.text.trim();
+    if (alamat.isEmpty) {
+      setState(() => _galat = 'Alamat pengiriman wajib diisi.');
+      return;
+    }
+    Navigator.of(context).pop(alamat);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tinggiMaks = MediaQuery.sizeOf(context).height * 0.82;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: tinggiMaks),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 8, 4),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Alamat Pengiriman',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: TemaWarna.cokelatPekat,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    tooltip: 'Tutup',
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: _controller,
+                      minLines: 2,
+                      maxLines: 4,
+                      textCapitalization: TextCapitalization.sentences,
+                      onChanged: _saatAlamatDiubah,
+                      decoration: const InputDecoration(
+                        labelText: 'Alamat pengiriman',
+                        hintText: 'Lengkapi jalan, nomor rumah, dan patokan',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _sedangAmbilLokasi
+                          ? null
+                          : _ambilLokasiPerangkat,
+                      icon: _sedangAmbilLokasi
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.my_location_rounded),
+                      label: Text(
+                        _sedangAmbilLokasi
+                            ? 'Mengambil lokasi...'
+                            : 'Ambil lokasi otomatis',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ValueListenableBuilder<String>(
+                      valueListenable: _statusPeta,
+                      builder: (context, teks, _) => Text(
+                        teks,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: TemaWarna.teksSekunder,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        height: 200,
+                        child: FlutterMap(
+                          mapController: _mapController,
+                          options: MapOptions(
+                            initialCenter: const LatLng(-7.9666, 112.6326),
+                            initialZoom: 14,
+                            onTap: (_, titik) => _saatPetaDiklik(titik),
+                            onMapReady: () {
+                              _petaSiap = true;
+                              final target = _targetPeta;
+                              if (target != null) _geserPetaKe(target);
+                            },
+                          ),
+                          children: [
+                            TileLayer(
+                              urlTemplate:
+                                  'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                              fallbackUrl:
+                                  'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+                              userAgentPackageName: 'com.example.makanyuk',
+                            ),
+                            if (_titikPeta != null)
+                              MarkerLayer(
+                                markers: [
+                                  Marker(
+                                    point: _titikPeta!,
+                                    width: 44,
+                                    height: 44,
+                                    alignment: Alignment.topCenter,
+                                    child: Icon(
+                                      Icons.location_pin,
+                                      size: 44,
+                                      color: Colors.red.shade700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_galat != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _galat!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: TemaWarna.merahHabis,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Batal'),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: TemaWarna.cokelatPekat,
+                    ),
+                    onPressed: _simpan,
+                    child: const Text('Gunakan alamat'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

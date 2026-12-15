@@ -19,6 +19,10 @@ class HalamanUtama extends StatefulWidget {
 class _HalamanUtamaState extends State<HalamanUtama> {
   int _indeks = 0;
 
+  /// Jejak tab yang dikunjungi agar tombol back kembali ke tab sebelumnya,
+  /// bukan langsung menutup aplikasi.
+  final List<int> _jejakTab = <int>[];
+
   @override
   void initState() {
     super.initState();
@@ -26,8 +30,21 @@ class _HalamanUtamaState extends State<HalamanUtama> {
   }
 
   void _pindahKeTab(int indeks) {
+    if (indeks == _indeks) return;
+
     setState(() {
+      if (_jejakTab.isEmpty || _jejakTab.last != _indeks) {
+        _jejakTab.add(_indeks);
+        if (_jejakTab.length > 10) _jejakTab.removeAt(0);
+      }
       _indeks = indeks;
+    });
+  }
+
+  /// Back: mundur satu tab. Di tab Home, back tetap menutup aplikasi.
+  void _kembaliKeTabSebelumnya() {
+    setState(() {
+      _indeks = _jejakTab.isEmpty ? 0 : _jejakTab.removeLast();
     });
   }
 
@@ -53,20 +70,30 @@ class _HalamanUtamaState extends State<HalamanUtama> {
       ),
       HalamanRiwayatPesanan(
         saatPilihMenu: () => _pindahKeTab(0),
+        saatKembali: _kembaliKeTabSebelumnya,
       ),
       const HalamanMenuFavorit(),
       HalamanAkun(saatBukaRiwayat: () => _pindahKeTab(1)),
     ];
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: IndexedStack(
-        index: _indeks,
-        children: halaman,
-      ),
-      bottomNavigationBar: NavigasiBawah(
-        indeks: _indeks,
-        onTap: _pindahKeTab,
+    return PopScope(
+      // Hanya tab Home yang boleh menutup aplikasi; di tab lain tombol back
+      // kembali ke tab sebelumnya.
+      canPop: _indeks == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _kembaliKeTabSebelumnya();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: IndexedStack(
+          index: _indeks,
+          children: halaman,
+        ),
+        bottomNavigationBar: NavigasiBawah(
+          indeks: _indeks,
+          onTap: _pindahKeTab,
+        ),
       ),
     );
   }
