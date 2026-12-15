@@ -23,7 +23,14 @@ import 'halaman_utama.dart';
 class HalamanRiwayatPesanan extends StatefulWidget {
   final VoidCallback? saatPilihMenu;
 
-  const HalamanRiwayatPesanan({super.key, this.saatPilihMenu});
+  /// Aksi tombol back di AppBar. Bila null, memakai [saatPilihMenu].
+  final VoidCallback? saatKembali;
+
+  const HalamanRiwayatPesanan({
+    super.key,
+    this.saatPilihMenu,
+    this.saatKembali,
+  });
 
   @override
   State<HalamanRiwayatPesanan> createState() => _HalamanRiwayatPesananState();
@@ -226,7 +233,9 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             color: TemaWarna.teksUtama,
           ),
           onPressed: () {
-            if (widget.saatPilihMenu != null) {
+            if (widget.saatKembali != null) {
+              widget.saatKembali!();
+            } else if (widget.saatPilihMenu != null) {
               widget.saatPilihMenu!();
             } else {
               _keKatalog();
