@@ -77,9 +77,9 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: TemaWarna.latarHalaman(context),
         surfaceTintColor: Colors.transparent,
         title: const Text(
           'Notifikasi',
@@ -119,26 +119,33 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
               Container(
                 width: 86,
                 height: 86,
-                decoration: const BoxDecoration(
-                  color: TemaWarna.kremLembut,
+                decoration: BoxDecoration(
+                  color: TemaWarna.latarAksenLembut(context),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.notifications_none_rounded,
                   size: 44,
-                  color: TemaWarna.cokelatKaramel,
+                  color: TemaWarna.aksenHarga(context),
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Belum ada notifikasi',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: TemaWarna.teksIsi(context),
+                ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Info poin reward dan balasan CS akan muncul di sini.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: TemaWarna.teksSekunder),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: TemaWarna.teksRedup(context),
+                ),
               ),
             ],
           ),
@@ -168,12 +175,14 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: notifikasi.sudahDibaca ? Colors.white : TemaWarna.kremLembut,
+        color: notifikasi.sudahDibaca
+            ? TemaWarna.latarKartu(context)
+            : TemaWarna.latarAksenLembut(context),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: notifikasi.sudahDibaca
-              ? TemaWarna.garisAbu
-              : TemaWarna.cokelatKaramel.withAlpha(70),
+              ? TemaWarna.garisBatas(context)
+              : TemaWarna.aksenHarga(context).withAlpha(70),
         ),
       ),
       child: Row(
@@ -183,7 +192,7 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: TemaWarna.latarInput(context),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(ikon, color: warna, size: 21),
@@ -200,6 +209,7 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
                         notifikasi.judul,
                         style: TextStyle(
                           fontSize: 13.5,
+                          color: TemaWarna.teksIsi(context),
                           fontWeight: notifikasi.sudahDibaca
                               ? FontWeight.w600
                               : FontWeight.w800,
@@ -220,18 +230,18 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
                 const SizedBox(height: 3),
                 Text(
                   notifikasi.pesan,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     height: 1.4,
-                    color: TemaWarna.teksSekunder,
+                    color: TemaWarna.teksRedup(context),
                   ),
                 ),
                 const SizedBox(height: 5),
                 Text(
                   _formatWaktu(notifikasi.dibuatPada),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
-                    color: TemaWarna.teksSekunder,
+                    color: TemaWarna.teksRedup(context),
                   ),
                 ),
               ],

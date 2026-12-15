@@ -76,17 +76,17 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaWarna.latarKrem,
+      backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
-        backgroundColor: TemaWarna.latarKrem,
+        backgroundColor: TemaWarna.latarHalaman(context),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'Halaman Pembayaran',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: TemaWarna.teksUtama,
+            color: TemaWarna.teksIsi(context),
           ),
         ),
         centerTitle: true,

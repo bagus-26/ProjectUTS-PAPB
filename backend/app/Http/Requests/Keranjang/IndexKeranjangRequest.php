@@ -31,6 +31,8 @@ class IndexKeranjangRequest extends FormRequest
                 Rule::exists('kurir', 'id')->where('aktif', true),
             ],
             'tujuan' => ['nullable', 'string', 'max:255'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ];
     }
 
@@ -43,6 +45,8 @@ class IndexKeranjangRequest extends FormRequest
             'kurir_id.integer' => 'Kurir tidak valid.',
             'kurir_id.exists' => 'Kurir tidak ditemukan atau sedang tidak aktif.',
             'tujuan.max' => 'Alamat tujuan terlalu panjang.',
+            'latitude.between' => 'Koordinat lintang tidak valid.',
+            'longitude.between' => 'Koordinat bujur tidak valid.',
         ];
     }
 }

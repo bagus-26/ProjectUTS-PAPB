@@ -57,8 +57,9 @@ class _FormProdukState extends State<FormProduk> {
     final bool isUbah = widget.produk != null;
 
     return Scaffold(
-      backgroundColor: TemaWarna.latarKrem,
+      backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
+        backgroundColor: TemaWarna.latarHalaman(context),
         title: Text(isUbah ? 'Ubah Menu' : 'Tambah Menu Baru'),
       ),
       body: Form(

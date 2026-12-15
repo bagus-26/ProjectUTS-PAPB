@@ -93,8 +93,8 @@ class PesananController extends Controller
             return ResponsApi::gagal('Pesanan tidak ditemukan.', 404);
         }
 
-        $tokoLat = -7.9666;
-        $tokoLng = 112.6326;
+        $tokoLat = (float) config('toko.latitude', -7.9666);
+        $tokoLng = (float) config('toko.longitude', 112.6326);
         $kurirLat = $pesanan->kurir_latitude;
         $kurirLng = $pesanan->kurir_longitude;
 

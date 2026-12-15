@@ -294,7 +294,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaWarna.latarPutih,
+      backgroundColor: TemaWarna.latarHalaman(context),
       body: Stack(
         children: [
           SafeArea(
@@ -370,8 +370,9 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
             height: 42,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
+              color: TemaWarna.latarKartu(context),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: TemaWarna.garisAbu),
+              border: Border.all(color: TemaWarna.garisBatas(context)),
             ),
             child: Align(
               alignment: Alignment.centerLeft,
@@ -379,10 +380,10 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                 _namaTampilan,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  color: TemaWarna.teksGelap,
+                  color: TemaWarna.teksIsi(context),
                 ),
               ),
             ),
@@ -405,7 +406,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
       onTap: widget.saatBukaAkun,
       child: CircleAvatar(
         radius: 22,
-        backgroundColor: TemaWarna.kremLembut,
+        backgroundColor: TemaWarna.latarAksenLembut(context),
         backgroundImage: avatar?.isNotEmpty == true
             ? NetworkImage(avatar!)
             : null,
@@ -413,10 +414,10 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
             ? null
             : Text(
                 inisial,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: TemaWarna.cokelatPekat,
+                  color: TemaWarna.teksJudul(context),
                 ),
               ),
       ),
@@ -430,7 +431,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
         .jumlahBelumDibaca;
 
     return Material(
-      color: Colors.white,
+      color: TemaWarna.latarKartu(context),
       shape: const CircleBorder(),
       child: InkWell(
         onTap: _bukaNotifikasi,
@@ -440,16 +441,16 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
           height: 44,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: TemaWarna.garisAbu),
+            border: Border.all(color: TemaWarna.garisBatas(context)),
           ),
           child: Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.center,
             children: [
-              const Icon(
+              Icon(
                 Icons.notifications_none_rounded,
                 size: 22,
-                color: TemaWarna.cokelatPekat,
+                color: TemaWarna.teksJudul(context),
               ),
               if (jumlahNotifikasi > 0)
                 Positioned(
@@ -487,7 +488,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   /// Tombol keranjang bulat berbingkai tipis dengan titik indikator.
   Widget _bangunTombolKeranjang() {
     return Material(
-      color: Colors.white,
+      color: TemaWarna.latarKartu(context),
       shape: const CircleBorder(),
       child: InkWell(
         onTap: _navigasiKeKeranjang,
@@ -497,15 +498,15 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
           height: 44,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: TemaWarna.garisAbu),
+            border: Border.all(color: TemaWarna.garisBatas(context)),
           ),
           child: Stack(
             alignment: Alignment.center,
             children: [
-              const Icon(
+              Icon(
                 Icons.shopping_bag_outlined,
                 size: 22,
-                color: TemaWarna.cokelatPekat,
+                color: TemaWarna.teksJudul(context),
               ),
               if (_totalItemKeranjang > 0)
                 Positioned(
@@ -541,18 +542,18 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
       children: [
         Text(
           'Klik, Pesan, Masuk,',
-          style: gaya.copyWith(color: TemaWarna.teksGelap),
+          style: gaya.copyWith(color: TemaWarna.teksIsi(context)),
         ),
         Text.rich(
           TextSpan(
             children: [
               TextSpan(
                 text: 'Saatnya ',
-                style: gaya.copyWith(color: TemaWarna.teksGelap),
+                style: gaya.copyWith(color: TemaWarna.teksIsi(context)),
               ),
               TextSpan(
                 text: 'Makan Yuk!',
-                style: gaya.copyWith(color: TemaWarna.cokelatKaramel),
+                style: gaya.copyWith(color: TemaWarna.aksenHarga(context)),
               ),
             ],
           ),
@@ -574,13 +575,16 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   }
 
   Widget _bangunBannerPromo() {
+    final gelap = TemaWarna.isGelap(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
-          colors: [Color(0xFFFBE9D7), Color(0xFFF4D3B3)],
+          colors: gelap
+              ? const [Color(0xFF3E281C), Color(0xFF533320)]
+              : const [Color(0xFFFBE9D7), Color(0xFFF4D3B3)],
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
@@ -599,17 +603,17 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'PENAWARAN SPESIAL',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.1,
-                    color: TemaWarna.cokelatKaramel,
+                    color: TemaWarna.aksenHarga(context),
                   ),
                 ),
                 const SizedBox(height: 6),
-                const FittedBox(
+                FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -620,17 +624,19 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                       height: 1,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.3,
-                      color: TemaWarna.cokelatPekat,
+                      color: TemaWarna.teksJudul(context),
                     ),
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Untuk pesanan pertamamu',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFF7A5A40),
+                    color: gelap
+                        ? TemaWarna.gelapTeksSekunder
+                        : const Color(0xFF7A5A40),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -703,14 +709,14 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                       Container(
                         width: 48,
                         height: 48,
-                        decoration: const BoxDecoration(
-                          color: TemaWarna.kremLembut,
+                        decoration: BoxDecoration(
+                          color: TemaWarna.latarAksenLembut(context),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           kategori.ikon,
                           size: 22,
-                          color: TemaWarna.cokelatPekat,
+                          color: TemaWarna.teksJudul(context),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -718,10 +724,10 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                         kategori.nama,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: TemaWarna.teksGelap,
+                          color: TemaWarna.teksIsi(context),
                         ),
                       ),
                     ],
@@ -749,23 +755,23 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               judul,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.2,
-                color: TemaWarna.teksGelap,
+                color: TemaWarna.teksIsi(context),
               ),
             ),
           ),
           TextButton(
             onPressed: () => _bukaSemuaMenu(),
             style: TextButton.styleFrom(
-              foregroundColor: TemaWarna.cokelatPekat,
+              foregroundColor: TemaWarna.teksJudul(context),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               minimumSize: const Size(0, 32),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
@@ -773,13 +779,13 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: TemaWarna.cokelatKaramel,
+                    color: TemaWarna.aksenHarga(context),
                   ),
                 ),
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 18,
-                  color: TemaWarna.cokelatKaramel,
+                  color: TemaWarna.aksenHarga(context),
                 ),
               ],
             ),

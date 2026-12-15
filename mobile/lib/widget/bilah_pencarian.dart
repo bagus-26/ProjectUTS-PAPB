@@ -75,7 +75,7 @@ class _BilahPencarianState extends State<BilahPencarian> {
   Widget _tombolFilter() {
     return IconButton(
       icon: Icon(widget.ikonFilter, size: 21),
-      color: TemaWarna.cokelatPekat,
+      color: TemaWarna.teksJudul(context),
       tooltip: 'Filter menu',
       onPressed: widget.saatFilterDitekan,
     );
@@ -109,9 +109,9 @@ class _BilahPencarianState extends State<BilahPencarian> {
           child: Container(
             height: 50,
             decoration: BoxDecoration(
-              color: TemaWarna.latarPutih,
+              color: TemaWarna.latarKartu(context),
               borderRadius: BorderRadius.circular(widget.radius),
-              border: Border.all(color: TemaWarna.garisAbu),
+              border: Border.all(color: TemaWarna.garisBatas(context)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withAlpha(5),
@@ -128,23 +128,26 @@ class _BilahPencarianState extends State<BilahPencarian> {
                 setState(() {});
                 widget.saatCari(teks);
               },
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: TemaWarna.teksUtama,
+                color: TemaWarna.teksIsi(context),
               ),
               decoration: InputDecoration(
+                filled: false,
                 hintText: widget.petunjuk,
                 hintStyle: TextStyle(
                   fontSize: 14,
-                  color: Colors.grey.shade400,
+                  color: TemaWarna.teksRedup(context),
                 ),
                 prefixIcon: Icon(
                   Icons.search_rounded,
-                  color: Colors.grey.shade500,
+                  color: TemaWarna.teksRedup(context),
                   size: 22,
                 ),
                 suffixIcon: _bangunSuffix(),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
@@ -159,9 +162,9 @@ class _BilahPencarianState extends State<BilahPencarian> {
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: TemaWarna.latarPutih,
+                color: TemaWarna.latarKartu(context),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: TemaWarna.garisAbu),
+                border: Border.all(color: TemaWarna.garisBatas(context)),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withAlpha(8),
@@ -172,7 +175,7 @@ class _BilahPencarianState extends State<BilahPencarian> {
               ),
               child: Icon(
                 widget.ikonFilter,
-                color: TemaWarna.cokelatPekat,
+                color: TemaWarna.teksJudul(context),
                 size: 22,
               ),
             ),

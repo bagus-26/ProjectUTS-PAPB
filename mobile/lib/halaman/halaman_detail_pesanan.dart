@@ -400,17 +400,17 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaWarna.latarKrem,
+      backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
-        backgroundColor: TemaWarna.latarKrem,
+        backgroundColor: TemaWarna.latarHalaman(context),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
+        title: Text(
           'Detail Pesanan',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: TemaWarna.teksUtama,
+            color: TemaWarna.teksIsi(context),
           ),
         ),
         centerTitle: true,
@@ -456,7 +456,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: TemaWarna.latarKartu(context),
             borderRadius: BorderRadius.circular(18),
           ),
           child: Column(
@@ -468,9 +468,10 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                   _lencanaStatus(pesanan.status),
                   Text(
                     pesanan.nomorPesanan,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
+                      color: TemaWarna.teksIsi(context),
                     ),
                   ),
                 ],
@@ -478,17 +479,18 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
               const SizedBox(height: 12),
               Text(
                 _judulStatus(pesanan.status),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
+                  color: TemaWarna.teksIsi(context),
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 _pesanStatus(pesanan.status),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: TemaWarna.teksSekunder,
+                  color: TemaWarna.teksRedup(context),
                 ),
               ),
               const SizedBox(height: 16),
@@ -519,7 +521,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: TemaWarna.latarKartu(context),
             borderRadius: BorderRadius.circular(18),
           ),
           child: Column(
@@ -527,17 +529,18 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.location_on_outlined,
                     size: 20,
-                    color: TemaWarna.cokelatUtama,
+                    color: TemaWarna.aksenUtama(context),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     '[${pesanan.labelAlamat}]',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
+                      color: TemaWarna.teksIsi(context),
                     ),
                   ),
                   const Spacer(),
@@ -600,7 +603,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: TemaWarna.latarKartu(context),
             borderRadius: BorderRadius.circular(18),
           ),
           child: Column(
@@ -768,7 +771,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -776,11 +779,11 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
         children: [
           Row(
             children: [
-              const CircleAvatar(
-                backgroundColor: TemaWarna.kremTua,
+              CircleAvatar(
+                backgroundColor: TemaWarna.latarChip(context),
                 child: Icon(
                   Icons.delivery_dining_rounded,
-                  color: TemaWarna.cokelatUtama,
+                  color: TemaWarna.aksenUtama(context),
                 ),
               ),
               const SizedBox(width: 12),
@@ -790,27 +793,28 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                   children: [
                     Text(
                       '$namaPetugas • Kurir Toko',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
+                        color: TemaWarna.teksIsi(context),
                       ),
                     ),
                     if (pesanan.wilayahKurir != null &&
                         pesanan.wilayahKurir!.isNotEmpty)
                       Text(
                         pesanan.wilayahKurir!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: TemaWarna.teksSekunder,
+                          color: TemaWarna.teksRedup(context),
                         ),
                       ),
                     if (estimasi != null)
                       Text(
                         'Estimasi tiba ~$estimasi menit',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: TemaWarna.cokelatUtama,
+                          color: TemaWarna.aksenHarga(context),
                         ),
                       ),
                   ],
@@ -1016,7 +1020,9 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: tebal ? FontWeight.w700 : FontWeight.w400,
-                color: tebal ? TemaWarna.teksUtama : TemaWarna.teksSekunder,
+                color: tebal
+                    ? TemaWarna.teksIsi(context)
+                    : TemaWarna.teksRedup(context),
               ),
             ),
           ),
@@ -1032,7 +1038,9 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 fontWeight: tebal ? FontWeight.w800 : FontWeight.w600,
                 color:
                     warnaNilai ??
-                    (tebal ? TemaWarna.cokelatUtama : TemaWarna.teksUtama),
+                    (tebal
+                        ? TemaWarna.aksenHarga(context)
+                        : TemaWarna.teksIsi(context)),
               ),
             ),
           ),
@@ -1043,12 +1051,13 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
 
   Widget _lencanaStatus(String status) {
     final (warna, teks) = switch (status) {
-      'selesai' => (Colors.green.shade50, '● Selesai'),
-      'dibatalkan' => (Colors.red.shade50, '● Dibatalkan'),
-      'dibayar' ||
-      'diproses' ||
-      'dikirim' => (Colors.green.shade50, '● ${_judulStatus(status)}'),
-      _ => (Colors.orange.shade50, '● ${_judulStatus(status)}'),
+      'selesai' => (TemaWarna.latarBadgeHijau(context), '● Selesai'),
+      'dibatalkan' => (TemaWarna.latarBadgeMerah(context), '● Dibatalkan'),
+      'dibayar' || 'diproses' || 'dikirim' => (
+        TemaWarna.latarBadgeHijau(context),
+        '● ${_judulStatus(status)}',
+      ),
+      _ => (TemaWarna.latarAksenLembut(context), '● ${_judulStatus(status)}'),
     };
 
     final warnaTeks = switch (status) {
@@ -1121,7 +1130,10 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-      color: Colors.white,
+      decoration: BoxDecoration(
+        color: TemaWarna.latarPermukaan(context),
+        border: Border(top: BorderSide(color: TemaWarna.garisBatas(context))),
+      ),
       child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1202,7 +1214,7 @@ class _StepItem extends StatelessWidget {
           radius: 14,
           backgroundColor: selesai
               ? (aktif ? TemaWarna.cokelatUtama : Colors.green)
-              : Colors.grey.shade300,
+              : TemaWarna.garisBatas(context),
           child: Icon(
             selesai ? Icons.check : Icons.circle,
             size: 14,
@@ -1215,7 +1227,9 @@ class _StepItem extends StatelessWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: aktif ? FontWeight.bold : FontWeight.normal,
-            color: aktif ? TemaWarna.cokelatUtama : Colors.grey.shade600,
+            color: aktif
+                ? TemaWarna.aksenHarga(context)
+                : TemaWarna.teksRedup(context),
           ),
         ),
       ],

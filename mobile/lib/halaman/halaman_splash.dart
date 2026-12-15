@@ -6,6 +6,7 @@ import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_lokasi.dart';
 import '../layanan/sesi_auth.dart';
+import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_login.dart';
 import 'halaman_onboarding.dart';
@@ -104,7 +105,9 @@ class _HalamanSplashState extends State<HalamanSplash>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: TemaWarna.isGelap(context)
+          ? TemaWarna.gelapLatar
+          : Colors.white,
       body: LayoutBuilder(
         builder: (context, constraints) {
           final lebar = constraints.maxWidth;

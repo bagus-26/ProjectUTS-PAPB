@@ -67,7 +67,7 @@ class TampilanGalat extends StatelessWidget {
               width: 96,
               height: 96,
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
+                color: TemaWarna.latarBadgeMerah(context),
                 shape: BoxShape.circle,
               ),
               child: Icon(ikon, size: 46, color: TemaWarna.merahHabis),
@@ -76,20 +76,20 @@ class TampilanGalat extends StatelessWidget {
             Text(
               judul,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: TemaWarna.teksUtama,
+                color: TemaWarna.teksIsi(context),
               ),
             ),
             const SizedBox(height: 10),
             Text(
               deskripsi,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 height: 1.5,
-                color: TemaWarna.teksSekunder,
+                color: TemaWarna.teksRedup(context),
               ),
             ),
             if (saatCobaLagi != null) ...[
@@ -97,9 +97,9 @@ class TampilanGalat extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: saatCobaLagi,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: TemaWarna.cokelatUtama,
-                  side: const BorderSide(
-                    color: TemaWarna.cokelatUtama,
+                  foregroundColor: TemaWarna.aksenUtama(context),
+                  side: BorderSide(
+                    color: TemaWarna.aksenUtama(context),
                     width: 1.5,
                   ),
                   padding: const EdgeInsets.symmetric(

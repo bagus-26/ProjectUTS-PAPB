@@ -51,7 +51,6 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   final GlobalKey<FormState> _kunciForm = GlobalKey<FormState>();
   final TextEditingController _namaController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _regionController = TextEditingController();
   final TextEditingController _streetController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
 
@@ -123,7 +122,6 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     _jedaOngkir?.cancel();
     _namaController.dispose();
     _phoneController.dispose();
-    _regionController.dispose();
     _streetController.dispose();
     _noteController.dispose();
     _statusLokasi.dispose();
@@ -166,9 +164,27 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     });
 
     try {
-      final kurir = await _layanan.ambilKurir();
-      final metode = await _layanan.ambilMetodePembayaran();
       final riwayat = await _layanan.ambilDaftarPesanan();
+
+      String? streetAwal;
+      double? latAwal = _latitude;
+      double? lngAwal = _longitude;
+      if (riwayat.isNotEmpty) {
+        final pesananTerakhir = riwayat.first;
+        latAwal ??= pesananTerakhir.latitude;
+        lngAwal ??= pesananTerakhir.longitude;
+        streetAwal = LayananLokasi.alamatPengirimanPilihan ??
+            pesananTerakhir.streetAddress ??
+            pesananTerakhir.alamatPenerima;
+      } else {
+        streetAwal = LayananLokasi.alamatPengirimanPilihan;
+      }
+
+      final kurir = await _layanan.ambilKurir(
+        latitude: latAwal,
+        longitude: lngAwal,
+      );
+      final metode = await _layanan.ambilMetodePembayaran();
 
       // Voucher bersifat opsional: kegagalan memuat promo tidak boleh
       // menghalangi pelanggan menyelesaikan checkout.
@@ -193,9 +209,6 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           if (_phoneController.text.isEmpty) {
             _phoneController.text = pesananTerakhir.phone ?? '';
           }
-          if (_regionController.text.isEmpty) {
-            _regionController.text = pesananTerakhir.region ?? '';
-          }
           if (_streetController.text.isEmpty) {
             _streetController.text =
                 alamatPilihan ??
@@ -218,6 +231,8 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           _longitude ??= pesananTerakhir.longitude;
         } else if (_streetController.text.isEmpty && alamatPilihan != null) {
           _streetController.text = alamatPilihan;
+        } else if (_streetController.text.isEmpty && streetAwal != null) {
+          _streetController.text = streetAwal;
         }
 
         if (_namaController.text.isNotEmpty) {
@@ -235,8 +250,12 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
 
         _daftarKurir = kurir.where((item) => item.aktif).toList();
         _daftarMetode = metode.where((item) => item.aktif).toList();
-        if (_kurirTerpilihId == null && _daftarKurir.isNotEmpty) {
-          _kurirTerpilihId = _daftarKurir.first.id;
+        if (_daftarKurir.isNotEmpty) {
+          final disarankan = _daftarKurir
+              .where((item) => item.disarankan)
+              .firstOrNull;
+          _kurirTerpilihId =
+              disarankan?.id ?? _kurirTerpilihId ?? _daftarKurir.first.id;
         }
         if (_metodeTerpilih == null && _daftarMetode.isNotEmpty) {
           _metodeTerpilih = _daftarMetode.first.kode;
@@ -246,6 +265,8 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       final isi = await _layanan.ambilKeranjang(
         kurirId: _kurirTerpilihId,
         tujuan: _tujuanOngkir,
+        latitude: _latitude,
+        longitude: _longitude,
       );
       if (!mounted) return;
 
@@ -273,22 +294,53 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     }
   }
 
-  /// `GET /keranjang?kurir_id=` ulang setelah kurir diganti, sehingga
-  /// ongkos_kirim dan total **berubah mengikuti server** (D-06).
-  Future<void> _segarkanRingkasan() async {
-    if (_kurirTerpilihId == null) return;
+  /// Memuat ulang tarif kurir & ringkasan berdasarkan koordinat atau tujuan.
+  Future<void> _segarkanRingkasan({
+    bool muatUlangKurir = false,
+    bool pilihKurirSesuaiJarak = false,
+  }) async {
+    if (_kurirTerpilihId == null && !muatUlangKurir) return;
 
     // Hanya hasil permintaan terbaru yang boleh menimpa ringkasan; ketikan
     // cepat dapat membuat dua permintaan berjalan bersamaan.
     final urutan = ++_urutanOngkir;
     setState(() => _sedangSegarkanRingkasan = true);
     try {
+      var daftarKurirBaru = _daftarKurir;
+      var kurirIdDipakai = _kurirTerpilihId;
+      if (muatUlangKurir) {
+        final kurir = await _layanan.ambilKurir(
+          latitude: _latitude,
+          longitude: _longitude,
+        );
+        if (!mounted || urutan != _urutanOngkir) return;
+        daftarKurirBaru = kurir.where((item) => item.aktif).toList();
+        if (daftarKurirBaru.isNotEmpty) {
+          final disarankan = daftarKurirBaru
+              .where((item) => item.disarankan)
+              .firstOrNull;
+          if (pilihKurirSesuaiJarak && disarankan != null) {
+            kurirIdDipakai = disarankan.id;
+          } else {
+            kurirIdDipakai ??= disarankan?.id ?? daftarKurirBaru.first.id;
+          }
+        }
+      }
+
+      if (kurirIdDipakai == null) return;
+
       final isi = await _layanan.ambilKeranjang(
-        kurirId: _kurirTerpilihId,
+        kurirId: kurirIdDipakai,
         tujuan: _tujuanOngkir,
+        latitude: _latitude,
+        longitude: _longitude,
       );
       if (!mounted || urutan != _urutanOngkir) return;
-      setState(() => _keranjang = isi);
+      setState(() {
+        _daftarKurir = daftarKurirBaru;
+        _kurirTerpilihId = kurirIdDipakai;
+        _keranjang = isi;
+      });
     } on GalatApi catch (g) {
       if (mounted && urutan == _urutanOngkir) tampilkanGalat(context, g);
     } catch (_) {
@@ -308,18 +360,13 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     _segarkanRingkasan();
   }
 
-  /// Kota/kecamatan dipakai server untuk menghitung ongkir RajaOngkir.
-  String get _tujuanOngkir {
-    final region = _regionController.text.trim();
-    if (region.isNotEmpty) return region;
-    return _streetController.text.trim();
-  }
+  String get _tujuanOngkir => _streetController.text.trim();
 
   void _jadwalkanOngkir() {
     _jedaOngkir?.cancel();
     _jedaOngkir = Timer(const Duration(milliseconds: 900), () {
       if (!mounted || _tujuanOngkir.length < 4) return;
-      _segarkanRingkasan();
+      _segarkanRingkasan(muatUlangKurir: true, pilihKurirSesuaiJarak: true);
     });
   }
 
@@ -361,6 +408,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           ? 'Alamat tidak ditemukan; koordinat perangkat ditampilkan.'
           : 'Alamat diambil dari lokasi perangkat';
       _bersihkanGalatKolom();
+      unawaited(
+        _segarkanRingkasan(muatUlangKurir: true, pilihKurirSesuaiJarak: true),
+      );
     } on LayananLokasiException catch (galat) {
       if (mounted) {
         _statusLokasi.value = galat.pesan;
@@ -421,6 +471,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     });
     _geserPetaKe(titik);
     _statusLokasi.value = 'Peta menampilkan: ${hasil.alamat}';
+    unawaited(
+      _segarkanRingkasan(muatUlangKurir: true, pilihKurirSesuaiJarak: true),
+    );
   }
 
   Future<void> _saatPetaDiklik(LatLng titik) async {
@@ -449,6 +502,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     });
     _bersihkanGalatKolom();
     _statusLokasi.value = 'Alamat dari titik yang dipilih di peta';
+    unawaited(
+      _segarkanRingkasan(muatUlangKurir: true, pilihKurirSesuaiJarak: true),
+    );
   }
 
   void _geserPetaKe(LatLng titik) {
@@ -486,19 +542,16 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     try {
       final nama = _namaController.text.trim();
       final phone = _phoneController.text.trim();
-      final region = _regionController.text.trim();
       final street = _streetController.text.trim();
       final catatan = _noteController.text.trim();
-      final alamatLengkap = region.isEmpty ? street : '$street, $region';
 
       final Pesanan pesanan = await _layanan.buatCheckout(
         namaPenerima: nama,
-        alamatPenerima: alamatLengkap,
+        alamatPenerima: street,
         kurirId: _kurirTerpilihId!,
         metodePembayaran: _metodeTerpilih!,
         kunciIdempoten: _kunciIdempoten,
         phone: phone,
-        region: region,
         streetAddress: street,
         detailNote: catatan,
         label: _labelAlamat,
@@ -555,17 +608,17 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: TemaWarna.latarKrem,
+      backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
-        backgroundColor: TemaWarna.latarKrem,
+        backgroundColor: TemaWarna.latarHalaman(context),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
+        title: Text(
           'Checkout',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: TemaWarna.teksUtama,
+            color: TemaWarna.teksIsi(context),
           ),
         ),
         centerTitle: true,
@@ -649,11 +702,11 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: TemaWarna.garisAbu),
+        border: Border.all(color: TemaWarna.garisBatas(context)),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -661,32 +714,32 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               Icon(
                 Icons.access_time_rounded,
                 size: 20,
-                color: TemaWarna.cokelatUtama,
+                color: TemaWarna.aksenUtama(context),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
                 'Jam Operasional Toko',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: TemaWarna.teksUtama,
+                  color: TemaWarna.teksIsi(context),
                 ),
               ),
             ],
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           Text(
             'Sesuai jam operasional toko',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
-              color: TemaWarna.cokelatUtama,
+              color: TemaWarna.aksenUtama(context),
             ),
           ),
-          SizedBox(height: 4),
+          const SizedBox(height: 4),
           Text(
             'Pesanan di luar rentang jam operasional akan ditolak oleh sistem.',
-            style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+            style: TextStyle(fontSize: 12, color: TemaWarna.teksRedup(context)),
           ),
         ],
       ),
@@ -697,23 +750,27 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(
                 Icons.location_on_outlined,
                 size: 20,
-                color: TemaWarna.cokelatUtama,
+                color: TemaWarna.aksenUtama(context),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
                 'Alamat Pengiriman',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: TemaWarna.teksIsi(context),
+                ),
               ),
             ],
           ),
@@ -732,19 +789,19 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                   label: Text(label),
                   selected: _labelAlamat == label,
                   showCheckmark: false,
-                  selectedColor: TemaWarna.kremLembut,
-                  backgroundColor: TemaWarna.abuMuda,
+                  selectedColor: TemaWarna.latarAksenLembut(context),
+                  backgroundColor: TemaWarna.latarInput(context),
                   side: BorderSide(
                     color: _labelAlamat == label
-                        ? TemaWarna.cokelatKaramel
-                        : TemaWarna.garisAbu,
+                        ? TemaWarna.aksenHarga(context)
+                        : TemaWarna.garisBatas(context),
                   ),
                   labelStyle: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: _labelAlamat == label
-                        ? TemaWarna.cokelatPekat
-                        : TemaWarna.teksSekunder,
+                        ? TemaWarna.teksJudul(context)
+                        : TemaWarna.teksRedup(context),
                   ),
                   onSelected: _sedangKirim
                       ? null
@@ -793,28 +850,6 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               return null;
             },
             onChanged: (_) => _bersihkanGalatKolom(),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _regionController,
-            textInputAction: TextInputAction.next,
-            enabled: !_sedangKirim,
-            textCapitalization: TextCapitalization.words,
-            maxLength: 60,
-            decoration: _dekorasiInput(
-              label: 'Kota / Kecamatan',
-              hint: 'Contoh: Lowokwaru, Kota Malang',
-              kunci: 'region',
-            ).copyWith(counterText: ''),
-            validator: (nilai) {
-              final teks = nilai?.trim() ?? '';
-              if (teks.isEmpty) return 'Kota/kecamatan wajib diisi';
-              return null;
-            },
-            onChanged: (_) {
-              _bersihkanGalatKolom();
-              _jadwalkanOngkir();
-            },
           ),
           const SizedBox(height: 12),
           TextFormField(
@@ -892,10 +927,10 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             valueListenable: _statusLokasi,
             builder: (context, teks, _) => Text(
               teks,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: TemaWarna.teksSekunder,
+                color: TemaWarna.teksRedup(context),
               ),
             ),
           ),
@@ -944,9 +979,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Ketuk peta untuk memilih titik, ketik alamat untuk menggeser peta, atau gunakan lokasi perangkat.',
-            style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+            style: TextStyle(fontSize: 12, color: TemaWarna.teksRedup(context)),
           ),
         ],
       ),
@@ -965,22 +1000,22 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       labelText: label,
       hintText: hint,
       errorText: galat,
-      labelStyle: const TextStyle(fontSize: 13, color: TemaWarna.teksSekunder),
-      hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
+      labelStyle: TextStyle(fontSize: 13, color: TemaWarna.teksRedup(context)),
+      hintStyle: TextStyle(fontSize: 13, color: TemaWarna.teksRedup(context)),
       filled: true,
-      fillColor: TemaWarna.abuMuda,
+      fillColor: TemaWarna.latarInput(context),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: TemaWarna.garisAbu),
+        borderSide: BorderSide(color: TemaWarna.garisBatas(context)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: TemaWarna.garisAbu),
+        borderSide: BorderSide(color: TemaWarna.garisBatas(context)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: TemaWarna.cokelatUtama, width: 1.5),
+        borderSide: BorderSide(color: TemaWarna.aksenUtama(context), width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -995,58 +1030,71 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   }
 
   Widget _kartuKurir() {
-    final tujuan = _tujuanOngkir;
-    final ongkir = _keranjang?.ringkasan.ongkosKirim;
+    final ringkasan = _keranjang?.ringkasan;
+    final ongkir = ringkasan?.ongkosKirim;
+    final jarakKm = ringkasan?.jarakKm ??
+        _daftarKurir
+            .where((k) => k.id == _kurirTerpilihId)
+            .firstOrNull
+            ?.jarakKm;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Pilih Kurir Pengantaran',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: TemaWarna.teksIsi(context),
+            ),
           ),
           const SizedBox(height: 4),
           if (_sedangSegarkanRingkasan)
-            const Row(
+            Row(
               children: [
-                SizedBox(
+                const SizedBox(
                   width: 12,
                   height: 12,
                   child: CircularProgressIndicator(strokeWidth: 1.5),
                 ),
-                SizedBox(width: 6),
+                const SizedBox(width: 6),
                 Text(
-                  'Menghitung ongkir...',
-                  style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+                  'Menghitung ongkir sesuai jarak...',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: TemaWarna.teksRedup(context),
+                  ),
                 ),
               ],
             )
           else if (ongkir != null)
             Text(
-              'Ongkir${tujuan.isEmpty ? '' : ' ke $tujuan'}: '
-              '${formatRupiah(ongkir)}',
-              style: const TextStyle(
+              jarakKm != null
+                  ? 'Jarak ~${jarakKm.toStringAsFixed(1)} km dari toko • Ongkir ${formatRupiah(ongkir)}'
+                  : 'Ongkos kirim: ${formatRupiah(ongkir)}',
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: TemaWarna.cokelatUtama,
+                color: TemaWarna.aksenHarga(context),
               ),
             )
           else
-            const Text(
-              'Lengkapi kota/kecamatan untuk menghitung ongkos kirim.',
-              style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+            Text(
+              'Pilih titik peta atau lengkapi alamat untuk ongkos kirim sesuai jarak.',
+              style: TextStyle(fontSize: 12, color: TemaWarna.teksRedup(context)),
             ),
           const SizedBox(height: 10),
           if (_daftarKurir.isEmpty)
-            const Text(
+            Text(
               'Belum ada kurir aktif. Hubungi toko untuk informasi lebih lanjut.',
-              style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+              style: TextStyle(fontSize: 12, color: TemaWarna.teksRedup(context)),
             )
           else
             for (final kurir in _daftarKurir) ...[
@@ -1068,10 +1116,14 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: terpilih ? Colors.white : TemaWarna.abuMuda,
+          color: terpilih
+              ? TemaWarna.latarAksenLembut(context)
+              : TemaWarna.latarInput(context),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: terpilih ? TemaWarna.cokelatUtama : TemaWarna.garisAbu,
+            color: terpilih
+                ? TemaWarna.aksenUtama(context)
+                : TemaWarna.garisBatas(context),
             width: terpilih ? 1.5 : 1,
           ),
         ),
@@ -1080,13 +1132,15 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: terpilih ? TemaWarna.cokelatUtama : Colors.white,
+                color: terpilih
+                    ? TemaWarna.cokelatUtama
+                    : TemaWarna.latarKartu(context),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
                 Icons.delivery_dining_rounded,
                 size: 20,
-                color: terpilih ? Colors.white : TemaWarna.cokelatUtama,
+                color: terpilih ? Colors.white : TemaWarna.aksenUtama(context),
               ),
             ),
             const SizedBox(width: 12),
@@ -1094,29 +1148,71 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    kurir.nama,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          kurir.nama,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: TemaWarna.teksIsi(context),
+                          ),
+                        ),
+                      ),
+                      if (kurir.disarankan) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: TemaWarna.latarBadgeHijau(context),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'Sesuai jarak',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: TemaWarna.hijauBuka,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    kurir.wilayah,
-                    style: const TextStyle(
+                    kurir.jarakKm != null
+                        ? '${kurir.wilayah} • ~${kurir.jarakKm!.toStringAsFixed(1)} km'
+                        : kurir.wilayah,
+                    style: TextStyle(
                       fontSize: 11,
-                      color: TemaWarna.teksSekunder,
+                      color: TemaWarna.teksRedup(context),
                     ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
+            Text(
+              formatRupiah(kurir.tarifEfektif),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: TemaWarna.aksenHarga(context),
+              ),
+            ),
+            const SizedBox(width: 6),
             Icon(
               terpilih
                   ? Icons.radio_button_checked_rounded
                   : Icons.radio_button_off_rounded,
-              color: terpilih ? TemaWarna.cokelatUtama : Colors.grey,
+              color: terpilih
+                  ? TemaWarna.aksenUtama(context)
+                  : TemaWarna.teksRedup(context),
               size: 20,
             ),
           ],
@@ -1203,7 +1299,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -1211,16 +1307,20 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.account_balance_wallet_outlined,
                 size: 20,
-                color: TemaWarna.cokelatUtama,
+                color: TemaWarna.aksenUtama(context),
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Metode Pembayaran',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: TemaWarna.teksIsi(context),
+                  ),
                 ),
               ),
               if (metode != null)
@@ -1235,9 +1335,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           ),
           const SizedBox(height: 4),
           if (metode == null)
-            const Text(
+            Text(
               'Belum ada metode pembayaran aktif. Hubungi toko untuk informasi lebih lanjut.',
-              style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+              style: TextStyle(fontSize: 12, color: TemaWarna.teksRedup(context)),
             )
           else
             InkWell(
@@ -1246,10 +1346,10 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: TemaWarna.kremLembut,
+                  color: TemaWarna.latarAksenLembut(context),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: TemaWarna.cokelatKaramel.withValues(alpha: 0.35),
+                    color: TemaWarna.aksenHarga(context).withValues(alpha: 0.35),
                   ),
                 ),
                 child: Row(
@@ -1258,7 +1358,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: TemaWarna.latarKartu(context),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
@@ -1274,9 +1374,10 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                         children: [
                           Text(
                             labelMetodePembayaran(metode),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
+                              color: TemaWarna.teksIsi(context),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -1284,18 +1385,18 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                             keteranganMetodePembayaran(metode),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: TemaWarna.teksSekunder,
+                              color: TemaWarna.teksRedup(context),
                             ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(
+                    Icon(
                       Icons.keyboard_arrow_right_rounded,
-                      color: TemaWarna.teksSekunder,
+                      color: TemaWarna.teksRedup(context),
                     ),
                   ],
                 ),
@@ -1312,7 +1413,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -1320,16 +1421,20 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.confirmation_number_outlined,
                 size: 20,
-                color: TemaWarna.cokelatUtama,
+                color: TemaWarna.aksenUtama(context),
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Voucher & Promo',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: TemaWarna.teksIsi(context),
+                  ),
                 ),
               ),
               TextButton(
@@ -1346,12 +1451,15 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: TemaWarna.abuMuda,
+                  color: TemaWarna.latarInput(context),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
+                child: Text(
                   'Belum ada voucher. Klaim kode atau tukar poin di halaman Promo.',
-                  style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: TemaWarna.teksRedup(context),
+                  ),
                 ),
               ),
             )
@@ -1417,10 +1525,14 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: terpilih ? TemaWarna.kremLembut : TemaWarna.abuMuda,
+          color: terpilih
+              ? TemaWarna.latarAksenLembut(context)
+              : TemaWarna.latarInput(context),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: terpilih ? TemaWarna.cokelatKaramel : TemaWarna.garisAbu,
+            color: terpilih
+                ? TemaWarna.aksenHarga(context)
+                : TemaWarna.garisBatas(context),
             width: terpilih ? 1.4 : 1,
           ),
         ),
@@ -1433,9 +1545,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               size: 20,
               color: aktif
                   ? (terpilih
-                        ? TemaWarna.cokelatKaramel
-                        : TemaWarna.teksSekunder)
-                  : TemaWarna.garisAbu,
+                        ? TemaWarna.aksenHarga(context)
+                        : TemaWarna.teksRedup(context))
+                  : TemaWarna.garisBatas(context),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1448,16 +1560,16 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: aktif
-                          ? TemaWarna.teksUtama
-                          : TemaWarna.teksSekunder,
+                          ? TemaWarna.teksIsi(context)
+                          : TemaWarna.teksRedup(context),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     keterangan,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: TemaWarna.teksSekunder,
+                      color: TemaWarna.teksRedup(context),
                     ),
                   ),
                 ],
@@ -1473,7 +1585,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -1482,15 +1594,19 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Menu Pesanan',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: TemaWarna.teksIsi(context),
+                ),
               ),
               Text(
                 '${isi.jumlahItem} item',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: TemaWarna.teksSekunder,
+                  color: TemaWarna.teksRedup(context),
                 ),
               ),
             ],
@@ -1528,15 +1644,19 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Rincian Pembayaran',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: TemaWarna.teksIsi(context),
+            ),
           ),
           const SizedBox(height: 12),
           if (sedangUbah)
@@ -1579,8 +1699,8 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: TemaWarna.garisAbu)),
+        color: TemaWarna.latarPermukaan(context),
+        border: Border(top: BorderSide(color: TemaWarna.garisBatas(context))),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withAlpha(8),
@@ -1599,12 +1719,14 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Ongkir',
+                        ringkasan?.jarakKm != null
+                            ? 'Ongkir (~${ringkasan!.jarakKm!.toStringAsFixed(1)} km)'
+                            : 'Ongkir',
                         style: TextStyle(
                           fontSize: 12,
-                          color: TemaWarna.teksSekunder,
+                          color: TemaWarna.teksRedup(context),
                         ),
                       ),
                     ),
@@ -1612,10 +1734,10 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                       _sedangSegarkanRingkasan
                           ? 'Menghitung...'
                           : formatRupiah(ringkasan!.ongkosKirim!),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: TemaWarna.teksUtama,
+                        color: TemaWarna.teksIsi(context),
                       ),
                     ),
                   ],
@@ -1623,13 +1745,13 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               ),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'TOTAL TAGIHAN',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: TemaWarna.teksSekunder,
+                      color: TemaWarna.teksRedup(context),
                     ),
                   ),
                 ),
@@ -1637,10 +1759,10 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                   ringkasan == null || _totalPreview(ringkasan) == null
                       ? '—'
                       : formatRupiah(_totalPreview(ringkasan)!),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: TemaWarna.teksUtama,
+                    color: TemaWarna.teksIsi(context),
                   ),
                 ),
               ],
@@ -1674,7 +1796,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: tebal ? FontWeight.w700 : FontWeight.w400,
-                color: tebal ? TemaWarna.teksUtama : TemaWarna.teksSekunder,
+                color: tebal
+                    ? TemaWarna.teksIsi(context)
+                    : TemaWarna.teksRedup(context),
               ),
             ),
           ),
@@ -1689,7 +1813,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                 fontWeight: tebal ? FontWeight.w800 : FontWeight.w600,
                 color:
                     warnaNilai ??
-                    (tebal ? TemaWarna.cokelatUtama : TemaWarna.teksUtama),
+                    (tebal
+                        ? TemaWarna.aksenUtama(context)
+                        : TemaWarna.teksIsi(context)),
               ),
             ),
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
+import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 
 /// Halaman pemulihan password 2 tahap: minta OTP lalu konfirmasi reset password.
@@ -133,9 +134,10 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
   @override
   Widget build(BuildContext context) {
     final lebarLogo = (MediaQuery.of(context).size.width * 0.44).clamp(145.0, 185.0);
+    final gelap = TemaWarna.isGelap(context);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: gelap ? TemaWarna.gelapLatar : Colors.white,
       body: LatarOrnamenAutentikasi(
         child: SafeArea(
           child: Stack(
@@ -151,14 +153,14 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
                         children: [
                           LogoMakanYuk(lebar: lebarLogo),
                           const SizedBox(height: 16),
-                          const Text(
+                          Text(
                             'Lupa Password',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontFamily: TemaAutentikasi.fontFamily,
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
-                              color: TemaAutentikasi.cokelatTeks,
+                              color: TemaWarna.teksJudul(context),
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -167,11 +169,13 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
                                 ? 'Masukkan kode 6 digit dan password barumu.'
                                 : 'Masukkan email atau username akunmu untuk menerima kode reset.',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: TemaAutentikasi.fontFamily,
                               fontSize: 12.5,
                               height: 1.45,
-                              color: TemaAutentikasi.teksSubjudul,
+                              color: gelap
+                                  ? TemaWarna.gelapTeksSekunder
+                                  : TemaAutentikasi.teksSubjudul,
                             ),
                           ),
                           const SizedBox(height: 20),
@@ -258,13 +262,13 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
                             const SizedBox(height: 12),
                             TextButton(
                               onPressed: () => setState(() => _tahapKonfirmasi = true),
-                              child: const Text(
+                              child: Text(
                                 'Sudah punya kode? Masukkan di sini',
                                 style: TextStyle(
                                   fontFamily: TemaAutentikasi.fontFamily,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: TemaAutentikasi.cokelatTeks,
+                                  color: TemaWarna.teksJudul(context),
                                 ),
                               ),
                             ),

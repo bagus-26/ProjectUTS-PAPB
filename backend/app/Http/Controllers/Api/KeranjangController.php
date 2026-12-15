@@ -21,11 +21,15 @@ class KeranjangController extends Controller
     {
         $kurirId = $request->validated('kurir_id');
         $tujuan = $request->validated('tujuan');
+        $latitude = $request->validated('latitude');
+        $longitude = $request->validated('longitude');
 
         $data = $this->keranjangService->ambil(
             $this->pelangganId($request),
             $kurirId === null ? null : (int) $kurirId,
             $tujuan === null ? null : (string) $tujuan,
+            $latitude === null ? null : (float) $latitude,
+            $longitude === null ? null : (float) $longitude,
         );
 
         return ResponsApi::sukses($data, 'Isi keranjang berhasil diambil');

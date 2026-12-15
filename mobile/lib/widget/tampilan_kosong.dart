@@ -31,34 +31,34 @@ class TampilanKosong extends StatelessWidget {
             Container(
               width: 100,
               height: 100,
-              decoration: const BoxDecoration(
-                color: TemaWarna.kremTua,
+              decoration: BoxDecoration(
+                color: TemaWarna.latarChip(context),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 ikon,
                 size: 48,
-                color: TemaWarna.cokelatUtama,
+                color: TemaWarna.aksenUtama(context),
               ),
             ),
             const SizedBox(height: 24),
             Text(
               judul,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: TemaWarna.teksUtama,
+                color: TemaWarna.teksIsi(context),
               ),
             ),
             const SizedBox(height: 10),
             Text(
               pesan,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 height: 1.5,
-                color: TemaWarna.teksSekunder,
+                color: TemaWarna.teksRedup(context),
               ),
             ),
             if (teksAksi != null && saatAksiDitekan != null) ...[

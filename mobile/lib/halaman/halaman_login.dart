@@ -4,6 +4,7 @@ import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_google.dart';
 import '../layanan/sesi_auth.dart';
+import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_daftar.dart';
 import 'halaman_lupa_password.dart';
@@ -162,9 +163,10 @@ class _HalamanLoginState extends State<HalamanLogin> {
     final lebarLayar = MediaQuery.of(context).size.width;
     final tinggiLayar = MediaQuery.of(context).size.height;
     final lebarLogo = (lebarLayar * 0.56).clamp(175.0, 235.0);
+    final gelap = TemaWarna.isGelap(context);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: gelap ? TemaWarna.gelapLatar : Colors.white,
       body: LatarOrnamenAutentikasi(
         child: SafeArea(
           child: Stack(
@@ -235,13 +237,13 @@ class _HalamanLoginState extends State<HalamanLogin> {
                                 minimumSize: Size.zero,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Lupa password?',
                                 style: TextStyle(
                                   fontFamily: TemaAutentikasi.fontFamily,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: TemaAutentikasi.cokelatTeks,
+                                  color: TemaWarna.teksJudul(context),
                                 ),
                               ),
                             ),
@@ -296,6 +298,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
   }
 
   Widget _tombolGoogle() {
+    final gelap = TemaWarna.isGelap(context);
     return Semantics(
       button: true,
       label: 'Login dengan Google',
@@ -308,10 +311,10 @@ class _HalamanLoginState extends State<HalamanLogin> {
         child: OutlinedButton(
         onPressed: _sedangProses ? null : _masukDenganGoogle,
         style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: TemaAutentikasi.cokelatTeks,
-          side: const BorderSide(
-            color: TemaAutentikasi.cokelatBlob,
+          backgroundColor: gelap ? TemaWarna.gelapKartu : Colors.white,
+          foregroundColor: TemaWarna.teksJudul(context),
+          side: BorderSide(
+            color: gelap ? TemaWarna.gelapGaris : TemaAutentikasi.cokelatBlob,
             width: 1.25,
           ),
           shape: RoundedRectangleBorder(
@@ -328,19 +331,19 @@ class _HalamanLoginState extends State<HalamanLogin> {
                   color: TemaAutentikasi.cokelatBlob,
                 ),
               )
-            : const Row(
+            : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IkonGoogle(ukuran: 20),
-                  SizedBox(width: 10),
+                  const IkonGoogle(ukuran: 20),
+                  const SizedBox(width: 10),
                   Text(
                     'Login dengan Google',
                     style: TextStyle(
                       fontFamily: TemaAutentikasi.fontFamily,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
-                      color: TemaAutentikasi.cokelatTeks,
+                      color: TemaWarna.teksJudul(context),
                     ),
                   ),
                 ],

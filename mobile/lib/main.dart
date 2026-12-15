@@ -67,18 +67,65 @@ class AplikasiMakanYuk extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(
           seedColor: TemaWarna.cokelatUtama,
           brightness: Brightness.dark,
+          surface: TemaWarna.gelapPermukaan,
         ),
-        scaffoldBackgroundColor: const Color(0xFF161311),
-        cardColor: const Color(0xFF211C19),
+        scaffoldBackgroundColor: TemaWarna.gelapLatar,
+        cardColor: TemaWarna.gelapKartu,
+        dividerColor: TemaWarna.gelapGaris,
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF161311),
-          foregroundColor: Color(0xFFF5ECE3),
+          backgroundColor: TemaWarna.gelapLatar,
+          foregroundColor: TemaWarna.gelapTeksUtama,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: true,
         ),
+        dialogTheme: DialogThemeData(
+          backgroundColor: TemaWarna.gelapKartu,
+          titleTextStyle: const TextStyle(
+            color: TemaWarna.gelapTeksUtama,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+          contentTextStyle: const TextStyle(
+            color: TemaWarna.gelapTeksSekunder,
+            fontSize: 14,
+          ),
+        ),
+        bottomSheetTheme: const BottomSheetThemeData(
+          backgroundColor: TemaWarna.gelapKartu,
+          surfaceTintColor: Colors.transparent,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: TemaWarna.gelapInput,
+          hintStyle: const TextStyle(color: TemaWarna.gelapTeksSekunder),
+          labelStyle: const TextStyle(color: TemaWarna.gelapTeksSekunder),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: TemaWarna.gelapGaris),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: TemaWarna.gelapGaris),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(
+              color: TemaWarna.gelapAksenCokelat,
+              width: 1.5,
+            ),
+          ),
+        ),
+        chipTheme: ChipThemeData(
+          backgroundColor: TemaWarna.gelapInput,
+          selectedColor: TemaWarna.cokelatUtama,
+          labelStyle: const TextStyle(color: TemaWarna.gelapTeksUtama),
+          side: const BorderSide(color: TemaWarna.gelapGaris),
+        ),
         snackBarTheme: const SnackBarThemeData(
           behavior: SnackBarBehavior.floating,
+          backgroundColor: TemaWarna.gelapKartu,
+          contentTextStyle: TextStyle(color: TemaWarna.gelapTeksUtama),
         ),
       ),
       home: const HalamanSplash(),
