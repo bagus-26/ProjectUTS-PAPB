@@ -21,6 +21,7 @@ import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
 import '../umum/galat_ui.dart';
 import '../umum/notifikasi_atas.dart';
+import '../widget/popup_metode_pembayaran.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
@@ -627,12 +628,17 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
 
           const SizedBox(height: 14),
 
-          // 5. Isi keranjang (data server)
+          // 5. Metode pembayaran lewat popup katalog kanal
+          _kartuMetodePembayaran(),
+
+          const SizedBox(height: 14),
+
+          // 6. Isi keranjang (data server)
           _kartuItem(isi),
 
           const SizedBox(height: 14),
 
-          // 6. Rincian pembayaran dari `ringkasan` server
+          // 7. Rincian pembayaran dari `ringkasan` server
           _kartuRincian(ringkasan),
         ],
       ),
@@ -1168,6 +1174,138 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     if (mounted) await _muatVoucher();
   }
 
+  MetodePembayaran? get _metodeDipilih {
+    for (final metode in _daftarMetode) {
+      if (metode.kode == _metodeTerpilih) return metode;
+    }
+
+    return _daftarMetode.isEmpty ? null : _daftarMetode.first;
+  }
+
+  /// Membuka popup katalog kanal pembayaran ala toko top-up.
+  Future<void> _bukaPopupPembayaran() async {
+    if (_daftarMetode.isEmpty || _sedangKirim) return;
+
+    final hasil = await tampilkanPopupMetodePembayaran(
+      context: context,
+      daftarMetode: _daftarMetode,
+      kodeTerpilih: _metodeTerpilih,
+    );
+
+    if (!mounted || hasil == null) return;
+    setState(() => _metodeTerpilih = hasil);
+  }
+
+  Widget _kartuMetodePembayaran() {
+    final metode = _metodeDipilih;
+    final bool mati = _sedangKirim;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.account_balance_wallet_outlined,
+                size: 20,
+                color: TemaWarna.cokelatUtama,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Metode Pembayaran',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (metode != null)
+                TextButton(
+                  onPressed: mati ? null : _bukaPopupPembayaran,
+                  child: const Text(
+                    'Lihat Semua',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (metode == null)
+            const Text(
+              'Belum ada metode pembayaran aktif. Hubungi toko untuk informasi lebih lanjut.',
+              style: TextStyle(fontSize: 12, color: TemaWarna.teksSekunder),
+            )
+          else
+            InkWell(
+              onTap: mati ? null : _bukaPopupPembayaran,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: TemaWarna.kremLembut,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: TemaWarna.cokelatKaramel.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        ikonMetodePembayaran(metode),
+                        size: 20,
+                        color: warnaMetodePembayaran(metode),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            labelMetodePembayaran(metode),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            keteranganMetodePembayaran(metode),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: TemaWarna.teksSekunder,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.keyboard_arrow_right_rounded,
+                      color: TemaWarna.teksSekunder,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _kartuVoucher() {
     final subtotal = _keranjang?.ringkasan.subtotal ?? 0;
 
@@ -1456,51 +1594,6 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_daftarMetode.isNotEmpty) ...[
-              const Text(
-                'METODE PEMBAYARAN',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: TemaWarna.teksSekunder,
-                ),
-              ),
-              DropdownButton<String>(
-                isExpanded: true,
-                itemHeight: null,
-                value:
-                    _daftarMetode.any(
-                      (metode) => metode.kode == _metodeTerpilih,
-                    )
-                    ? _metodeTerpilih
-                    : _daftarMetode.first.kode,
-                underline: const SizedBox(),
-                items: [
-                  for (final metode in _daftarMetode)
-                    DropdownMenuItem<String>(
-                      value: metode.kode,
-                      child: Text(
-                        metode.nama,
-                        maxLines: 2,
-                        softWrap: true,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                ],
-                onChanged: mati
-                    ? null
-                    : (nilai) {
-                        if (nilai != null) {
-                          setState(() => _metodeTerpilih = nilai);
-                        }
-                      },
-              ),
-              const SizedBox(height: 8),
-            ],
             if (ringkasan?.ongkosKirim != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
