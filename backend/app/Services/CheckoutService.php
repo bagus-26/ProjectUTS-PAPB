@@ -150,6 +150,19 @@ class CheckoutService
                 ? (float) $data['longitude']
                 : null;
 
+            $evaluasiKurir = $this->ongkirJarak->evaluasiKurir($kurir, $latTujuan, $lngTujuan, $tujuan);
+            if (! $evaluasiKurir['tersedia']) {
+                $pesanKurir = $evaluasiKurir['alasan_tidak_tersedia']
+                    ?? 'Kurir tidak tersedia untuk lokasi pengiriman ini.';
+
+                throw new ApiException(
+                    $pesanKurir,
+                    422,
+                    ['alasan' => 'kurir_tidak_tersedia'],
+                    ['kurir_id' => [$pesanKurir]],
+                );
+            }
+
             $ongkosKirim = $this->ongkirJarak->ongkosKirim($latTujuan, $lngTujuan)
                 ?? $this->rajaOngkir->ongkosKirim($tujuan)
                 ?? $kurir->tarif;

@@ -369,22 +369,20 @@ class _HalamanAkunState extends State<HalamanAkun> {
     }
   }
 
-  Future<void> _bukaVerifikasi(String saluran) async {
+  Future<void> _bukaVerifikasiEmail() async {
     final profil = _profil;
     if (profil == null) return;
 
-    final target = saluran == 'email' ? profil.email : profil.phone;
+    final target = profil.email;
     if (target == null || target.trim().isEmpty) {
       _tampilkanPesan(
-        saluran == 'email'
-            ? 'Isi alamat email melalui tombol Ubah Profil terlebih dahulu.'
-            : 'Isi nomor WhatsApp melalui tombol Ubah Profil terlebih dahulu.',
+        'Isi alamat email melalui tombol Ubah Profil terlebih dahulu.',
       );
       return;
     }
 
     try {
-      await _api.mintaKodeVerifikasi(saluran);
+      await _api.mintaKodeVerifikasi('email');
     } on GalatApi catch (g) {
       _tampilkanPesan(g.pesan);
       return;
@@ -402,17 +400,14 @@ class _HalamanAkunState extends State<HalamanAkun> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, perbarui) => AlertDialog(
-          title: Text(
-            saluran == 'email' ? 'Verifikasi Email' : 'Verifikasi Nomor HP',
-          ),
+          title: const Text('Verifikasi Email'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Masukkan kode OTP 6 digit yang dikirim ke '
-                '${saluran == 'email' ? 'email & ' : ''}kotak notifikasi akun '
-                'untuk ${target.trim()}.',
+                'email & kotak notifikasi akun untuk ${target.trim()}.',
                 style: const TextStyle(fontSize: 13),
               ),
               const SizedBox(height: 12),
@@ -450,7 +445,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                       });
                       try {
                         await _api.konfirmasiVerifikasi(
-                          saluran: saluran,
+                          saluran: 'email',
                           kode: kode,
                         );
                         if (ctx.mounted) Navigator.of(ctx).pop(true);
@@ -476,11 +471,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
 
     if (berhasil == true && mounted) {
       await _muatProfil(tampilkanMemuat: false);
-      _tampilkanPesan(
-        saluran == 'email'
-            ? 'Email berhasil diverifikasi.'
-            : 'Nomor HP berhasil diverifikasi.',
-      );
+      _tampilkanPesan('Email berhasil diverifikasi.');
     }
   }
 
@@ -797,16 +788,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                           terverifikasi: profil.emailTerverifikasi,
                           onTap: profil.emailTerverifikasi
                               ? null
-                              : () => _bukaVerifikasi('email'),
-                        ),
-                        _chipVerifikasi(
-                          label: profil.phoneTerverifikasi
-                              ? 'HP Terverifikasi'
-                              : 'Verifikasi HP',
-                          terverifikasi: profil.phoneTerverifikasi,
-                          onTap: profil.phoneTerverifikasi
-                              ? null
-                              : () => _bukaVerifikasi('phone'),
+                              : _bukaVerifikasiEmail,
                         ),
                       ],
                     ),
@@ -1499,7 +1481,7 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
                         child: FlutterMap(
                           mapController: _mapController,
                           options: MapOptions(
-                            initialCenter: const LatLng(-7.9666, 112.6326),
+                            initialCenter: const LatLng(-7.9912, 112.6208),
                             initialZoom: 14,
                             onTap: (_, titik) => _saatPetaDiklik(titik),
                             onMapReady: () {

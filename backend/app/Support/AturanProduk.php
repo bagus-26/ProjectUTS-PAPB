@@ -22,6 +22,12 @@ class AturanProduk
             'deskripsi' => ['nullable', 'string'],
             'bisa_pedas' => ['required', 'boolean'],
             'waktu_persiapan_menit' => ['required', 'integer', 'min:0', 'max:65535'],
+            'penawaran_spesial' => ['nullable', 'boolean'],
+            'label_penawaran' => ['nullable', 'string', 'max:60'],
+            'diskon_persen' => ['nullable', 'integer', 'min:0', 'max:99'],
+            'teks_penawaran' => ['nullable', 'string', 'max:140'],
+            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'hapus_gambar' => ['nullable', 'boolean'],
         ];
     }
 

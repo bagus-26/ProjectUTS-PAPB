@@ -10,6 +10,8 @@ use App\Models\Produk;
 use App\Models\Toko;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -187,5 +189,66 @@ class ProdukPesananFiturTest extends TestCase
             ->assertOk()
             ->assertSee('Laporan Penjualan MakanYuk!')
             ->assertSee('MY-20261215-0001');
+    }
+
+    public function test_admin_tambah_dan_toggle_menu_penawaran_spesial_sinkron_ke_api_pelanggan(): void
+    {
+        Storage::fake('public');
+        $this->buatPelanggan();
+        $headers = ['Authorization' => 'Bearer token-fitur-1'];
+
+        $admin = User::query()->create([
+            'name' => 'Admin Spesial',
+            'email' => 'admin-spesial@makanyuk.test',
+            'password' => 'admin12345',
+            'is_admin' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post('/admin/produk', [
+                'nama' => 'Paket Hemat Sukun',
+                'harga' => 19000,
+                'kategori' => 'Makanan',
+                'stok' => 15,
+                'tersedia' => '1',
+                'bisa_pedas' => '1',
+                'waktu_persiapan_menit' => 12,
+                'penawaran_spesial' => '1',
+                'label_penawaran' => 'DISKON 35%',
+                'diskon_persen' => 35,
+                'teks_penawaran' => 'Khusus menu baru minggu ini',
+                'gambar' => UploadedFile::fake()->createWithContent(
+                    'spesial.png',
+                    (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),
+                ),
+            ])
+            ->assertRedirect(route('admin.produk.index'));
+
+        $produk = Produk::query()->where('nama', 'Paket Hemat Sukun')->firstOrFail();
+        $this->assertTrue($produk->penawaran_spesial);
+        $this->assertSame('DISKON 35%', $produk->label_penawaran);
+        $this->assertSame(35, $produk->diskon_persen);
+        $this->assertNotNull($produk->gambar);
+        Storage::disk('public')->assertExists($produk->gambar);
+
+        $this->getJson('/api/produk?penawaran_spesial=1', $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.nama', 'Paket Hemat Sukun')
+            ->assertJsonPath('data.0.penawaran_spesial', true)
+            ->assertJsonPath('data.0.label_penawaran', 'DISKON 35%')
+            ->assertJsonPath('data.0.diskon_persen', 35)
+            ->assertJsonPath('data.0.teks_penawaran', 'Khusus menu baru minggu ini');
+
+        $this->actingAs($admin)
+            ->patch('/admin/produk/'.$produk->id.'/penawaran-spesial', [
+                'penawaran_spesial' => '0',
+            ])
+            ->assertRedirect();
+
+        $this->getJson('/api/produk?penawaran_spesial=1', $headers)
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
     }
 }

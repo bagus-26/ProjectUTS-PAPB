@@ -12,6 +12,7 @@ import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
 import '../widget/bilah_pencarian.dart';
+import '../widget/gambar_menu.dart';
 import '../widget/kartu_produk.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
@@ -63,6 +64,8 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   String _kataKunciCari = '';
   Timer? _debounceCari;
+  final PageController _bannerSpesialController = PageController();
+  int _indeksBannerSpesial = 0;
 
   // Data ringkas pengguna untuk top bar personal
   String _namaPengguna = 'Pelanggan';
@@ -83,6 +86,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   @override
   void dispose() {
     _debounceCari?.cancel();
+    _bannerSpesialController.dispose();
     super.dispose();
   }
 
@@ -142,6 +146,16 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     final daftar = _produkTersedia;
     if (_kataKunciCari.trim().isNotEmpty) return daftar;
     return daftar.take(4).toList(growable: false);
+  }
+
+  /// Menu penawaran spesial yang ditambahkan admin, terbaru di paling depan.
+  List<Produk> get _produkPenawaranSpesial {
+    final daftar = _produkTersedia
+        .where((p) => p.penawaranSpesial)
+        .toList(growable: false);
+    final hasil = List<Produk>.of(daftar);
+    hasil.sort((a, b) => b.id.compareTo(a.id));
+    return hasil;
   }
 
   /// `GET /api/produk?cari=` — pencarian tetap dikerjakan server.
@@ -575,9 +589,91 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   }
 
   Widget _bangunBannerPromo() {
+    final daftarSpesial = _produkPenawaranSpesial;
+    if (daftarSpesial.isEmpty) {
+      return _bangunKartuBannerPromo(
+        judulUtama: 'DISKON 40%',
+        subteks: 'Untuk pesanan pertamamu',
+        onPesan: () => _bukaSemuaMenu(),
+      );
+    }
+
+    if (daftarSpesial.length == 1) {
+      return _bangunKartuProdukSpesial(daftarSpesial.first);
+    }
+
+    final indeksAktif = _indeksBannerSpesial.clamp(0, daftarSpesial.length - 1);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 172,
+          child: PageView.builder(
+            controller: _bannerSpesialController,
+            itemCount: daftarSpesial.length,
+            onPageChanged: (indeks) {
+              setState(() => _indeksBannerSpesial = indeks);
+            },
+            itemBuilder: (context, indeks) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: _bangunKartuProdukSpesial(daftarSpesial[indeks]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < daftarSpesial.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == indeksAktif ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  color: i == indeksAktif
+                      ? TemaWarna.aksenHarga(context)
+                      : TemaWarna.teksRedup(context).withAlpha(90),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _bangunKartuProdukSpesial(Produk produk) {
+    final label = produk.labelPenawaran?.trim();
+    final judulUtama = (label != null && label.isNotEmpty)
+        ? label
+        : (produk.diskonPersen != null && produk.diskonPersen! > 0
+              ? 'DISKON ${produk.diskonPersen}%'
+              : produk.nama);
+
+    final teksTambahan = produk.teksPenawaran?.trim();
+    final subteks = (teksTambahan != null && teksTambahan.isNotEmpty)
+        ? '${produk.nama} • ${formatRupiah(produk.harga)}\n$teksTambahan'
+        : '${produk.nama} • ${formatRupiah(produk.harga)}';
+
+    return _bangunKartuBannerPromo(
+      judulUtama: judulUtama,
+      subteks: subteks,
+      onPesan: () => _bukaRincian(produk),
+      produk: produk,
+    );
+  }
+
+  Widget _bangunKartuBannerPromo({
+    required String judulUtama,
+    required String subteks,
+    required VoidCallback onPesan,
+    Produk? produk,
+  }) {
     final gelap = TemaWarna.isGelap(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
+      padding: const EdgeInsets.fromLTRB(18, 14, 12, 14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.centerLeft,
@@ -617,11 +713,11 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'DISKON 40%',
+                    judulUtama,
                     maxLines: 1,
                     style: TextStyle(
-                      fontSize: 26,
-                      height: 1,
+                      fontSize: 24,
+                      height: 1.05,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.3,
                       color: TemaWarna.teksJudul(context),
@@ -630,7 +726,9 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Untuk pesanan pertamamu',
+                  subteks,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w500,
@@ -639,9 +737,9 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                         : const Color(0xFF7A5A40),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 FilledButton(
-                  onPressed: () => _bukaSemuaMenu(),
+                  onPressed: onPesan,
                   style: FilledButton.styleFrom(
                     backgroundColor: TemaWarna.cokelatPekat,
                     foregroundColor: Colors.white,
@@ -667,19 +765,25 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               child: SizedBox(
                 height: 124,
                 width: double.infinity,
-                child: Image.asset(
-                  'assets/images/menu/Nasi Goreng Spesial.jpg',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    color: const Color(0xFFF3D9C0),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.restaurant_rounded,
-                      size: 40,
-                      color: TemaWarna.cokelatKaramel,
-                    ),
-                  ),
-                ),
+                child: produk != null
+                    ? GambarMenu(
+                        nama: produk.nama,
+                        kategori: produk.kategori,
+                        gambarUrl: produk.gambarUrl,
+                      )
+                    : Image.asset(
+                        'assets/images/menu/Nasi Goreng Spesial.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          color: const Color(0xFFF3D9C0),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.restaurant_rounded,
+                            size: 40,
+                            color: TemaWarna.cokelatKaramel,
+                          ),
+                        ),
+                      ),
               ),
             ),
           ),
