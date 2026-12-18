@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Lokasi hanya digunakan saat Anda memilih alamat pengiriman dari lokasi perangkat.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Simpan gambar QR pembayaran ke galeri Anda.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pilih foto untuk ditampilkan pada profil MakanYuk! Anda.</string>
 	<key>UIApplicationSceneManifest</key>
