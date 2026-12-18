@@ -16,6 +16,7 @@ import '../widget/gambar_menu.dart';
 import '../umum/galat_ui.dart';
 import 'halaman_checkout.dart';
 import 'halaman_rincian_produk.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Keranjang Belanja (Kelompok 1: MakanYuk!)
 ///
@@ -174,7 +175,7 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
         backgroundColor: TemaWarna.latarHalaman(context),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        title: Text(
+        title: Teks(
           'Keranjang',
           style: TextStyle(
             fontSize: 20,
@@ -274,7 +275,7 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      Teks(
                         item.nama,
                         style: TextStyle(
                           fontSize: 15,
@@ -283,7 +284,7 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      Text(
+                      Teks(
                         label == null ? namaPorsi : '$namaPorsi • $label',
                         style: TextStyle(
                           fontSize: 12,
@@ -292,7 +293,7 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
                       ),
                       if (catatan != null && catatan.isNotEmpty) ...[
                         const SizedBox(height: 3),
-                        Text(
+                        Teks(
                           'Catatan: $catatan',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -304,7 +305,7 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
                         ),
                       ],
                       const SizedBox(height: 8),
-                      Text(
+                      Teks(
                         formatRupiah(item.hargaSatuan),
                         style: TextStyle(
                           fontSize: 14,
@@ -319,7 +320,7 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     IconButton(
-                      tooltip: 'Hapus item',
+                      tooltip: Bahasa.t('Hapus item'),
                       icon: const Icon(Icons.delete_outline_rounded, size: 20),
                       color: Colors.grey.shade500,
                       onPressed: diproses ? null : () => _hapusItem(item),
@@ -376,7 +377,7 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
+                Teks(
                   'Subtotal',
                   style: TextStyle(
                     fontSize: 16,
@@ -384,7 +385,7 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
                     color: TemaWarna.teksIsi(context),
                   ),
                 ),
-                Text(
+                Teks(
                   // Subtotal dari `ringkasan.subtotal` server (D-06)
                   formatRupiah(_subtotal),
                   style: TextStyle(

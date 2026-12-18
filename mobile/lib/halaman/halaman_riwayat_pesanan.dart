@@ -14,6 +14,7 @@ import '../widget/tampilan_muat.dart';
 import '../widget/gambar_menu.dart';
 import 'halaman_detail_pesanan.dart';
 import 'halaman_utama.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Riwayat Pesanan (MakanYuk! - Kelompok 1)
 ///
@@ -214,7 +215,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
           backgroundColor: berhasil > 0
               ? TemaWarna.hitamTombol
               : TemaWarna.merahHabis,
-          content: Text(pesan.trim()),
+          content: Teks(pesan.trim()),
         ),
       );
   }
@@ -242,7 +243,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             }
           },
         ),
-        title: Text(
+        title: Teks(
           'Riwayat Pesanan',
           style: TextStyle(
             fontSize: 20,
@@ -309,7 +310,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
-                  label: Text(f),
+                  label: Teks(f),
                   selected: aktif,
                   onSelected: (val) {
                     if (val) setState(() => _filterTerpilih = f);
@@ -340,7 +341,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             Padding(
               padding: const EdgeInsets.all(32),
               child: Center(
-                child: Text(
+                child: Teks(
                   'Tidak ada pesanan berstatus $_filterTerpilih.',
                   style: TextStyle(color: TemaWarna.teksRedup(context)),
                 ),
@@ -355,7 +356,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                   width: double.infinity,
                   child: OutlinedButton(
                     onPressed: _memuatLagi ? null : _muatBerikutnya,
-                    child: Text(
+                    child: Teks(
                       _memuatLagi ? 'Memuat...' : 'Muat lebih banyak',
                     ),
                   ),
@@ -394,7 +395,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                Teks(
                   'Pesanan Berhasil Diselesaikan!',
                   style: TextStyle(
                     fontSize: 13,
@@ -403,7 +404,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                Teks(
                   'Terima kasih telah menikmati sajian MakanYuk!.',
                   style: TextStyle(
                     fontSize: 11,
@@ -414,7 +415,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             ),
           ),
           IconButton(
-            tooltip: 'Tutup',
+            tooltip: Bahasa.t('Tutup'),
             icon: const Icon(Icons.close_rounded, size: 18),
             color: TemaWarna.teksRedup(context),
             onPressed: () => setState(() => _bannerTampil = false),
@@ -449,7 +450,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(
+                child: Teks(
                   '${_formatWaktu(pesanan.dibuatPada)}\n${pesanan.nomorPesanan}',
                   style: TextStyle(
                     fontSize: 12,
@@ -485,7 +486,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      Teks(
                         _ringkasanMenu(pesanan),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -496,7 +497,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
+                      Teks(
                         _subItem(pesanan),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -506,7 +507,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
+                      Teks(
                         '${formatRupiah(pesanan.total)} • ${pesanan.items.length} Menu',
                         style: TextStyle(
                           fontSize: 12,
@@ -535,12 +536,12 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                       ..clearSnackBars()
                       ..showSnackBar(
                         const SnackBar(
-                          content: Text('Terima kasih atas ulasanmu!'),
+                          content: Teks('Terima kasih atas ulasanmu!'),
                         ),
                       );
                   },
                   icon: const Icon(Icons.star_outline_rounded, size: 16),
-                  label: const Text(
+                  label: const Teks(
                     'Beri Ulasan',
                     style: TextStyle(fontSize: 12),
                   ),
@@ -558,7 +559,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                 onPressed:
                     _sedangPesanLagi ? null : () => _pesanLagi(pesanan),
                 icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text(
+                label: const Teks(
                   'Pesan Lagi',
                   style: TextStyle(fontSize: 12),
                 ),
@@ -594,7 +595,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
         color: warnaLatar,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Text(
+      child: Teks(
         '● ${pesanan.labelStatus}',
         style: TextStyle(
           fontSize: 11,

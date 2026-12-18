@@ -4,6 +4,7 @@ import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman pemulihan password 2 tahap: minta OTP lalu konfirmasi reset password.
 class HalamanLupaPassword extends StatefulWidget {
@@ -106,7 +107,7 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Password berhasil direset. Silakan login kembali.'),
+          content: Teks('Password berhasil direset. Silakan login kembali.'),
         ),
       );
       Navigator.of(context).pop();
@@ -153,7 +154,7 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
                         children: [
                           LogoMakanYuk(lebar: lebarLogo),
                           const SizedBox(height: 16),
-                          Text(
+                          Teks(
                             'Lupa Password',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -164,7 +165,7 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text(
+                          Teks(
                             _tahapKonfirmasi
                                 ? 'Masukkan kode 6 digit dan password barumu.'
                                 : 'Masukkan email atau username akunmu untuk menerima kode reset.',
@@ -228,7 +229,7 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
                           ],
                           if (_infoSukses != null) ...[
                             const SizedBox(height: 12),
-                            Text(
+                            Teks(
                               _infoSukses!,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
@@ -240,7 +241,7 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
                           ],
                           if (_galatUmum != null) ...[
                             const SizedBox(height: 12),
-                            Text(
+                            Teks(
                               _galatUmum!,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
@@ -262,7 +263,7 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
                             const SizedBox(height: 12),
                             TextButton(
                               onPressed: () => setState(() => _tahapKonfirmasi = true),
-                              child: Text(
+                              child: Teks(
                                 'Sudah punya kode? Masukkan di sini',
                                 style: TextStyle(
                                   fontFamily: TemaAutentikasi.fontFamily,

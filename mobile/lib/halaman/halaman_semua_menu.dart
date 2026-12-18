@@ -14,6 +14,7 @@ import '../widget/tampilan_muat.dart';
 import 'halaman_keranjang.dart';
 import 'halaman_menu_favorit.dart';
 import 'halaman_rincian_produk.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Semua Menu — padanan `all_menu_screen.dart` pada struktur proyek
 /// yang memakai penamaan Bahasa Indonesia.
@@ -270,7 +271,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(
+                Teks(
                   'Filter Menu',
                   style: TextStyle(
                     fontSize: 18,
@@ -282,7 +283,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                 for (final opsi in _pilihanUrutan)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(
+                    title: Teks(
                       opsi,
                       style: TextStyle(
                         fontSize: 14,
@@ -352,7 +353,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
           backgroundColor: TemaWarna.cokelatPekat,
-          content: Text('${produk.nama} ditambahkan ke keranjang'),
+          content: Teks('${produk.nama} ditambahkan ke keranjang'),
         ),
       );
     } on GalatApi catch (galat) {
@@ -360,7 +361,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: TemaWarna.merahHabis,
-          content: Text(galat.pesan),
+          content: Teks(galat.pesan),
         ),
       );
     }
@@ -405,14 +406,14 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
         centerTitle: true,
         leadingWidth: 64,
         leading: IconButton(
-          tooltip: 'Kembali',
+          tooltip: Bahasa.t('Kembali'),
           icon: Icon(
             Icons.arrow_back_rounded,
             color: TemaWarna.teksJudul(context),
           ),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
+        title: Teks(
           'Semua Menu',
           style: TextStyle(
             fontSize: 20,
@@ -457,7 +458,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                   child: OutlinedButton(
                     onPressed: _memuatLagi ? null : _muatBerikutnya,
-                    child: Text(
+                    child: Teks(
                       _memuatLagi ? 'Memuat...' : 'Muat lebih banyak',
                     ),
                   ),
@@ -555,7 +556,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                       ]
                     : null,
               ),
-              child: Text(
+              child: Teks(
                 '$kategori ($jumlah)',
                 style: TextStyle(
                   fontSize: 13,

@@ -9,6 +9,7 @@ import '../umum/format_rupiah.dart';
 import '../umum/tema_warna.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_muat.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Promo & Tukar Poin.
 ///
@@ -139,7 +140,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           backgroundColor: TemaWarna.cokelatPekat,
-          content: Text(pesan),
+          content: Teks(pesan),
         ),
       );
   }
@@ -151,7 +152,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
       appBar: AppBar(
         backgroundColor: TemaWarna.latarHalaman(context),
         surfaceTintColor: Colors.transparent,
-        title: const Text(
+        title: const Teks(
           'Promo & Tukar Poin',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
@@ -257,7 +258,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                Teks(
                   'Poin Reward',
                   style: TextStyle(
                     fontSize: 12.5,
@@ -266,7 +267,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                Teks(
                   '${_formatAngka(poin)} Poin',
                   style: TextStyle(
                     fontSize: 22,
@@ -275,7 +276,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                Teks(
                   'Dapat 100 poin setiap transaksi Rp 10.000',
                   style: TextStyle(
                     fontSize: 11,
@@ -301,7 +302,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          Teks(
             'Punya kode promo?',
             style: TextStyle(
               fontSize: 14,
@@ -319,7 +320,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
                   textCapitalization: TextCapitalization.characters,
                   onSubmitted: (_) => _klaimKode(),
                   decoration: InputDecoration(
-                    hintText: 'Contoh: MAKAN20',
+                    hintText: Bahasa.t('Contoh: MAKAN20'),
                     isDense: true,
                     filled: true,
                     fillColor: TemaWarna.latarInput(context),
@@ -365,7 +366,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Klaim'),
+                      : const Teks('Klaim'),
                 ),
               ),
             ],
@@ -379,7 +380,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
+        Teks(
           judul,
           style: TextStyle(
             fontSize: 16,
@@ -387,7 +388,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
             color: TemaWarna.teksIsi(context),
           ),
         ),
-        Text(
+        Teks(
           keterangan,
           style: TextStyle(
             fontSize: 12,
@@ -405,7 +406,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
         color: TemaWarna.latarInput(context),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Text(
+      child: Teks(
         pesan,
         style: TextStyle(fontSize: 12.5, color: TemaWarna.teksRedup(context)),
       ),
@@ -451,7 +452,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    Teks(
                       promo.judul,
                       style: TextStyle(
                         fontSize: 14,
@@ -460,7 +461,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    Text(
+                    Teks(
                       promo.deskripsi?.trim().isNotEmpty == true
                           ? promo.deskripsi!
                           : 'Voucher MakanYuk!',
@@ -491,7 +492,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
           Row(
             children: [
               Expanded(
-                child: Text(
+                child: Teks(
                   sudahDimiliki
                       ? 'Voucher sudah ada di akunmu'
                       : promo.bisaDitukarPoin
@@ -529,7 +530,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
                             color: Colors.white,
                           ),
                         )
-                      : Text(
+                      : Teks(
                           sudahDimiliki
                               ? 'Dimiliki'
                               : poinTidakCukup
@@ -578,7 +579,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                Teks(
                   promo?.judul ?? 'Voucher MakanYuk!',
                   style: TextStyle(
                     fontSize: 13,
@@ -587,7 +588,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                Teks(
                   '${promo?.kode ?? '-'} • ${voucher.labelStatus}',
                   style: TextStyle(
                     fontSize: 11.5,
@@ -597,7 +598,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
               ],
             ),
           ),
-          Text(
+          Teks(
             promo?.labelDiskon ?? '',
             style: TextStyle(
               fontSize: 13,
@@ -618,7 +619,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
         borderRadius: BorderRadius.circular(7),
         border: Border.all(color: TemaWarna.garisBatas(context)),
       ),
-      child: Text(
+      child: Teks(
         teks,
         style: TextStyle(
           fontSize: 10.5,

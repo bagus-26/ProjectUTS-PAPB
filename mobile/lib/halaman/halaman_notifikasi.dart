@@ -8,6 +8,7 @@ import '../pengelola/pengelola_notifikasi.dart';
 import '../umum/tema_warna.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_muat.dart';
+import '../umum/bahasa.dart';
 
 /// Daftar notifikasi lonceng pelanggan (`GET /api/notifications`).
 ///
@@ -81,13 +82,13 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
       appBar: AppBar(
         backgroundColor: TemaWarna.latarHalaman(context),
         surfaceTintColor: Colors.transparent,
-        title: const Text(
+        title: const Teks(
           'Notifikasi',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           IconButton(
-            tooltip: 'Muat ulang',
+            tooltip: Bahasa.t('Muat ulang'),
             onPressed: () => _muatNotifikasi(tampilkanMemuat: false),
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -130,7 +131,7 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text(
+              Teks(
                 'Belum ada notifikasi',
                 style: TextStyle(
                   fontSize: 16,
@@ -139,7 +140,7 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
+              Teks(
                 'Info poin reward dan balasan CS akan muncul di sini.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -205,7 +206,7 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
+                      child: Teks(
                         notifikasi.judul,
                         style: TextStyle(
                           fontSize: 13.5,
@@ -228,7 +229,7 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
                   ],
                 ),
                 const SizedBox(height: 3),
-                Text(
+                Teks(
                   notifikasi.pesan,
                   style: TextStyle(
                     fontSize: 12.5,
@@ -237,7 +238,7 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
                   ),
                 ),
                 const SizedBox(height: 5),
-                Text(
+                Teks(
                   _formatWaktu(notifikasi.dibuatPada),
                   style: TextStyle(
                     fontSize: 10.5,
@@ -277,5 +278,5 @@ String _formatWaktu(String? teks) {
   final jam = lokal.hour.toString().padLeft(2, '0');
   final menit = lokal.minute.toString().padLeft(2, '0');
 
-  return '${lokal.day} ${bulan[lokal.month - 1]} ${lokal.year} • $jam:$menit';
+  return '${lokal.day} ${Bahasa.t(bulan[lokal.month - 1])} ${lokal.year} • $jam:$menit';
 }

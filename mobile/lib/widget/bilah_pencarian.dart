@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Widget bilah pencarian produk yang terintegrasi query parameter ?cari=
 /// Sesuai UI MakanYuk! halaman katalog dan favorit
@@ -67,7 +68,7 @@ class _BilahPencarianState extends State<BilahPencarian> {
     return IconButton(
       icon: const Icon(Icons.close_rounded, size: 18),
       color: Colors.grey.shade600,
-      tooltip: 'Bersihkan pencarian',
+      tooltip: Bahasa.t('Bersihkan pencarian'),
       onPressed: _bersihkan,
     );
   }
@@ -76,7 +77,7 @@ class _BilahPencarianState extends State<BilahPencarian> {
     return IconButton(
       icon: Icon(widget.ikonFilter, size: 21),
       color: TemaWarna.teksJudul(context),
-      tooltip: 'Filter menu',
+      tooltip: Bahasa.t('Filter menu'),
       onPressed: widget.saatFilterDitekan,
     );
   }
@@ -134,7 +135,7 @@ class _BilahPencarianState extends State<BilahPencarian> {
               ),
               decoration: InputDecoration(
                 filled: false,
-                hintText: widget.petunjuk,
+                hintText: Bahasa.t(widget.petunjuk),
                 hintStyle: TextStyle(
                   fontSize: 14,
                   color: TemaWarna.teksRedup(context),

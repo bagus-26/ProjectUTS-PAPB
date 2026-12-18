@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Widget pemilih kategori produk yang menyaring data via query parameter ?kategori=
 /// Mendukung tampilan Pill (Semua Menu) dan Mode Ikon Lingkaran (Dashboard Utama)
@@ -83,7 +84,7 @@ class ChipKategori extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
+                  Teks(
                     kategori,
                     style: TextStyle(
                       fontSize: 13,
@@ -148,7 +149,7 @@ class ChipKategori extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  Teks(
                     kategori,
                     style: TextStyle(
                       fontSize: 13,
@@ -160,7 +161,7 @@ class ChipKategori extends StatelessWidget {
                   ),
                   if (total != null) ...[
                     const SizedBox(width: 6),
-                    Text(
+                    Teks(
                       '$total',
                       style: TextStyle(
                         fontSize: 12,

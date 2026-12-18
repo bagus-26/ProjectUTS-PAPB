@@ -21,6 +21,7 @@ import '../widget/gambar_menu.dart';
 import 'halaman_pembayaran_xendit.dart';
 import 'halaman_riwayat_pesanan.dart';
 import 'halaman_utama.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Rincian Pesanan (`HalamanRincianPesanan` pada PRD 7.1).
 ///
@@ -165,20 +166,20 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Batalkan Pesanan?'),
-        content: const Text(
+        title: const Teks('Batalkan Pesanan?'),
+        content: const Teks(
           'Pesanan ini akan dibatalkan dan stok menu dikembalikan ke toko. '
           'Tautan pembayaran yang belum dibayar juga tidak akan berlaku lagi.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Kembali'),
+            child: const Teks('Kembali'),
           ),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: TemaWarna.merahHabis),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Ya, Batalkan'),
+            child: const Teks('Ya, Batalkan'),
           ),
         ],
       ),
@@ -191,7 +192,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     if (!mounted || _pesanan?.status != 'dibatalkan') return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Pesanan berhasil dibatalkan.')),
+      const SnackBar(content: Teks('Pesanan berhasil dibatalkan.')),
     );
   }
 
@@ -332,12 +333,12 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            const Teks(
               'Pesanan Telah Diterima!',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
-            const Text(
+            const Teks(
               'Terima kasih sudah memesan di MakanYuk!. Selamat menikmati sajian kulinermu!',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: TemaWarna.teksSekunder),
@@ -355,11 +356,11 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      Teks(
                         pesanan.nomorPesanan,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      Text(
+                      Teks(
                         '${pesanan.items.length} Menu Pilihan',
                         style: const TextStyle(
                           fontSize: 12,
@@ -368,7 +369,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                       ),
                     ],
                   ),
-                  Text(
+                  Teks(
                     formatRupiah(pesanan.total),
                     style: const TextStyle(
                       fontSize: 16,
@@ -405,7 +406,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
         backgroundColor: TemaWarna.latarHalaman(context),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        title: Text(
+        title: Teks(
           'Detail Pesanan',
           style: TextStyle(
             fontSize: 20,
@@ -466,7 +467,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _lencanaStatus(pesanan.status),
-                  Text(
+                  Teks(
                     pesanan.nomorPesanan,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
@@ -477,7 +478,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 ],
               ),
               const SizedBox(height: 12),
-              Text(
+              Teks(
                 _judulStatus(pesanan.status),
                 style: TextStyle(
                   fontSize: 18,
@@ -486,7 +487,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
+              Teks(
                 _pesanStatus(pesanan.status),
                 style: TextStyle(
                   fontSize: 13,
@@ -535,7 +536,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                     color: TemaWarna.aksenUtama(context),
                   ),
                   const SizedBox(width: 8),
-                  Text(
+                  Teks(
                     '[${pesanan.labelAlamat}]',
                     style: TextStyle(
                       fontSize: 13,
@@ -553,12 +554,12 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       icon: const Icon(Icons.map_outlined, size: 16),
-                      label: const Text('Maps', style: TextStyle(fontSize: 12)),
+                      label: const Teks('Maps', style: TextStyle(fontSize: 12)),
                     ),
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
+              Teks(
                 pesanan.namaPenerima,
                 style: const TextStyle(
                   fontSize: 14,
@@ -568,7 +569,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
               if (pesanan.phone != null &&
                   pesanan.phone!.trim().isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text(
+                Teks(
                   pesanan.phone!,
                   style: const TextStyle(
                     fontSize: 12,
@@ -577,7 +578,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 ),
               ],
               const SizedBox(height: 8),
-              Text(
+              Teks(
                 pesanan.alamatLengkap,
                 style: const TextStyle(
                   fontSize: 12.5,
@@ -609,7 +610,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              Teks(
                 'Rincian Menu (${pesanan.items.length} Menu)',
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
@@ -639,7 +640,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            Teks(
                               '${item.jumlah}x ${item.namaProduk}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
@@ -648,7 +649,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                             ),
                             if (item.varianNama != null ||
                                 item.labelPedas != null)
-                              Text(
+                              Teks(
                                 [
                                   if (item.varianNama != null) item.varianNama!,
                                   if (item.labelPedas != null) item.labelPedas!,
@@ -660,7 +661,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                               ),
                             if (item.catatan != null &&
                                 item.catatan!.trim().isNotEmpty)
-                              Text(
+                              Teks(
                                 'Catatan: ${item.catatan}',
                                 style: const TextStyle(
                                   fontSize: 11,
@@ -678,7 +679,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                                     namaProduk: item.namaProduk,
                                     pesananId: pesanan.id,
                                   ),
-                                  child: const Text(
+                                  child: const Teks(
                                     'Beri Ulasan ★',
                                     style: TextStyle(
                                       fontSize: 12,
@@ -691,7 +692,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                           ],
                         ),
                       ),
-                      Text(
+                      Teks(
                         formatRupiah(item.subtotal),
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
@@ -791,7 +792,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    Teks(
                       '$namaPetugas • Kurir Toko',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
@@ -801,7 +802,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                     ),
                     if (pesanan.wilayahKurir != null &&
                         pesanan.wilayahKurir!.isNotEmpty)
-                      Text(
+                      Teks(
                         pesanan.wilayahKurir!,
                         style: TextStyle(
                           fontSize: 12,
@@ -809,7 +810,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                         ),
                       ),
                     if (estimasi != null)
-                      Text(
+                      Teks(
                         'Estimasi tiba ~$estimasi menit',
                         style: TextStyle(
                           fontSize: 12,
@@ -822,7 +823,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
               ),
               if (telepon != null && telepon.trim().isNotEmpty)
                 IconButton(
-                  tooltip: 'Hubungi kurir',
+                  tooltip: Bahasa.t('Hubungi kurir'),
                   onPressed: () {
                     final uri = Uri(scheme: 'tel', path: telepon.trim());
                     launchUrl(uri);
@@ -918,7 +919,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, perbarui) => AlertDialog(
-          title: Text('Ulas $namaProduk'),
+          title: Teks('Ulas $namaProduk'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -946,8 +947,8 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 maxLines: 3,
                 maxLength: 500,
                 decoration: InputDecoration(
-                  hintText: 'Tulis pengalaman kamu menikmati menu ini...',
-                  errorText: galatForm,
+                  hintText: Bahasa.t('Tulis pengalaman kamu menikmati menu ini...'),
+                  errorText: galatForm == null ? null : Bahasa.t(galatForm!),
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -957,7 +958,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
             TextButton(
               onPressed:
                   sedangKirim ? null : () => Navigator.of(ctx).pop(false),
-              child: const Text('Batal'),
+              child: const Teks('Batal'),
             ),
             FilledButton(
               onPressed: sedangKirim
@@ -987,7 +988,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                         });
                       }
                     },
-              child: Text(sedangKirim ? 'Mengirim...' : 'Kirim'),
+              child: Teks(sedangKirim ? 'Mengirim...' : 'Kirim'),
             ),
           ],
         ),
@@ -1015,7 +1016,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
         children: [
           Expanded(
             flex: 2,
-            child: Text(
+            child: Teks(
               label,
               style: TextStyle(
                 fontSize: 13,
@@ -1029,7 +1030,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
           const SizedBox(width: 12),
           Expanded(
             flex: 3,
-            child: Text(
+            child: Teks(
               nilai,
               textAlign: TextAlign.right,
               softWrap: true,
@@ -1072,7 +1073,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
         color: warna,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(
+      child: Teks(
         teks,
         style: TextStyle(
           fontSize: 12,
@@ -1173,7 +1174,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 child: OutlinedButton.icon(
                   onPressed: sedangProses ? null : _batalkanPesanan,
                   icon: const Icon(Icons.close_rounded, size: 18),
-                  label: const Text('Batalkan Pesanan'),
+                  label: const Teks('Batalkan Pesanan'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: TemaWarna.merahHabis,
                     side: const BorderSide(color: TemaWarna.merahHabis),
@@ -1222,7 +1223,7 @@ class _StepItem extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
+        Teks(
           label,
           style: TextStyle(
             fontSize: 11,

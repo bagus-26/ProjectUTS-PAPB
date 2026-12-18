@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../model/metode_pembayaran.dart';
+import '../umum/bahasa.dart';
 
 /// Popup "Pilih Pembayaran" bergaya katalog kanal pembayaran.
 ///
@@ -285,7 +286,7 @@ class _PopupMetodePembayaranState extends State<_PopupMetodePembayaran> {
                       color: _aksen,
                       borderRadius: BorderRadius.circular(9),
                     ),
-                    child: const Text(
+                    child: const Teks(
                       '5',
                       style: TextStyle(
                         fontSize: 17,
@@ -296,7 +297,7 @@ class _PopupMetodePembayaranState extends State<_PopupMetodePembayaran> {
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
-                    child: Text(
+                    child: Teks(
                       'Pilih Pembayaran',
                       style: TextStyle(
                         fontSize: 17,
@@ -307,7 +308,7 @@ class _PopupMetodePembayaranState extends State<_PopupMetodePembayaran> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    tooltip: 'Tutup',
+                    tooltip: Bahasa.t('Tutup'),
                     icon: const Icon(Icons.close_rounded, color: _teksRedup),
                   ),
                 ],
@@ -348,7 +349,7 @@ class _PopupMetodePembayaranState extends State<_PopupMetodePembayaran> {
                     if (metodeQris == null && kelompok.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 28),
-                        child: Text(
+                        child: Teks(
                           'Belum ada metode pembayaran yang aktif.',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 12, color: _teksRedup),
@@ -428,7 +429,7 @@ class _PopupMetodePembayaranState extends State<_PopupMetodePembayaran> {
                             Row(
                               children: [
                                 const Flexible(
-                                  child: Text(
+                                  child: Teks(
                                     'QRIS',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -450,7 +451,7 @@ class _PopupMetodePembayaranState extends State<_PopupMetodePembayaran> {
                               ],
                             ),
                             const SizedBox(height: 3),
-                            Text(
+                            Teks(
                               keteranganMetodePembayaran(metode),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -461,7 +462,7 @@ class _PopupMetodePembayaranState extends State<_PopupMetodePembayaran> {
                               ),
                             ),
                             const SizedBox(height: 6),
-                            const Text(
+                            const Teks(
                               'Tanpa biaya tambahan',
                               style: TextStyle(
                                 fontSize: 11,
@@ -485,7 +486,7 @@ class _PopupMetodePembayaranState extends State<_PopupMetodePembayaran> {
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       color: _aksen,
                       alignment: Alignment.center,
-                      child: const Text(
+                      child: const Teks(
                         'BEST PRICE',
                         style: TextStyle(
                           fontSize: 8.5,
@@ -512,7 +513,7 @@ class _PopupMetodePembayaranState extends State<_PopupMetodePembayaran> {
         Icon(Icons.lock_outline_rounded, size: 14, color: _teksRedup),
         SizedBox(width: 6),
         Expanded(
-          child: Text(
+          child: Teks(
             'Pembayaran diproses aman melalui Xendit. Kamu akan diarahkan ke '
             'halaman pembayaran resmi.',
             style: TextStyle(fontSize: 10.5, height: 1.35, color: _teksRedup),
@@ -539,7 +540,7 @@ class _LogoQris extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.qr_code_2_rounded, size: 24, color: Color(0xFFE31E24)),
-          Text(
+          Teks(
             'QRIS',
             style: TextStyle(
               fontSize: 8.5,
@@ -618,7 +619,7 @@ class _BagianKanalState extends State<_BagianKanal> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          Teks(
                             widget.judul,
                             style: const TextStyle(
                               fontSize: 13,
@@ -628,7 +629,7 @@ class _BagianKanalState extends State<_BagianKanal> {
                           ),
                           if (!_terbuka) ...[
                             const SizedBox(height: 3),
-                            Text(
+                            Teks(
                               _ringkasan,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -684,7 +685,7 @@ class _BagianKanalState extends State<_BagianKanal> {
                         ),
                         if (widget.tampilkanBank) ...[
                           const SizedBox(height: 12),
-                          const Text(
+                          const Teks(
                             'Bank tersedia',
                             style: TextStyle(
                               fontSize: 9.5,
@@ -749,7 +750,7 @@ class _TileKanal extends StatelessWidget {
               const SizedBox(width: 6),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 130),
-                child: Text(
+                child: Teks(
                   item.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -799,7 +800,7 @@ class _LencanaBank extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 5),
-          Text(
+          Teks(
             bank.nama,
             style: const TextStyle(
               fontSize: 9.5,

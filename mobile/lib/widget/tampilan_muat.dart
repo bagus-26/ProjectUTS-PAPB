@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Widget indikator keadaan muat (Loading State)
 /// Sesuai Kriteria 7: Tampilan memuat eksplisit dan informatif
@@ -44,7 +45,7 @@ class TampilanMuat extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            Text(
+            Teks(
               pesan,
               textAlign: TextAlign.center,
               style: TextStyle(

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman pembayaran Xendit di dalam aplikasi (WebView).
 ///
@@ -212,7 +213,7 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 3),
-          content: Text(pesan),
+          content: Teks(pesan),
         ),
       );
   }
@@ -462,7 +463,7 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
         backgroundColor: TemaWarna.latarHalaman(context),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: Text(
+        title: Teks(
           'Halaman Pembayaran',
           style: TextStyle(
             fontSize: 18,
@@ -475,7 +476,7 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: IconButton(
-              tooltip: 'Simpan QR ke galeri',
+              tooltip: Bahasa.t('Simpan QR ke galeri'),
               onPressed: _galat || _sedangMenyimpanQr
                   ? null
                   : _simpanQrDariHalaman,
@@ -516,13 +517,13 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
               color: TemaWarna.merahHabis,
             ),
             const SizedBox(height: 12),
-            const Text(
+            const Teks(
               'Halaman pembayaran tidak dapat dimuat.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
-            const Text(
+            const Teks(
               'Periksa koneksi internet, lalu coba lagi.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: TemaWarna.teksSekunder),
@@ -537,7 +538,7 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
                 _controller.reload();
               },
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Coba Lagi'),
+              label: const Teks('Coba Lagi'),
             ),
           ],
         ),

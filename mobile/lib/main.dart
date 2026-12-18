@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'halaman/halaman_splash.dart';
@@ -7,6 +8,7 @@ import 'layanan/layanan_push.dart';
 import 'layanan/sesi_auth.dart';
 import 'pengelola/pengelola_notifikasi.dart';
 import 'pengelola/pengelola_tema.dart';
+import 'umum/bahasa.dart';
 import 'umum/notifikasi_atas.dart';
 import 'umum/tema_warna.dart';
 
@@ -45,6 +47,12 @@ class AplikasiMakanYuk extends StatelessWidget {
       title: 'MakanYuk!',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: kunciScaffoldMessenger,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: Bahasa.daftarLocale,
       themeMode: modeTema,
       theme: ThemeData(
         useMaterial3: true,

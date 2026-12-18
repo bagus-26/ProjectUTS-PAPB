@@ -9,6 +9,7 @@ import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
 import 'form_produk.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Kelola Produk (CRUD Produk - Kriteria 2 Butir 4 & 5)
 class HalamanKelolaProduk extends StatefulWidget {
@@ -77,12 +78,12 @@ class _HalamanKelolaProdukState extends State<HalamanKelolaProduk> {
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Konfirmasi Hapus'),
-        content: Text('Yakin ingin menghapus menu "${produk.nama}"?'),
+        title: const Teks('Konfirmasi Hapus'),
+        content: Teks('Yakin ingin menghapus menu "${produk.nama}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Batal'),
+            child: const Teks('Batal'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: TemaWarna.merahHabis),
@@ -92,10 +93,10 @@ class _HalamanKelolaProdukState extends State<HalamanKelolaProduk> {
                 _daftarProduk.removeWhere((p) => p.id == produk.id);
               });
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Menu "${produk.nama}" berhasil dihapus.')),
+                SnackBar(content: Teks('Menu "${produk.nama}" berhasil dihapus.')),
               );
             },
-            child: const Text('Hapus'),
+            child: const Teks('Hapus'),
           ),
         ],
       ),
@@ -108,7 +109,7 @@ class _HalamanKelolaProdukState extends State<HalamanKelolaProduk> {
       backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
         backgroundColor: TemaWarna.latarHalaman(context),
-        title: const Text('Kelola Produk'),
+        title: const Teks('Kelola Produk'),
         actions: [
           IconButton(
             icon: const Icon(Icons.add_rounded),
@@ -147,8 +148,8 @@ class _HalamanKelolaProdukState extends State<HalamanKelolaProduk> {
               ),
               color: TemaWarna.latarKartu(context),
               child: ListTile(
-                title: Text(p.nama, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('${formatRupiah(p.harga)} • Stok: ${p.stok}'),
+                title: Teks(p.nama, style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Teks('${formatRupiah(p.harga)} • Stok: ${p.stok}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

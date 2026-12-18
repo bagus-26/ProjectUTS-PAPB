@@ -7,6 +7,7 @@ import '../layanan/layanan_api.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../widget/gambar_menu.dart';
+import '../umum/bahasa.dart';
 
 //tolong dibaca dulu bagian kodenya, ini sebagian dari infrastruktur aplikasi
 
@@ -202,7 +203,7 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
         return Scaffold(
           backgroundColor: TemaWarna.latarHalaman(context),
           appBar: AppBar(
-            title: const Text('Menu Favorit'),
+            title: const Teks('Menu Favorit'),
             backgroundColor: TemaWarna.latarHalaman(context),
             foregroundColor: TemaWarna.teksJudul(context),
             surfaceTintColor: Colors.transparent,
@@ -234,7 +235,7 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
                   backgroundColor: TemaWarna.cokelatUtama,
                   foregroundColor: Colors.white,
                   icon: const Icon(Icons.add),
-                  label: const Text('Tambah Favorit'),
+                  label: const Teks('Tambah Favorit'),
                 ),
         );
       },
@@ -262,7 +263,7 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
               ),
             ),
             const SizedBox(height: 24),
-            Text(
+            Teks(
               'Belum ada menu favorit',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -272,7 +273,7 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
+            Teks(
               'Tandai menu kesukaanmu supaya lebih mudah ditemukan lagi.',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -293,7 +294,7 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
                 ),
               ),
               icon: const Icon(Icons.add),
-              label: const Text('Pilih Menu Favorit'),
+              label: const Teks('Pilih Menu Favorit'),
             ),
           ],
         ),
@@ -350,7 +351,7 @@ class _KartuFavorit extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
+                Teks(
                   nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -361,7 +362,7 @@ class _KartuFavorit extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                Teks(
                   kategori,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -373,7 +374,7 @@ class _KartuFavorit extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: <Widget>[
-                    Text(
+                    Teks(
                       _formatRupiah(harga),
                       style: TextStyle(
                         fontSize: 14,
@@ -392,7 +393,7 @@ class _KartuFavorit extends StatelessWidget {
                           color: TemaWarna.latarBadgeMerah(context),
                           borderRadius: BorderRadius.circular(999),
                         ),
-                        child: const Text(
+                        child: const Teks(
                           'Habis',
                           style: TextStyle(
                             fontSize: 10,
@@ -409,7 +410,7 @@ class _KartuFavorit extends StatelessWidget {
           ),
           IconButton(
             onPressed: saatDihapus,
-            tooltip: 'Hapus dari favorit',
+            tooltip: Bahasa.t('Hapus dari favorit'),
             icon: const Icon(Icons.favorite, color: Colors.red),
           ),
         ],
@@ -507,7 +508,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: Text(
+                    child: Teks(
                       'Pilih Menu Favorit',
                       style: TextStyle(
                         fontSize: 18,
@@ -518,7 +519,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    tooltip: 'Tutup',
+                    tooltip: Bahasa.t('Tutup'),
                     icon: const Icon(Icons.close),
                   ),
                 ],
@@ -553,7 +554,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
           children: <Widget>[
             Icon(Icons.cloud_off, size: 44, color: TemaWarna.aksenUtama(context)),
             const SizedBox(height: 12),
-            Text(
+            Teks(
               _pesanGalat.isEmpty ? 'Menu belum bisa dimuat.' : _pesanGalat,
               textAlign: TextAlign.center,
               style: TextStyle(color: TemaWarna.teksJudul(context)),
@@ -562,7 +563,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
             OutlinedButton.icon(
               onPressed: _muatProduk,
               icon: const Icon(Icons.refresh),
-              label: const Text('Coba lagi'),
+              label: const Teks('Coba lagi'),
             ),
           ],
         ),
@@ -583,7 +584,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
               color: TemaWarna.aksenUtama(context),
             ),
             const SizedBox(height: 12),
-            Text(
+            Teks(
               'Belum ada produk yang bisa dipilih.',
               textAlign: TextAlign.center,
               style: TextStyle(color: TemaWarna.teksJudul(context)),
@@ -592,7 +593,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
             OutlinedButton.icon(
               onPressed: _muatProduk,
               icon: const Icon(Icons.refresh),
-              label: const Text('Muat ulang'),
+              label: const Teks('Muat ulang'),
             ),
           ],
         ),
@@ -645,7 +646,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(
+                          Teks(
                             nama,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -655,7 +656,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
                             ),
                           ),
                           const SizedBox(height: 3),
-                          Text(
+                          Teks(
                             '${_formatRupiah(harga)} • '
                             '${tersedia ? 'Tersedia' : 'Habis'}',
                             style: TextStyle(

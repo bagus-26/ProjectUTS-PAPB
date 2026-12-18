@@ -4,6 +4,7 @@ import '../layanan/sesi_auth.dart';
 import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_login.dart';
+import '../umum/bahasa.dart';
 
 class _DataSlideOnboarding {
   final String judul;
@@ -152,7 +153,7 @@ class _HalamanOnboardingState extends State<HalamanOnboarding> {
       child: Column(
         children: [
           SizedBox(height: jarakAtas),
-          Text(
+          Teks(
             slide.judul,
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -164,7 +165,7 @@ class _HalamanOnboardingState extends State<HalamanOnboarding> {
             ),
           ),
           const SizedBox(height: 10),
-          Text(
+          Teks(
             slide.subjudul,
             textAlign: TextAlign.center,
             style: TextStyle(

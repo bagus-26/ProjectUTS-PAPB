@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../model/produk.dart';
 import '../umum/tema_warna.dart';
 import '../widget/tombol_utama.dart';
+import '../umum/bahasa.dart';
 
 /// Formulir Tambah/Ubah Produk (Kelompok 1: MakanYuk!)
 class FormProduk extends StatefulWidget {
@@ -60,7 +61,7 @@ class _FormProdukState extends State<FormProduk> {
       backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
         backgroundColor: TemaWarna.latarHalaman(context),
-        title: Text(isUbah ? 'Ubah Menu' : 'Tambah Menu Baru'),
+        title: Teks(isUbah ? 'Ubah Menu' : 'Tambah Menu Baru'),
       ),
       body: Form(
         key: _formKey,
@@ -69,38 +70,38 @@ class _FormProdukState extends State<FormProduk> {
           children: [
             TextFormField(
               controller: _namaController,
-              decoration: const InputDecoration(
-                labelText: 'Nama Menu',
+              decoration: InputDecoration(
+                labelText: Bahasa.t('Nama Menu'),
                 border: OutlineInputBorder(),
               ),
               validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Nama menu wajib diisi' : null,
+                  (v == null || v.trim().isEmpty) ? Bahasa.t('Nama menu wajib diisi') : null,
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _hargaController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Harga (Rupiah)',
+              decoration: InputDecoration(
+                labelText: Bahasa.t('Harga (Rupiah)'),
                 border: OutlineInputBorder(),
               ),
               validator: (v) {
                 final n = int.tryParse(v ?? '');
-                if (n == null || n <= 0) return 'Harga harus lebih besar dari 0';
+                if (n == null || n <= 0) return Bahasa.t('Harga harus lebih besar dari 0');
                 return null;
               },
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _kategori,
-              decoration: const InputDecoration(
-                labelText: 'Kategori',
+              decoration: InputDecoration(
+                labelText: Bahasa.t('Kategori'),
                 border: OutlineInputBorder(),
               ),
               items: const [
-                DropdownMenuItem(value: 'Makanan', child: Text('Makanan')),
-                DropdownMenuItem(value: 'Minuman', child: Text('Minuman')),
-                DropdownMenuItem(value: 'Snack', child: Text('Snack')),
+                DropdownMenuItem(value: 'Makanan', child: Teks('Makanan')),
+                DropdownMenuItem(value: 'Minuman', child: Teks('Minuman')),
+                DropdownMenuItem(value: 'Snack', child: Teks('Snack')),
               ],
               onChanged: (v) {
                 if (v != null) setState(() => _kategori = v);
@@ -110,13 +111,13 @@ class _FormProdukState extends State<FormProduk> {
             TextFormField(
               controller: _stokController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Stok',
+              decoration: InputDecoration(
+                labelText: Bahasa.t('Stok'),
                 border: OutlineInputBorder(),
               ),
               validator: (v) {
                 final n = int.tryParse(v ?? '');
-                if (n == null || n < 0) return 'Stok tidak boleh negatif';
+                if (n == null || n < 0) return Bahasa.t('Stok tidak boleh negatif');
                 return null;
               },
             ),
@@ -124,14 +125,14 @@ class _FormProdukState extends State<FormProduk> {
             TextFormField(
               controller: _deskripsiController,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Deskripsi Menu (Opsional)',
+              decoration: InputDecoration(
+                labelText: Bahasa.t('Deskripsi Menu (Opsional)'),
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
             SwitchListTile(
-              title: const Text('Tersedia untuk Dipesan'),
+              title: const Teks('Tersedia untuk Dipesan'),
               value: _tersedia,
               onChanged: (v) => setState(() => _tersedia = v),
             ),

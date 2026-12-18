@@ -4,6 +4,7 @@ import '../model/produk.dart';
 import '../umum/format_rupiah.dart';
 import '../umum/tema_warna.dart';
 import 'gambar_menu.dart';
+import '../umum/bahasa.dart';
 
 /// Kartu menu pelanggan yang dipakai di Home (`home.png`) dan Semua Menu
 /// (`semua menu.png`).
@@ -99,7 +100,7 @@ class KartuProduk extends StatelessWidget {
                               color: TemaWarna.latarKartu(context).withAlpha(242),
                               borderRadius: BorderRadius.circular(9),
                             ),
-                            child: Text(
+                            child: Teks(
                               produk.kategori,
                               style: TextStyle(
                                 fontSize: 10.5,
@@ -160,7 +161,7 @@ class KartuProduk extends StatelessWidget {
                         color: TemaWarna.kuningBintang,
                       ),
                       const SizedBox(width: 4),
-                      Text(
+                      Teks(
                         _rating,
                         style: TextStyle(
                           fontSize: 12.5,
@@ -170,7 +171,7 @@ class KartuProduk extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       Expanded(
-                        child: Text(
+                        child: Teks(
                           '($_jumlahUlasan)',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -188,7 +189,7 @@ class KartuProduk extends StatelessWidget {
                 const SizedBox(height: 8),
 
                 // 3. Nama menu
-                Text(
+                Teks(
                   produk.nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -206,7 +207,7 @@ class KartuProduk extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Flexible(
-                      child: Text(
+                      child: Teks(
                         formatRupiah(produk.harga),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -220,7 +221,7 @@ class KartuProduk extends StatelessWidget {
                     const SizedBox(width: 8),
                     Semantics(
                       button: true,
-                      label: 'Tambah ${produk.nama} ke keranjang',
+                      label: Bahasa.t('Tambah ${produk.nama} ke keranjang'),
                       child: Material(
                         color: TemaWarna.cokelatPekat,
                         shape: const CircleBorder(),

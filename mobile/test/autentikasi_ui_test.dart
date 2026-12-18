@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:projek_makanyuk/halaman/halaman_daftar.dart';
@@ -10,14 +11,26 @@ import 'package:projek_makanyuk/layanan/sesi_auth.dart';
 import 'package:projek_makanyuk/model/kurir.dart';
 import 'package:projek_makanyuk/model/produk.dart';
 import 'package:projek_makanyuk/pengelola/pengelola_tema.dart';
+import 'package:projek_makanyuk/umum/bahasa.dart';
 import 'package:projek_makanyuk/umum/tema_warna.dart';
 import 'package:projek_makanyuk/widget/dekorasi_autentikasi.dart';
 
 Widget _bungkusAplikasi(Widget child) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
+    localizationsDelegates: const [
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    supportedLocales: Bahasa.daftarLocale,
     home: child,
   );
+}
+
+void _aturLocale(WidgetTester tester, Locale locale) {
+  tester.platformDispatcher.localeTestValue = locale;
+  addTearDown(tester.platformDispatcher.clearLocaleTestValue);
 }
 
 void main() {
@@ -33,6 +46,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    _aturLocale(tester, const Locale('id'));
 
     await tester.pumpWidget(
       _bungkusAplikasi(
@@ -55,6 +69,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    _aturLocale(tester, const Locale('id'));
 
     await tester.pumpWidget(_bungkusAplikasi(const HalamanOnboarding()));
     await tester.pumpAndSettle();
@@ -87,6 +102,7 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
+      _aturLocale(tester, const Locale('id'));
 
       await tester.pumpWidget(_bungkusAplikasi(const HalamanLogin()));
       await tester.pumpAndSettle();
@@ -130,6 +146,7 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
+      _aturLocale(tester, const Locale('id'));
 
       await tester.pumpWidget(_bungkusAplikasi(const HalamanLogin()));
       await tester.pumpAndSettle();
@@ -165,6 +182,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    _aturLocale(tester, const Locale('id'));
 
     await tester.pumpWidget(_bungkusAplikasi(const HalamanLogin()));
     await tester.pumpAndSettle();
@@ -189,6 +207,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    _aturLocale(tester, const Locale('id'));
 
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(_bungkusAplikasi(const HalamanLogin()));
@@ -211,6 +230,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    _aturLocale(tester, const Locale('id'));
 
     late Color latarTerbaca;
     late Color teksTerbaca;
@@ -282,5 +302,24 @@ void main() {
       produkSpesial.gambarUrl,
       'https://artandyo.cloud/storage/produk/hemat.jpg',
     );
+  });
+
+  testWidgets('UI tampil Bahasa Inggris saat locale perangkat Inggris', (
+    tester,
+  ) async {
+    _aturLocale(tester, const Locale('en'));
+
+    await tester.pumpWidget(_bungkusAplikasi(const HalamanLogin()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Username / Email'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Log In'), findsOneWidget);
+    expect(find.text('Log in with Google'), findsOneWidget);
+
+    await tester.tap(find.text('Log In'));
+    await tester.pump();
+    expect(find.text('Username or email is required.'), findsOneWidget);
+    expect(find.text('Password is required.'), findsOneWidget);
   });
 }

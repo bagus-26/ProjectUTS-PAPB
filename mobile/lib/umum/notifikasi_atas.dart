@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'tema_warna.dart';
+import 'bahasa.dart';
 
 /// Kunci ScaffoldMessenger global agar notifikasi dapat tampil dari mana saja,
 /// termasuk dari handler Firebase yang tidak punya BuildContext.
@@ -44,7 +45,7 @@ void tampilkanNotifikasiAtas(String judul, String pesan) {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          Teks(
             judul,
             style: TextStyle(
               fontSize: 14,
@@ -54,7 +55,7 @@ void tampilkanNotifikasiAtas(String judul, String pesan) {
           ),
           if (pesan.trim().isNotEmpty) ...[
             const SizedBox(height: 2),
-            Text(
+            Teks(
               pesan,
               style: TextStyle(
                 fontSize: 12.5,
@@ -71,7 +72,7 @@ void tampilkanNotifikasiAtas(String judul, String pesan) {
             _timerNotifikasi?.cancel();
             kunciScaffoldMessenger.currentState?.hideCurrentMaterialBanner();
           },
-          child: const Text('Tutup'),
+          child: const Teks('Tutup'),
         ),
       ],
     ),

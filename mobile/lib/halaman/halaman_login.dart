@@ -10,6 +10,7 @@ import 'halaman_daftar.dart';
 import 'halaman_lupa_password.dart';
 import 'halaman_onboarding.dart';
 import 'halaman_utama.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Login MakanYuk! (Screen 4): Username/Email + Password dan Google Sign-In.
 class HalamanLogin extends StatefulWidget {
@@ -127,7 +128,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
 
     final galat = await LayananGoogle.masukDanSimpanSesi(
       _api,
-      labelAksi: 'Login',
+      labelAksi: Bahasa.t('Login'),
     );
     if (!mounted) return;
 
@@ -237,7 +238,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
                                 minimumSize: Size.zero,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
-                              child: Text(
+                              child: Teks(
                                 'Lupa password?',
                                 style: TextStyle(
                                   fontFamily: TemaAutentikasi.fontFamily,
@@ -250,7 +251,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
                           ),
                           if (_galatUmum != null) ...[
                             const SizedBox(height: 12),
-                            Text(
+                            Teks(
                               _galatUmum!,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
@@ -301,7 +302,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
     final gelap = TemaWarna.isGelap(context);
     return Semantics(
       button: true,
-      label: 'Login dengan Google',
+      label: Bahasa.t('Login dengan Google'),
       excludeSemantics: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
@@ -337,7 +338,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
                 children: [
                   const IkonGoogle(ukuran: 20),
                   const SizedBox(width: 10),
-                  Text(
+                  Teks(
                     'Login dengan Google',
                     style: TextStyle(
                       fontFamily: TemaAutentikasi.fontFamily,

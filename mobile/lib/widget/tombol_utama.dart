@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Widget tombol utama aksi dengan status muat dan nonaktif
 class TombolUtama extends StatelessWidget {
@@ -56,7 +57,7 @@ class TombolUtama extends StatelessWidget {
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
+                  Teks(
                     teks,
                     style: TextStyle(
                       fontSize: 15,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Widget pengubah kuantitas item (Quantity Selector)
 /// Digunakan di Halaman Rincian Produk dan Keranjang Belanja
@@ -56,7 +57,7 @@ class PemilihJumlah extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 32),
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
+            child: Teks(
               '$nilai',
               style: TextStyle(
                 fontSize: 16,

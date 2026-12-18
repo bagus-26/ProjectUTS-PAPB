@@ -8,6 +8,7 @@ import '../model/pesan_dukungan.dart';
 import '../umum/tema_warna.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_muat.dart';
+import '../umum/bahasa.dart';
 
 /// Pusat Bantuan: percakapan dua arah dengan CS MakanYuk!.
 ///
@@ -134,7 +135,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(pesan)));
+      ..showSnackBar(SnackBar(content: Teks(pesan)));
   }
 
   @override
@@ -148,11 +149,11 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            Teks(
               'Pusat Bantuan',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
-            Text(
+            Teks(
               'CS MakanYuk! • Online',
               style: TextStyle(
                 fontSize: 11.5,
@@ -198,7 +199,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
+                child: Teks(
                   'Tim CS membalas pada jam operasional. Balasan masuk ke lonceng notifikasi.',
                   style: TextStyle(
                     fontSize: 11.5,
@@ -247,7 +248,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               ),
             ),
             const SizedBox(height: 16),
-            Text(
+            Teks(
               'Ada yang bisa kami bantu?',
               style: TextStyle(
                 fontSize: 16,
@@ -256,7 +257,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               ),
             ),
             const SizedBox(height: 6),
-            Text(
+            Teks(
               'Tulis pesanmu di bawah. Tim CS MakanYuk! akan segera membalas.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12.5, color: TemaWarna.teksRedup(context)),
@@ -280,7 +281,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
           return ActionChip(
             backgroundColor: TemaWarna.latarKartu(context),
             side: BorderSide(color: TemaWarna.garisBatas(context)),
-            label: Text(
+            label: Teks(
               teks,
               style: TextStyle(
                 fontSize: 11.5,
@@ -325,7 +326,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (dariAdmin)
-              Text(
+              Teks(
                 'CS MakanYuk!',
                 style: TextStyle(
                   fontSize: 10.5,
@@ -333,7 +334,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
                   color: TemaWarna.aksenHarga(context),
                 ),
               ),
-            Text(
+            Teks(
               pesan.pesan,
               style: TextStyle(
                 fontSize: 13,
@@ -342,7 +343,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               ),
             ),
             const SizedBox(height: 3),
-            Text(
+            Teks(
               pesan.waktu,
               style: TextStyle(
                 fontSize: 9.5,
@@ -376,7 +377,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
                 maxLength: 1000,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
-                  hintText: 'Tulis pesan untuk CS...',
+                  hintText: Bahasa.t('Tulis pesan untuk CS...'),
                   counterText: '',
                   isDense: true,
                   filled: true,

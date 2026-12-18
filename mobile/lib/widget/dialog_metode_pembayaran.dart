@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../model/metode_pembayaran.dart';
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Dialog "Metode pembayaran" di halaman profil.
 ///
@@ -236,7 +237,7 @@ class _DialogMetodePembayaranState extends State<_DialogMetodePembayaran> {
     final baris = _susunBarisMetode(widget.daftarMetode);
 
     return AlertDialog(
-      title: const Text('Metode pembayaran'),
+      title: const Teks('Metode pembayaran'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -245,7 +246,7 @@ class _DialogMetodePembayaranState extends State<_DialogMetodePembayaran> {
             if (baris.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('Belum ada metode pembayaran yang aktif.'),
+                child: Teks('Belum ada metode pembayaran yang aktif.'),
               )
             else
               for (final item in baris) _barisMetode(context, item),
@@ -255,7 +256,7 @@ class _DialogMetodePembayaranState extends State<_DialogMetodePembayaran> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Tutup'),
+          child: const Teks('Tutup'),
         ),
       ],
     );
@@ -280,13 +281,13 @@ class _DialogMetodePembayaranState extends State<_DialogMetodePembayaran> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.label),
+                Teks(item.label),
                 if (item.bisaAturKartu &&
                     _nomorKartuTersimpan != null &&
                     _nomorKartuTersimpan!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(
+                    child: Teks(
                       'Kartu tersimpan •••• $_nomorKartuTersimpan',
                       style: TextStyle(
                         fontSize: 11.5,
@@ -362,7 +363,7 @@ class _DialogKartuKreditState extends State<_DialogKartuKredit> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Kartu Kredit / Debit'),
+      title: const Teks('Kartu Kredit / Debit'),
       content: SingleChildScrollView(
         child: Form(
           key: _kunciForm,
@@ -376,18 +377,18 @@ class _DialogKartuKreditState extends State<_DialogKartuKredit> {
                 textInputAction: TextInputAction.next,
                 inputFormatters: [PemformatNomorKartu()],
                 autofillHints: const [AutofillHints.creditCardNumber],
-                decoration: const InputDecoration(
-                  labelText: 'Nomor kartu',
-                  hintText: '1234 5678 9012 3456',
+                decoration: InputDecoration(
+                  labelText: Bahasa.t('Nomor kartu'),
+                  hintText: Bahasa.t('1234 5678 9012 3456'),
                   prefixIcon: Icon(Icons.credit_card_rounded),
                 ),
                 validator: (nilai) {
                   final nomor = nilai ?? '';
                   if (nomor.trim().isEmpty) {
-                    return 'Nomor kartu wajib diisi.';
+                    return Bahasa.t('Nomor kartu wajib diisi.');
                   }
                   if (!nomorKartuValid(nomor)) {
-                    return 'Nomor kartu tidak valid.';
+                    return Bahasa.t('Nomor kartu tidak valid.');
                   }
                   return null;
                 },
@@ -398,13 +399,13 @@ class _DialogKartuKreditState extends State<_DialogKartuKredit> {
                 textCapitalization: TextCapitalization.characters,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.creditCardName],
-                decoration: const InputDecoration(
-                  labelText: 'Nama pada kartu',
-                  hintText: 'NAMA PEMEGANG KARTU',
+                decoration: InputDecoration(
+                  labelText: Bahasa.t('Nama pada kartu'),
+                  hintText: Bahasa.t('NAMA PEMEGANG KARTU'),
                 ),
                 validator: (nilai) {
                   if ((nilai ?? '').trim().length < 2) {
-                    return 'Nama pada kartu wajib diisi.';
+                    return Bahasa.t('Nama pada kartu wajib diisi.');
                   }
                   return null;
                 },
@@ -422,9 +423,9 @@ class _DialogKartuKreditState extends State<_DialogKartuKredit> {
                       autofillHints: const [
                         AutofillHints.creditCardExpirationDate,
                       ],
-                      decoration: const InputDecoration(
-                        labelText: 'Masa berlaku',
-                        hintText: 'MM/YY',
+                      decoration: InputDecoration(
+                        labelText: Bahasa.t('Masa berlaku'),
+                        hintText: Bahasa.t('MM/YY'),
                       ),
                       validator: (nilai) =>
                           validasiKedaluwarsaKartu(nilai ?? ''),
@@ -444,14 +445,14 @@ class _DialogKartuKreditState extends State<_DialogKartuKredit> {
                       autofillHints: const [
                         AutofillHints.creditCardSecurityCode,
                       ],
-                      decoration: const InputDecoration(
-                        labelText: 'CVV',
-                        hintText: '123',
+                      decoration: InputDecoration(
+                        labelText: Bahasa.t('CVV'),
+                        hintText: Bahasa.t('123'),
                       ),
                       validator: (nilai) {
                         final cvv = (nilai ?? '').trim();
                         if (cvv.length < 3) {
-                          return 'CVV 3–4 digit.';
+                          return Bahasa.t('CVV 3–4 digit.');
                         }
                         return null;
                       },
@@ -461,7 +462,7 @@ class _DialogKartuKreditState extends State<_DialogKartuKredit> {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
+              Teks(
                 'Hanya 4 digit terakhir nomor kartu yang disimpan di perangkat.',
                 style: TextStyle(
                   fontSize: 11,
@@ -475,9 +476,9 @@ class _DialogKartuKreditState extends State<_DialogKartuKredit> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
+          child: const Teks('Batal'),
         ),
-        FilledButton(onPressed: _simpan, child: const Text('Simpan')),
+        FilledButton(onPressed: _simpan, child: const Teks('Simpan')),
       ],
     );
   }
@@ -552,16 +553,16 @@ bool nomorKartuValid(String nomor) {
 /// Mengembalikan pesan galat masa berlaku kartu, atau `null` bila valid.
 String? validasiKedaluwarsaKartu(String teks, {DateTime? sekarang}) {
   final digit = teks.replaceAll(RegExp(r'\D'), '');
-  if (digit.length != 4) return 'Gunakan format MM/YY.';
+  if (digit.length != 4) return Bahasa.t('Gunakan format MM/YY.');
 
   final bulan = int.parse(digit.substring(0, 2));
   final tahun = 2000 + int.parse(digit.substring(2));
 
-  if (bulan < 1 || bulan > 12) return 'Bulan tidak valid.';
+  if (bulan < 1 || bulan > 12) return Bahasa.t('Bulan tidak valid.');
 
   final kini = sekarang ?? DateTime.now();
   final akhirBulan = DateTime(tahun, bulan + 1, 0, 23, 59, 59);
-  if (akhirBulan.isBefore(kini)) return 'Kartu sudah kedaluwarsa.';
+  if (akhirBulan.isBefore(kini)) return Bahasa.t('Kartu sudah kedaluwarsa.');
 
   return null;
 }

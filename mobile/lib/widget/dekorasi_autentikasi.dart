@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Palet warna dan konstanta tipografi untuk Splash, Onboarding, Login,
 /// dan Daftar Akun sesuai desain MakanYuk!.
@@ -241,14 +242,14 @@ class TombolKembaliAuth extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Kembali',
+      label: Bahasa.t('Kembali'),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onPressed,
           borderRadius: BorderRadius.circular(24),
           child: Tooltip(
-            message: 'Kembali',
+            message: Bahasa.t('Kembali'),
             child: Padding(
               padding: const EdgeInsets.all(8),
               child: Icon(
@@ -343,7 +344,7 @@ class InputPilAutentikasi extends StatelessWidget {
                 horizontal: 16,
                 vertical: 12,
               ),
-              hintText: hintText,
+              hintText: Bahasa.t(hintText),
               hintStyle: TextStyle(
                 fontFamily: TemaAutentikasi.fontFamily,
                 fontSize: 13,
@@ -371,8 +372,8 @@ class InputPilAutentikasi extends StatelessWidget {
                       onPressed: saatToggleSembunyi,
                       splashRadius: 20,
                       tooltip: sembunyikanTeks
-                          ? 'Tampilkan password'
-                          : 'Sembunyikan password',
+                          ? Bahasa.t('Tampilkan password')
+                          : Bahasa.t('Sembunyikan password'),
                       icon: Icon(
                         sembunyikanTeks
                             ? Icons.visibility_off_outlined
@@ -390,7 +391,7 @@ class InputPilAutentikasi extends StatelessWidget {
         if (adaGalat)
           Padding(
             padding: const EdgeInsets.only(left: 16, top: 5),
-            child: Text(
+            child: Teks(
               pesanGalat!,
               style: const TextStyle(
                 fontFamily: TemaAutentikasi.fontFamily,
@@ -442,7 +443,7 @@ class TombolPilCokelat extends StatelessWidget {
                   color: Colors.white,
                 ),
               )
-            : Text(
+            : Teks(
                 teks,
                 style: const TextStyle(
                   fontFamily: TemaAutentikasi.fontFamily,
@@ -479,7 +480,7 @@ class PemisahDenganTeks extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
+          child: Teks(
             teks,
             style: TextStyle(
               fontFamily: TemaAutentikasi.fontFamily,
@@ -525,7 +526,7 @@ class TautanBawahAutentikasi extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
         child: Text.rich(
           TextSpan(
-            text: awalan,
+            text: Bahasa.t(awalan),
             style: TextStyle(
               fontFamily: TemaAutentikasi.fontFamily,
               fontSize: 12,
@@ -535,7 +536,7 @@ class TautanBawahAutentikasi extends StatelessWidget {
             ),
             children: [
               TextSpan(
-                text: aksi,
+                text: Bahasa.t(aksi),
                 style: TextStyle(
                   fontFamily: TemaAutentikasi.fontFamily,
                   fontWeight: FontWeight.w700,

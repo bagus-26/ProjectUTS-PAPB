@@ -22,6 +22,7 @@ import 'halaman_menu_favorit.dart';
 import 'halaman_notifikasi.dart';
 import 'halaman_rincian_produk.dart';
 import 'halaman_semua_menu.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Home / Katalog Produk (Kelompok 1: Makanan & Minuman).
 ///
@@ -296,7 +297,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
           duration: const Duration(seconds: 2),
           backgroundColor: TemaWarna.cokelatPekat,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-          content: Text('${produk.nama} ditambahkan ke keranjang'),
+          content: Teks('${produk.nama} ditambahkan ke keranjang'),
         ),
       );
     } on GalatApi catch (galat) {
@@ -304,7 +305,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: TemaWarna.merahHabis,
-          content: Text(galat.pesan),
+          content: Teks(galat.pesan),
         ),
       );
     }
@@ -429,7 +430,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
             ),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text(
+              child: Teks(
                 _namaTampilan,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -465,7 +466,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
             : null,
         child: avatar?.isNotEmpty == true
             ? null
-            : Text(
+            : Teks(
                 inisial,
                 style: TextStyle(
                   fontSize: 18,
@@ -520,7 +521,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(color: Colors.white, width: 1),
                     ),
-                    child: Text(
+                    child: Teks(
                       jumlahNotifikasi > 9 ? '9+' : '$jumlahNotifikasi',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
@@ -593,7 +594,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        Teks(
           'Klik, Pesan, Masuk,',
           style: gaya.copyWith(color: TemaWarna.teksIsi(context)),
         ),
@@ -601,11 +602,11 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
           TextSpan(
             children: [
               TextSpan(
-                text: 'Saatnya ',
+                text: Bahasa.t('Saatnya '),
                 style: gaya.copyWith(color: TemaWarna.teksIsi(context)),
               ),
               TextSpan(
-                text: 'Makan Yuk!',
+                text: Bahasa.t('Makan Yuk!'),
                 style: gaya.copyWith(color: TemaWarna.aksenHarga(context)),
               ),
             ],
@@ -738,7 +739,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                Teks(
                   'PENAWARAN SPESIAL',
                   style: TextStyle(
                     fontSize: 10,
@@ -751,7 +752,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(
+                  child: Teks(
                     judulUtama,
                     maxLines: 1,
                     style: TextStyle(
@@ -764,7 +765,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(
+                Teks(
                   subteks,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -791,7 +792,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  child: const Text('Pesan Sekarang'),
+                  child: const Teks('Pesan Sekarang'),
                 ),
               ],
             ),
@@ -863,7 +864,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(
+                      Teks(
                         kategori.nama,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -894,7 +895,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: Teks(
               judul,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -917,7 +918,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                Teks(
                   'Lihat Semua',
                   style: TextStyle(
                     fontSize: 13,
@@ -1033,7 +1034,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                Teks(
                   '$_totalItemKeranjang item di keranjang',
                   style: const TextStyle(
                     color: Colors.white,
@@ -1041,7 +1042,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(
+                Teks(
                   formatRupiah(_subtotalKeranjang),
                   style: TextStyle(
                     color: Colors.white.withAlpha(210),
@@ -1064,7 +1065,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
             ),
             iconAlignment: IconAlignment.end,
             icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-            label: const Text(
+            label: const Teks(
               'Checkout',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
             ),
