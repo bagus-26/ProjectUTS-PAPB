@@ -19,7 +19,9 @@ class SesiAuth {
   static String? token;
   static Pengguna? pengguna;
   static bool sudahOnboarding = false;
-  static String modeTema = 'light';
+
+  /// Default mengikuti tema sistem perangkat sampai pengguna memilih manual.
+  static String modeTema = 'system';
 
   static bool get sudahMasuk => token != null && token!.isNotEmpty;
 
@@ -27,7 +29,7 @@ class SesiAuth {
     try {
       token = await _penyimpanan.read(key: _kunciToken);
       sudahOnboarding = (await _penyimpanan.read(key: _kunciOnboarding)) == '1';
-      modeTema = (await _penyimpanan.read(key: _kunciModeTema)) ?? 'light';
+      modeTema = (await _penyimpanan.read(key: _kunciModeTema)) ?? 'system';
 
       final isi = await _penyimpanan.read(key: _kunciPengguna);
       if (isi != null) {
@@ -40,6 +42,7 @@ class SesiAuth {
       // Data lokal rusak atau keychain tidak tersedia: mulai dari login.
       token = null;
       pengguna = null;
+      modeTema = 'system';
     }
   }
 
