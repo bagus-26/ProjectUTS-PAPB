@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../model/item_keranjang.dart';
+import '../model/produk.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
@@ -14,6 +15,7 @@ import '../widget/tombol_utama.dart';
 import '../widget/gambar_menu.dart';
 import '../umum/galat_ui.dart';
 import 'halaman_checkout.dart';
+import 'halaman_rincian_produk.dart';
 
 /// Halaman Keranjang Belanja (Kelompok 1: MakanYuk!)
 ///
@@ -129,6 +131,35 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
     }
   }
 
+  /// Membuka halaman rincian menu yang diklik dari keranjang.
+  ///
+  /// Rute baru di-push di atas keranjang sehingga tombol back pada rincian
+  /// selalu kembali ke keranjang, lalu back dari keranjang tetap kembali ke
+  /// halaman asal (Home atau Semua Menu) sesuai alur navigasi sebelumnya.
+  Future<void> _bukaRincian(ItemKeranjang item) async {
+    final produk = Produk(
+      id: item.produkId,
+      nama: item.nama,
+      harga: item.hargaSatuan,
+      kategori: 'Makanan',
+      stok: 1,
+      tersedia: true,
+      varian: item.varian == null ? const [] : [item.varian!],
+    );
+
+    final hasil = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => HalamanRincianProduk(produk: produk),
+      ),
+    );
+
+    // Bila pengguna menambah item dari halaman rincian, segarkan isi
+    // keranjang agar jumlah dan subtotal terbaru dari server langsung tampil.
+    if (hasil == true && mounted) {
+      await _muatKeranjang(tampilkanMemuat: false);
+    }
+  }
+
   void _menujuCheckout() {
     // Checkout memuat ulang `GET /keranjang?kurir_id=` sendiri dari server
     Navigator.of(context)
@@ -193,41 +224,6 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               for (final item in _daftarItem) _kartuItemKeranjang(item),
-              const SizedBox(height: 12),
-              // Voucher Promo Banner (design Figma)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: TemaWarna.latarAksenLembut(context),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.discount_outlined,
-                      color: TemaWarna.aksenUtama(context),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Klik untuk menggunakan kode promo',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: TemaWarna.teksIsi(context),
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: TemaWarna.teksRedup(context),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         );
@@ -242,7 +238,6 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: TemaWarna.latarKartu(context),
         borderRadius: BorderRadius.circular(18),
@@ -254,96 +249,108 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
           ),
         ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: SizedBox(
-              width: 70,
-              height: 70,
-              child: GambarMenu(nama: item.nama, kategori: 'Makanan'),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('kartu-keranjang-${item.id}'),
+          onTap: diproses ? null : () => _bukaRincian(item),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  item.nama,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: TemaWarna.teksIsi(context),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: 70,
+                    height: 70,
+                    child: GambarMenu(nama: item.nama, kategori: 'Makanan'),
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  label == null ? namaPorsi : '$namaPorsi • $label',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: TemaWarna.teksRedup(context),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.nama,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: TemaWarna.teksIsi(context),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        label == null ? namaPorsi : '$namaPorsi • $label',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: TemaWarna.teksRedup(context),
+                        ),
+                      ),
+                      if (catatan != null && catatan.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'Catatan: $catatan',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontStyle: FontStyle.italic,
+                            color: TemaWarna.teksRedup(context),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Text(
+                        formatRupiah(item.hargaSatuan),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: TemaWarna.aksenHarga(context),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (catatan != null && catatan.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    'Catatan: $catatan',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontStyle: FontStyle.italic,
-                      color: TemaWarna.teksRedup(context),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    IconButton(
+                      tooltip: 'Hapus item',
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      color: Colors.grey.shade500,
+                      onPressed: diproses ? null : () => _hapusItem(item),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                Text(
-                  formatRupiah(item.hargaSatuan),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: TemaWarna.aksenHarga(context),
-                  ),
+                    if (diproses)
+                      const SizedBox(
+                        width: 92,
+                        height: 36,
+                        child: Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: TemaWarna.cokelatUtama,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      PemilihJumlah(
+                        nilai: item.jumlah,
+                        tinggi: 36,
+                        saatBerubah: (val) => _ubahJumlah(item, val),
+                      ),
+                  ],
                 ),
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              IconButton(
-                tooltip: 'Hapus item',
-                icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                color: Colors.grey.shade500,
-                onPressed: diproses ? null : () => _hapusItem(item),
-              ),
-              if (diproses)
-                const SizedBox(
-                  width: 92,
-                  height: 36,
-                  child: Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: TemaWarna.cokelatUtama,
-                      ),
-                    ),
-                  ),
-                )
-              else
-                PemilihJumlah(
-                  nilai: item.jumlah,
-                  tinggi: 36,
-                  saatBerubah: (val) => _ubahJumlah(item, val),
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
