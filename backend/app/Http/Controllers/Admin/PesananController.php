@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\Pesanan;
+use App\Services\PembayaranService;
 use App\Services\PesananService;
 use App\Support\StatusPesanan;
 use App\Support\Uang;
@@ -117,11 +118,21 @@ class PesananController extends Controller
 
     public function show(Pesanan $pesanan): View
     {
-        $pesanan->load(['pelanggan', 'kurir', 'metodePembayaran', 'detail', 'voucher.promo']);
+        $pesanan->load(['pelanggan', 'kurir', 'metodePembayaran', 'detail', 'voucher.promo', 'riwayatStatus']);
+
+        $transisi = StatusPesanan::transisi($pesanan->status);
+        // FR-PAY-04: pesanan Xendit wajib dibayar melalui webhook terverifikasi,
+        // admin tidak bisa menandai dibayar secara manual di panel.
+        if (PembayaranService::memakaiXendit($pesanan) && $pesanan->status === StatusPesanan::MENUNGGU_PEMBAYARAN) {
+            $transisi = array_values(array_filter(
+                $transisi,
+                fn (string $tujuan): bool => $tujuan === StatusPesanan::DIBATALKAN,
+            ));
+        }
 
         return view('admin.pesanan.show', [
             'pesanan' => $pesanan,
-            'transisi' => StatusPesanan::transisi($pesanan->status),
+            'transisi' => $transisi,
         ]);
     }
 
@@ -131,8 +142,19 @@ class PesananController extends Controller
             'status' => ['required', 'string', Rule::in(StatusPesanan::semua())],
         ]);
 
+        if (
+            PembayaranService::memakaiXendit($pesanan)
+            && $pesanan->status === StatusPesanan::MENUNGGU_PEMBAYARAN
+            && in_array($data['status'], [StatusPesanan::DIBAYAR, StatusPesanan::MENUNGGU_KONFIRMASI], true)
+        ) {
+            return redirect()->back()->with(
+                'galat',
+                'Pembayaran Xendit hanya dapat dikonfirmasi otomatis melalui webhook terverifikasi.',
+            );
+        }
+
         try {
-            $pesananService->ubahStatus($pesanan->id, $data['status']);
+            $pesananService->ubahStatus($pesanan->id, $data['status'], null, 'admin');
         } catch (ApiException $exception) {
             if (
                 is_array($exception->data)

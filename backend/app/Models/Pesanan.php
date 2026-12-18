@@ -106,4 +106,20 @@ class Pesanan extends Model
     {
         return $this->hasMany(DetailPesanan::class);
     }
+
+    /**
+     * @return HasMany<RiwayatStatusPesanan, $this>
+     */
+    public function riwayatStatus(): HasMany
+    {
+        return $this->hasMany(RiwayatStatusPesanan::class)->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<WebhookLog, $this>
+     */
+    public function webhookLogs(): HasMany
+    {
+        return $this->hasMany(WebhookLog::class)->orderByDesc('id');
+    }
 }

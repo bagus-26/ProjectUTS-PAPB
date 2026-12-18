@@ -14,6 +14,8 @@ import '../layanan/layanan_lokasi.dart';
 import '../layanan/sesi_auth.dart';
 import '../model/pengguna.dart';
 import '../model/profil_pelanggan.dart';
+import '../pengelola/pengelola_auth.dart';
+import '../pengelola/pengelola_keranjang.dart';
 import '../pengelola/pengelola_notifikasi.dart';
 import '../pengelola/pengelola_tema.dart';
 import '../umum/galat_ui.dart';
@@ -131,9 +133,9 @@ class _HalamanAkunState extends State<HalamanAkun> {
       final baru = await _api.unggahAvatar(gambar.path);
       if (!mounted) return;
 
-      final pengguna = SesiAuth.pengguna;
+      final pengguna = context.read<PengelolaAuth>().pengguna ?? SesiAuth.pengguna;
       if (pengguna != null) {
-        await SesiAuth.perbaruiPengguna(
+        await context.read<PengelolaAuth>().perbaruiPengguna(
           Pengguna(
             id: pengguna.id,
             nama: pengguna.nama,
@@ -147,7 +149,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
 
       setState(() {
         _profil = baru;
-        _pengguna = SesiAuth.pengguna;
+        _pengguna = context.read<PengelolaAuth>().pengguna ?? SesiAuth.pengguna;
       });
       tampilkanNotifikasiAtas(
         'Foto Profil Diperbarui',
@@ -510,10 +512,13 @@ class _HalamanAkunState extends State<HalamanAkun> {
       // Token lokal tetap dihapus walau server tidak terjangkau.
     }
 
-    await SesiAuth.hapus();
-
     if (mounted) {
+      await context.read<PengelolaAuth>().keluar();
+      if (!mounted) return;
+      context.read<PengelolaKeranjang>().kosongkan();
       context.read<PengelolaNotifikasi>().tandaiTerbaca();
+    } else {
+      await SesiAuth.hapus();
     }
 
     try {

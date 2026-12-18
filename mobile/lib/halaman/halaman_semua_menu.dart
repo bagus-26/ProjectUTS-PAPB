@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../model/produk.dart';
+import '../pengelola/pengelola_keranjang.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../widget/bilah_pencarian.dart';
@@ -336,7 +338,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
     if (!produk.dapatDipesan) return;
 
     try {
-      await _layanan.tambahKeKeranjang(
+      await context.read<PengelolaKeranjang>().tambahItem(
         produkId: produk.id,
         jumlah: 1,
         varianId: produk.varianPorsi.isNotEmpty

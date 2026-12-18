@@ -56,6 +56,7 @@ Route::post('/checkout', [CheckoutController::class, 'store']);
 Route::post('/orders', [CheckoutController::class, 'store']);
 
 Route::post('/xendit/callback', [XenditCallbackController::class, 'store']);
+Route::post('/webhooks/payment', [XenditCallbackController::class, 'store']);
 
 Route::get('/pesanan', [PesananController::class, 'index']);
 Route::get('/orders', [PesananController::class, 'index']);

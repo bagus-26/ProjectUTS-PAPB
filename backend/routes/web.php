@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\PromoController;
 use App\Http\Controllers\Admin\ReferensiController;
 use App\Http\Controllers\Admin\SupportController;
 use App\Http\Controllers\Admin\TokoController;
+use App\Http\Controllers\Admin\WebhookLogController;
 use App\Http\Controllers\DokumentasiApiController;
 use App\Http\Controllers\HalamanPembayaranController;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,7 @@ Route::get('/pembayaran/{hasil}', HalamanPembayaranController::class)
     ->name('pembayaran.status');
 
 Route::get('/api', [DokumentasiApiController::class, 'index'])->name('dokumentasi.api');
+Route::get('/api-docs', [DokumentasiApiController::class, 'index'])->name('dokumentasi.api.docs');
 Route::get('/api/openapi.json', [DokumentasiApiController::class, 'spesifikasi'])->name('dokumentasi.api.spesifikasi');
 
 Route::prefix('admin')->name('admin.')->group(function (): void {
@@ -38,6 +40,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('pesanan/{pesanan}', [PesananController::class, 'show'])->name('pesanan.show');
         Route::patch('pesanan/{pesanan}/status', [PesananController::class, 'ubahStatus'])->name('pesanan.status');
         Route::patch('pesanan/{pesanan}/tracking', [PesananController::class, 'perbaruiTracking'])->name('pesanan.tracking');
+
+        Route::get('webhook-logs', [WebhookLogController::class, 'index'])->name('webhook.index');
 
         Route::resource('produk', ProdukController::class)->except(['show']);
         Route::patch('produk/{produk}/stok', [ProdukController::class, 'ubahStok'])->name('produk.stok');

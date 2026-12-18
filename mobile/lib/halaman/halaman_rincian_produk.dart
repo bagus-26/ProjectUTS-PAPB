@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../model/produk.dart';
+import '../pengelola/pengelola_keranjang.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
@@ -256,7 +258,7 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
     });
 
     try {
-      await _layanan.tambahKeKeranjang(
+      await context.read<PengelolaKeranjang>().tambahItem(
         produkId: _produk.id,
         jumlah: _jumlah,
         varianId: _produk.idVarian(_porsiTerpilih),

@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Models\KodeVerifikasiPelanggan;
 use App\Models\Notifikasi;
 use App\Models\Pelanggan;
+use App\Support\JwtToken;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -33,7 +34,6 @@ class AutentikasiPelangganService
     public function daftar(array $data): array
     {
         return DB::transaction(function () use ($data): array {
-            $token = Str::random(80);
             $username = isset($data['username']) && trim($data['username']) !== ''
                 ? trim($data['username'])
                 : null;
@@ -45,10 +45,13 @@ class AutentikasiPelangganService
                 'email' => Str::lower(trim($data['email'])),
                 'phone' => trim($data['phone']),
                 'password' => $data['password'],
-                'token' => hash('sha256', $token),
+                'token' => hash('sha256', Str::random(80)),
                 'token_expires_at' => now()->addDays(self::HARI_MASA_BERLAKU_TOKEN),
                 'failed_login_attempts' => 0,
             ])->save();
+
+            $token = JwtToken::terbitkan($pelanggan, self::HARI_MASA_BERLAKU_TOKEN);
+            $pelanggan->forceFill(['token' => hash('sha256', $token)])->save();
 
             return ['pelanggan' => $pelanggan, 'token' => $token];
         });
@@ -134,7 +137,7 @@ class AutentikasiPelangganService
         }
 
         return DB::transaction(function () use ($pelangganCocok): array {
-            $token = Str::random(80);
+            $token = JwtToken::terbitkan($pelangganCocok, self::HARI_MASA_BERLAKU_TOKEN);
             $pelangganCocok->forceFill([
                 'token' => hash('sha256', $token),
                 'token_expires_at' => now()->addDays(self::HARI_MASA_BERLAKU_TOKEN),
@@ -160,19 +163,20 @@ class AutentikasiPelangganService
                 ->orWhereRaw('LOWER(email) = ?', [$email])
                 ->first() ?? new Pelanggan;
 
-            $token = Str::random(80);
-
             $pelanggan->fill([
                 'google_id' => $identitas['sub'],
                 'nama' => $identitas['name'] ?? $email,
                 'email' => $email,
                 'email_verified_at' => $pelanggan->email_verified_at ?? now(),
                 'avatar' => $identitas['picture'] ?? null,
-                'token' => hash('sha256', $token),
+                'token' => hash('sha256', Str::random(80)),
                 'token_expires_at' => now()->addDays(self::HARI_MASA_BERLAKU_TOKEN),
                 'failed_login_attempts' => 0,
                 'locked_until' => null,
             ])->save();
+
+            $token = JwtToken::terbitkan($pelanggan, self::HARI_MASA_BERLAKU_TOKEN);
+            $pelanggan->forceFill(['token' => hash('sha256', $token)])->save();
 
             return ['pelanggan' => $pelanggan, 'token' => $token];
         });
