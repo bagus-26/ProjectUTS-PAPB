@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../layanan/galat_api.dart';
@@ -16,6 +17,7 @@ import '../model/metode_pembayaran.dart';
 import '../model/pesanan.dart';
 import '../model/ringkasan_keranjang.dart';
 import '../model/voucher_pelanggan.dart';
+import '../pengelola/pengelola_keranjang.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
@@ -586,6 +588,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       );
 
       if (!mounted) return;
+      context.read<PengelolaKeranjang>().kosongkan();
       LayananLokasi.alamatPengirimanPilihan = street;
       LayananLokasi.namaPenerimaPilihan = nama;
 

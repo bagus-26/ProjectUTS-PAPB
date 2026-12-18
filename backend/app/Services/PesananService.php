@@ -8,6 +8,7 @@ use App\Models\Notifikasi;
 use App\Models\Pelanggan;
 use App\Models\Pesanan;
 use App\Models\Produk;
+use App\Models\RiwayatStatusPesanan;
 use App\Models\UserVoucher;
 use App\Support\StatusPesanan;
 use Illuminate\Support\Facades\DB;
@@ -19,13 +20,19 @@ class PesananService
     ) {}
 
     /**
-     * Mengubah status pesanan dengan state machine yang sama untuk API dan admin.
+     * Mengubah status pesanan dengan state machine yang sama untuk API dan admin,
+     * serta mencatat jejak audit perubahan status beserta timestamp.
      *
      * @throws ApiException
      */
-    public function ubahStatus(int $pesananId, string $statusBaru, ?int $pelangganId = null): Pesanan
-    {
-        $pesanan = DB::transaction(function () use ($pesananId, $statusBaru, $pelangganId): Pesanan {
+    public function ubahStatus(
+        int $pesananId,
+        string $statusBaru,
+        ?int $pelangganId = null,
+        string $aktor = 'sistem',
+        ?string $catatan = null,
+    ): Pesanan {
+        $pesanan = DB::transaction(function () use ($pesananId, $statusBaru, $pelangganId, $aktor, $catatan): Pesanan {
             $query = Pesanan::query()->whereKey($pesananId);
 
             if ($pelangganId !== null) {
@@ -45,11 +52,16 @@ class PesananService
                 ]);
             }
 
+            $statusLama = $pesanan->status;
+
             if ($statusBaru === StatusPesanan::DIBATALKAN) {
                 $this->kembalikanStok($pesanan);
             }
 
             $perubahan = ['status' => $statusBaru];
+            if ($statusBaru === StatusPesanan::DIBAYAR) {
+                $perubahan['dibayar_pada'] = $pesanan->dibayar_pada ?? now();
+            }
             if ($statusBaru === StatusPesanan::DIKIRIM) {
                 $perubahan['dikirim_at'] = $pesanan->dikirim_at ?? now();
                 $perubahan['estimasi_tiba_menit'] = $pesanan->estimasi_tiba_menit ?? 25;
@@ -60,11 +72,31 @@ class PesananService
 
             $pesanan->update($perubahan);
 
+            RiwayatStatusPesanan::query()->create([
+                'pesanan_id' => $pesanan->id,
+                'status_lama' => $statusLama,
+                'status_baru' => $statusBaru,
+                'aktor' => $aktor,
+                'catatan' => $catatan ?? sprintf(
+                    'Status berubah dari %s menjadi %s.',
+                    StatusPesanan::label($statusLama),
+                    StatusPesanan::label($statusBaru),
+                ),
+                'created_at' => now(),
+            ]);
+
             if ($statusBaru === StatusPesanan::SELESAI) {
                 $this->selesaikanReward($pesanan);
             }
 
-            return $pesanan->load(['pelanggan', 'kurir', 'metodePembayaran', 'detail', 'voucher.promo']);
+            return $pesanan->load([
+                'pelanggan',
+                'kurir',
+                'metodePembayaran',
+                'detail',
+                'voucher.promo',
+                'riwayatStatus',
+            ]);
         });
 
         if ($pesanan->status === StatusPesanan::DIBATALKAN) {

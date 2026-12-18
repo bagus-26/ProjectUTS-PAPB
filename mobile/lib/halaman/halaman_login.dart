@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_google.dart';
 import '../layanan/sesi_auth.dart';
+import '../pengelola/pengelola_auth.dart';
 import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_daftar.dart';
@@ -86,10 +88,24 @@ class _HalamanLoginState extends State<HalamanLogin> {
         identitas: identitas,
         password: password,
       );
-      await SesiAuth.simpan(
-        tokenBaru: hasil.token,
-        penggunaBaru: hasil.pengguna,
-      );
+      if (mounted) {
+        try {
+          await context.read<PengelolaAuth>().simpanSesi(
+            tokenBaru: hasil.token,
+            penggunaBaru: hasil.pengguna,
+          );
+        } on ProviderNotFoundException {
+          await SesiAuth.simpan(
+            tokenBaru: hasil.token,
+            penggunaBaru: hasil.pengguna,
+          );
+        }
+      } else {
+        await SesiAuth.simpan(
+          tokenBaru: hasil.token,
+          penggunaBaru: hasil.pengguna,
+        );
+      }
 
       if (!mounted) return;
       _bukaBeranda();
@@ -133,6 +149,11 @@ class _HalamanLoginState extends State<HalamanLogin> {
 
     setState(() => _sedangGoogle = false);
     if (galat == null) {
+      try {
+        context.read<PengelolaAuth>().sinkronDariSesi();
+      } on ProviderNotFoundException {
+        // Opsional saat pengujian widget terisolasi tanpa MultiProvider.
+      }
       _bukaBeranda();
     } else {
       setState(() => _galatUmum = galat);

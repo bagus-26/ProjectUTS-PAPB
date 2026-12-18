@@ -1,22 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:projek_makanyuk/halaman/halaman_daftar.dart';
 import 'package:projek_makanyuk/halaman/halaman_login.dart';
 import 'package:projek_makanyuk/halaman/halaman_lupa_password.dart';
 import 'package:projek_makanyuk/halaman/halaman_onboarding.dart';
 import 'package:projek_makanyuk/halaman/halaman_splash.dart';
+import 'package:projek_makanyuk/layanan/layanan_api.dart';
 import 'package:projek_makanyuk/layanan/sesi_auth.dart';
 import 'package:projek_makanyuk/model/kurir.dart';
+import 'package:projek_makanyuk/model/pengguna.dart';
 import 'package:projek_makanyuk/model/produk.dart';
+import 'package:projek_makanyuk/pengelola/pengelola_auth.dart';
+import 'package:projek_makanyuk/pengelola/pengelola_keranjang.dart';
+import 'package:projek_makanyuk/pengelola/pengelola_notifikasi.dart';
 import 'package:projek_makanyuk/pengelola/pengelola_tema.dart';
 import 'package:projek_makanyuk/umum/tema_warna.dart';
 import 'package:projek_makanyuk/widget/dekorasi_autentikasi.dart';
 
 Widget _bungkusAplikasi(Widget child) {
-  return MaterialApp(
-    debugShowCheckedModeBanner: false,
-    home: child,
+  final api = LayananApi();
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<PengelolaAuth>(create: (_) => PengelolaAuth()),
+      ChangeNotifierProvider<PengelolaKeranjang>(
+        create: (_) => PengelolaKeranjang(api),
+      ),
+      ChangeNotifierProvider<PengelolaNotifikasi>(
+        create: (_) => PengelolaNotifikasi(api),
+      ),
+      ChangeNotifierProvider<PengelolaTema>(create: (_) => PengelolaTema()),
+    ],
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: child,
+    ),
   );
 }
 
@@ -282,5 +301,35 @@ void main() {
       produkSpesial.gambarUrl,
       'https://artandyo.cloud/storage/produk/hemat.jpg',
     );
+  });
+
+  test('AuthProvider dan CartProvider mengelola state dengan notifyListeners', () async {
+    final auth = PengelolaAuth();
+    int authNotified = 0;
+    auth.addListener(() => authNotified++);
+
+    await auth.simpanSesi(
+      tokenBaru: 'jwt.header.payload',
+      penggunaBaru: const Pengguna(
+        id: 10,
+        nama: 'Budi Provider',
+        email: 'budi@makanyuk.test',
+        phone: '081234567890',
+      ),
+    );
+    expect(auth.sudahMasuk, isTrue);
+    expect(auth.pengguna?.nama, 'Budi Provider');
+    expect(authNotified, greaterThan(0));
+
+    await auth.keluar();
+    expect(auth.sudahMasuk, isFalse);
+
+    final cart = PengelolaKeranjang(LayananApi());
+    int cartNotified = 0;
+    cart.addListener(() => cartNotified++);
+    cart.kosongkan();
+    expect(cart.jumlahItem, 0);
+    expect(cart.kosong, isTrue);
+    expect(cartNotified, 1);
   });
 }

@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../model/pesanan.dart';
+import '../pengelola/pengelola_keranjang.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
@@ -182,7 +184,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
       }
 
       try {
-        await _layanan.tambahKeKeranjang(
+        await context.read<PengelolaKeranjang>().tambahItem(
           produkId: item.produkId!,
           jumlah: item.jumlah,
           tingkatPedas: item.tingkatPedas,
