@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\DeviceToken;
+use App\Models\Notifikasi;
+use App\Models\PengaturanSistem;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -11,12 +13,37 @@ use Throwable;
 /**
  * Pengirim push notification Firebase Cloud Messaging HTTP v1.
  *
- * Service account Google dibaca dari FIREBASE_CREDENTIALS. Bila belum
- * dikonfigurasi, pengiriman dilewati tanpa menggagalkan alur pesanan.
+ * Service account Google dibaca dari PengaturanSistem DB atau FIREBASE_CREDENTIALS.
+ * Bila belum dikonfigurasi, pengiriman dilewati tanpa menggagalkan alur pesanan.
  */
 class FcmService
 {
     private const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+
+    public function terkonfigurasi(): bool
+    {
+        return $this->projectId() !== '' && $this->bacaKredensial() !== null;
+    }
+
+    public function projectId(): string
+    {
+        $dariDb = trim((string) PengaturanSistem::ambil('firebase_project_id', ''));
+        if ($dariDb !== '') {
+            return $dariDb;
+        }
+
+        $dariEnv = trim((string) config('services.firebase.project_id', ''));
+        if ($dariEnv !== '') {
+            return $dariEnv;
+        }
+
+        $kredensial = $this->bacaKredensial();
+        if (is_array($kredensial) && is_string($kredensial['project_id'] ?? null) && trim($kredensial['project_id']) !== '') {
+            return trim($kredensial['project_id']);
+        }
+
+        return 'makanyuk-11185';
+    }
 
     public function kirimKePelanggan(
         int $pelangganId,
@@ -37,7 +64,12 @@ class FcmService
                 return;
             }
 
-            $akses = $this->tokenAkses();
+            $kredensial = $this->bacaKredensial();
+            if ($kredensial === null) {
+                return;
+            }
+
+            $akses = $this->tokenAkses($kredensial);
 
             if ($akses === null) {
                 return;
@@ -54,15 +86,114 @@ class FcmService
         }
     }
 
-    private function terkonfigurasi(): bool
+    /**
+     * Mengirim push uji coba dari panel admin ke seluruh perangkat terdaftar.
+     *
+     * @return array{terkirim: int, gagal: int, pesan: string}
+     */
+    public function kirimTes(?int $pelangganId = null): array
     {
-        return filled(config('services.firebase.project_id'))
-            && is_file((string) config('services.firebase.credentials'));
+        $query = DeviceToken::query();
+        if ($pelangganId !== null) {
+            $query->where('pelanggan_id', $pelangganId);
+        }
+
+        $tokens = $query->get(['id', 'pelanggan_id', 'token']);
+
+        if ($tokens->isEmpty()) {
+            return [
+                'terkirim' => 0,
+                'gagal' => 0,
+                'pesan' => 'Belum ada perangkat Android yang mendaftarkan token FCM. Login terlebih dahulu di APK.',
+            ];
+        }
+
+        // Catat di tabel notifikasi juga agar pelanggan menerima di halaman lonceng maupun polling fallback.
+        foreach ($tokens->pluck('pelanggan_id')->unique() as $pid) {
+            Notifikasi::query()->create([
+                'user_id' => (int) $pid,
+                'judul' => 'Tes Push Notifikasi MakanYuk!',
+                'pesan' => 'Jika notifikasi ini muncul di bilah atas HP Android kamu, koneksi Firebase FCM sudah aktif.',
+                'tipe' => 'umum',
+                'data' => ['tipe' => 'umum'],
+            ]);
+        }
+
+        if (! $this->terkonfigurasi()) {
+            return [
+                'terkirim' => 0,
+                'gagal' => $tokens->count(),
+                'pesan' => 'Kredensial Firebase Service Account belum diisi. Notifikasi tersimpan di DB, silakan unggah JSON service account terlebih dahulu.',
+            ];
+        }
+
+        $kredensial = $this->bacaKredensial();
+        $akses = $kredensial !== null ? $this->tokenAkses($kredensial) : null;
+
+        if ($akses === null) {
+            return [
+                'terkirim' => 0,
+                'gagal' => $tokens->count(),
+                'pesan' => 'Gagal mendapatkan access token OAuth dari Google Firebase. Periksa isi Service Account JSON.',
+            ];
+        }
+
+        $terkirim = 0;
+        $gagal = 0;
+
+        foreach ($tokens as $row) {
+            $sukses = $this->kirimSatu(
+                (string) $row->token,
+                $akses,
+                'Tes Push Notifikasi MakanYuk!',
+                'Koneksi Firebase FCM Android berhasil mengirim notifikasi ke perangkatmu.',
+                ['tipe' => 'umum'],
+            );
+            if ($sukses) {
+                $terkirim++;
+            } else {
+                $gagal++;
+            }
+        }
+
+        return [
+            'terkirim' => $terkirim,
+            'gagal' => $gagal,
+            'pesan' => sprintf('Tes push selesai: %d terkirim, %d gagal.', $terkirim, $gagal),
+        ];
     }
 
-    private function tokenAkses(): ?string
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function bacaKredensial(): ?array
     {
-        $kunci = 'fcm:akses:'.sha1((string) config('services.firebase.credentials'));
+        $jsonDb = PengaturanSistem::ambil('firebase_service_account_json');
+        if (is_string($jsonDb) && trim($jsonDb) !== '') {
+            $parsed = json_decode($jsonDb, true);
+            if (is_array($parsed) && is_string($parsed['client_email'] ?? null) && is_string($parsed['private_key'] ?? null)) {
+                return $parsed;
+            }
+        }
+
+        $path = (string) config('services.firebase.credentials');
+        if ($path !== '' && is_file($path)) {
+            $parsed = json_decode((string) file_get_contents($path), true);
+            if (is_array($parsed) && is_string($parsed['client_email'] ?? null) && is_string($parsed['private_key'] ?? null)) {
+                return $parsed;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $kredensial
+     */
+    private function tokenAkses(array $kredensial): ?string
+    {
+        $email = (string) ($kredensial['client_email'] ?? '');
+        $kunci = 'fcm:akses:'.sha1($this->projectId().'|'.$email);
 
         $tersimpan = Cache::get($kunci);
 
@@ -70,7 +201,7 @@ class FcmService
             return $tersimpan;
         }
 
-        $token = $this->mintaTokenAkses();
+        $token = $this->mintaTokenAkses($kredensial);
 
         if ($token !== null) {
             // Token Google berlaku 1 jam; perbarui lebih awal agar aman.
@@ -80,17 +211,11 @@ class FcmService
         return $token;
     }
 
-    private function mintaTokenAkses(): ?string
+    /**
+     * @param  array<string, mixed>  $kredensial
+     */
+    private function mintaTokenAkses(array $kredensial): ?string
     {
-        $kredensial = json_decode(
-            (string) file_get_contents((string) config('services.firebase.credentials')),
-            true,
-        );
-
-        if (! is_array($kredensial)) {
-            return null;
-        }
-
         $email = $kredensial['client_email'] ?? null;
         $privateKey = $kredensial['private_key'] ?? null;
 
@@ -143,8 +268,8 @@ class FcmService
         string $judul,
         string $pesan,
         array $data,
-    ): void {
-        $project = (string) config('services.firebase.project_id');
+    ): bool {
+        $project = $this->projectId();
 
         $respons = Http::withToken($akses)
             ->timeout(10)
@@ -158,24 +283,34 @@ class FcmService
                     'data' => array_map(static fn ($nilai): string => (string) $nilai, $data),
                     'android' => [
                         'priority' => 'high',
+                        'notification' => [
+                            'channel_id' => 'makanyuk_notifikasi_utama',
+                            'sound' => 'default',
+                            'default_vibrate_timings' => true,
+                            'notification_priority' => 'PRIORITY_MAX',
+                            'visibility' => 'PUBLIC',
+                            'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
+                        ],
                     ],
                 ],
             ]);
 
         if ($respons->successful()) {
-            return;
+            return true;
         }
 
         // Token lama/uninstalled: hapus agar tidak dicoba selamanya.
         if ($respons->status() === 404 || str_contains($respons->body(), 'UNREGISTERED')) {
             DeviceToken::query()->where('token', $token)->delete();
 
-            return;
+            return false;
         }
 
         Log::warning('FCM menolak pengiriman notifikasi.', [
             'status' => $respons->status(),
         ]);
+
+        return false;
     }
 
     private function base64Url(string $nilai): string

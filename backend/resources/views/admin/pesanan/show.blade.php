@@ -67,31 +67,78 @@
                         Tidak ada perubahan status lanjutan yang dapat dilakukan.
                     </div>
                 @else
-                    <div class="actions">
-                        @foreach ($transisi as $tujuan)
-                            @php
-                                $kelas = match ($tujuan) {
-                                    \App\Support\StatusPesanan::DIBATALKAN => 'btn-danger',
-                                    \App\Support\StatusPesanan::SELESAI, \App\Support\StatusPesanan::DIBAYAR => 'btn-success',
-                                    default => 'btn-primary',
-                                };
-                                $konfirmasi = $tujuan === \App\Support\StatusPesanan::DIBATALKAN
-                                    ? 'Batalkan pesanan ini? Stok produk akan dikembalikan otomatis.'
-                                    : null;
-                            @endphp
-                            <form class="inline-form" method="POST" action="{{ route('admin.pesanan.status', $pesanan) }}"
-                                  @if ($konfirmasi) data-konfirmasi="{{ $konfirmasi }}" @endif>
+                    <div class="stack" style="gap: 12px;">
+                        <div class="actions">
+                            @foreach ($transisi as $tujuan)
+                                @if ($tujuan !== \App\Support\StatusPesanan::DIBATALKAN)
+                                    @php
+                                        $kelas = match ($tujuan) {
+                                            \App\Support\StatusPesanan::SELESAI, \App\Support\StatusPesanan::DIBAYAR => 'btn-success',
+                                            default => 'btn-primary',
+                                        };
+                                    @endphp
+                                    <form class="inline-form" method="POST" action="{{ route('admin.pesanan.status', $pesanan) }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="status" value="{{ $tujuan }}">
+                                        <button class="btn {{ $kelas }}" type="submit">
+                                            {{ \App\Support\StatusPesanan::aksi($pesanan->status, $tujuan) }}
+                                        </button>
+                                    </form>
+                                @endif
+                            @endforeach
+                        </div>
+
+                        @if (in_array(\App\Support\StatusPesanan::DIBATALKAN, $transisi, true))
+                            <form method="POST" action="{{ route('admin.pesanan.status', $pesanan) }}"
+                                  data-konfirmasi="Batalkan pesanan ini? Stok produk akan dikembalikan otomatis."
+                                  style="padding: 12px; border-radius: 12px; background: rgba(198, 40, 40, 0.06); border: 1px solid rgba(198, 40, 40, 0.2);">
                                 @csrf
                                 @method('PATCH')
-                                <input type="hidden" name="status" value="{{ $tujuan }}">
-                                <button class="btn {{ $kelas }}" type="submit">
-                                    {{ \App\Support\StatusPesanan::aksi($pesanan->status, $tujuan) }}
-                                </button>
+                                <input type="hidden" name="status" value="{{ \App\Support\StatusPesanan::DIBATALKAN }}">
+                                <label class="cell-sub" for="alasan_pembatalan_admin" style="display: block; margin-bottom: 6px; font-weight: 700;">
+                                    Ulasan / Alasan Pembatalan Pesanan
+                                </label>
+                                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                    <input class="input-search" style="flex: 1; min-width: 220px;" id="alasan_pembatalan_admin" type="text" name="alasan_pembatalan" maxlength="500" placeholder="Contoh: Stok habis / Di luar jangkauan kurir / Permintaan pembeli">
+                                    <button class="btn btn-danger" type="submit">
+                                        {{ \App\Support\StatusPesanan::aksi($pesanan->status, \App\Support\StatusPesanan::DIBATALKAN) }}
+                                    </button>
+                                </div>
                             </form>
-                        @endforeach
+                        @endif
                     </div>
                 @endif
             </section>
+
+            @if ($pesanan->status === \App\Support\StatusPesanan::DIBATALKAN)
+                <section class="card" style="border-left: 4px solid #c62828;">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Ulasan Pembatalan Pesanan</h2>
+                            <p class="card-sub">
+                                Dibatalkan oleh <strong>{{ ucfirst($pesanan->dibatalkan_oleh ?? 'sistem') }}</strong>
+                                pada {{ ($pesanan->dibatalkan_pada ?? $pesanan->updated_at)?->format('d/m/Y H:i') }} WIB.
+                            </p>
+                        </div>
+                    </div>
+                    <form method="POST" action="{{ route('admin.pesanan.ulasan-pembatalan', $pesanan) }}">
+                        @csrf
+                        @method('PATCH')
+                        <div class="stack" style="gap: 10px;">
+                            <div>
+                                <label class="cell-sub" for="alasan_pembatalan_edit">Alasan Pembatalan</label>
+                                <input class="input-search" style="width: 100%;" id="alasan_pembatalan_edit" type="text" name="alasan_pembatalan" maxlength="500" value="{{ old('alasan_pembatalan', $pesanan->alasan_pembatalan) }}" placeholder="Alasan pembatalan...">
+                            </div>
+                            <div>
+                                <label class="cell-sub" for="catatan_admin_pembatalan_edit">Catatan Evaluasi / Tindak Lanjut Admin</label>
+                                <textarea class="input-search" style="width: 100%; min-height: 70px;" id="catatan_admin_pembatalan_edit" name="catatan_admin_pembatalan" maxlength="500" placeholder="Contoh: Dana sudah dikonfirmasi / Stok menu diperbarui...">{{ old('catatan_admin_pembatalan', $pesanan->catatan_admin_pembatalan) }}</textarea>
+                            </div>
+                            <button class="btn btn-primary" type="submit">Simpan Ulasan Pembatalan</button>
+                        </div>
+                    </form>
+                </section>
+            @endif
 
             <section class="card">
                 <div class="card-header">
@@ -163,6 +210,32 @@
                     @endif
                 </div>
             </section>
+
+            @if ($pesanan->ulasan->isNotEmpty())
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Ulasan Menu Pelanggan</h2>
+                            <p class="card-sub">Rating bintang dan foto yang dikirim pelanggan untuk pesanan ini.</p>
+                        </div>
+                    </div>
+                    <div class="stack" style="gap: 10px;">
+                        @foreach ($pesanan->ulasan as $ulasan)
+                            <div style="display: flex; gap: 12px; align-items: flex-start; padding: 10px; border-radius: 12px; background: rgba(0,0,0,0.03);">
+                                @if ($ulasan->foto_url)
+                                    <a href="{{ $ulasan->foto_url }}" target="_blank" rel="noopener">
+                                        <img src="{{ $ulasan->foto_url }}" alt="Foto ulasan" style="width: 64px; height: 64px; object-fit: cover; border-radius: 10px;">
+                                    </a>
+                                @endif
+                                <div>
+                                    <div style="font-weight: 700;">{{ $ulasan->produk?->nama ?? 'Menu #'.$ulasan->produk_id }} · <span class="badge badge-warning">{{ $ulasan->rating }} ★</span></div>
+                                    <div class="cell-sub">{{ $ulasan->komentar ?: 'Tanpa komentar teks.' }}</div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
 
             <section class="card">
                 <div class="card-header">
@@ -256,6 +329,13 @@
                     <div class="info-row"><span>Diskon</span><strong>{{ \App\Support\Uang::rupiah($pesanan->discount_amount) }}</strong></div>
                     <div class="info-row"><span>Kurir</span><strong>{{ $pesanan->kurir?->nama ?? '-' }}</strong></div>
                     <div class="info-row"><span>Wilayah</span><strong>{{ $pesanan->kurir?->wilayah ?? '-' }}</strong></div>
+                    <div class="info-row"><span>Patokan asal</span><strong>{{ $patokan['nama'] }} ({{ number_format($patokan['latitude'], 4) }}, {{ number_format($patokan['longitude'], 4) }})</strong></div>
+                    @if ($jarakTokoKeTujuan !== null)
+                        <div class="info-row"><span>Jarak patokan → tujuan</span><strong>{{ number_format($jarakTokoKeTujuan, 1) }} km</strong></div>
+                    @endif
+                    @if ($jarakKurirKeTujuan !== null)
+                        <div class="info-row"><span>Jarak kurir → tujuan</span><strong>{{ number_format($jarakKurirKeTujuan, 1) }} km</strong></div>
+                    @endif
                     <div class="info-row"><span>Ongkos kirim</span><strong>{{ \App\Support\Uang::rupiah($pesanan->ongkos_kirim) }}</strong></div>
                     @if ($pesanan->xendit_invoice_id)
                         <div class="info-row"><span>Invoice Xendit</span><strong>{{ $pesanan->xendit_invoice_id }}</strong></div>
@@ -294,17 +374,67 @@
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                                 <div>
                                     <label class="cell-sub" for="kurir_latitude">Latitude Kurir</label>
-                                    <input class="input-search" style="width: 100%;" id="kurir_latitude" type="number" step="0.000001" name="kurir_latitude" value="{{ old('kurir_latitude', $pesanan->kurir_latitude) }}" placeholder="-7.9666">
+                                    <input class="input-search" style="width: 100%;" id="kurir_latitude" type="number" step="0.000001" name="kurir_latitude" value="{{ old('kurir_latitude', $pesanan->kurir_latitude ?? $patokan['latitude']) }}" placeholder="-7.9912">
                                 </div>
                                 <div>
                                     <label class="cell-sub" for="kurir_longitude">Longitude Kurir</label>
-                                    <input class="input-search" style="width: 100%;" id="kurir_longitude" type="number" step="0.000001" name="kurir_longitude" value="{{ old('kurir_longitude', $pesanan->kurir_longitude) }}" placeholder="112.6326">
+                                    <input class="input-search" style="width: 100%;" id="kurir_longitude" type="number" step="0.000001" name="kurir_longitude" value="{{ old('kurir_longitude', $pesanan->kurir_longitude ?? $patokan['longitude']) }}" placeholder="112.6208">
                                 </div>
                             </div>
+                            <div class="actions" style="flex-wrap: wrap;">
+                                <button class="btn btn-sm btn-outline" type="button" onclick="setKoordinatKurir({{ $patokan['latitude'] }}, {{ $patokan['longitude'] }})">Patokan Toko</button>
+                                @if ($pesanan->latitude !== null && $pesanan->longitude !== null)
+                                    <button class="btn btn-sm btn-outline" type="button" onclick="setKoordinatKurir({{ round(($patokan['latitude'] + $pesanan->latitude) / 2, 6) }}, {{ round(($patokan['longitude'] + $pesanan->longitude) / 2, 6) }})">Tengah Rute</button>
+                                    <button class="btn btn-sm btn-outline" type="button" onclick="setKoordinatKurir({{ round($patokan['latitude'] + ($pesanan->latitude - $patokan['latitude']) * 0.85, 6) }}, {{ round($patokan['longitude'] + ($pesanan->longitude - $patokan['longitude']) * 0.85, 6) }})">Dekat Tujuan</button>
+                                @endif
+                            </div>
+                            <div id="peta-kurir-admin" style="height: 210px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.12); overflow: hidden;"></div>
+                            <p class="cell-sub" style="margin: 0;">Klik peta untuk memindahkan koordinat kurir secara langsung.</p>
                             <button class="btn btn-primary btn-block" type="submit">Simpan Pelacakan</button>
                         </div>
                     </form>
                 </section>
+                <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+                <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+                <script>
+                    (function () {
+                        var tokoLat = {{ $patokan['latitude'] }};
+                        var tokoLng = {{ $patokan['longitude'] }};
+                        var tujuanLat = {{ $pesanan->latitude ?? 'null' }};
+                        var tujuanLng = {{ $pesanan->longitude ?? 'null' }};
+                        var latInput = document.getElementById('kurir_latitude');
+                        var lngInput = document.getElementById('kurir_longitude');
+                        var kurirLat = parseFloat(latInput.value) || tokoLat;
+                        var kurirLng = parseFloat(lngInput.value) || tokoLng;
+
+                        var map = L.map('peta-kurir-admin').setView([kurirLat, kurirLng], 14);
+                        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                            maxZoom: 19,
+                            attribution: '&copy; OpenStreetMap'
+                        }).addTo(map);
+
+                        L.circleMarker([tokoLat, tokoLng], {radius: 7, color: '#5d4037', fillOpacity: 0.9}).addTo(map).bindPopup('Patokan Toko / Kurir');
+                        if (tujuanLat !== null && tujuanLng !== null) {
+                            L.circleMarker([tujuanLat, tujuanLng], {radius: 7, color: '#2e7d32', fillOpacity: 0.9}).addTo(map).bindPopup('Titik Tujuan Pelanggan');
+                        }
+                        var markerKurir = L.marker([kurirLat, kurirLng], {draggable: true}).addTo(map).bindPopup('Posisi Kurir');
+
+                        window.setKoordinatKurir = function (lat, lng) {
+                            latInput.value = Number(lat).toFixed(6);
+                            lngInput.value = Number(lng).toFixed(6);
+                            markerKurir.setLatLng([lat, lng]);
+                            map.panTo([lat, lng]);
+                        };
+
+                        map.on('click', function (e) {
+                            window.setKoordinatKurir(e.latlng.lat, e.latlng.lng);
+                        });
+                        markerKurir.on('dragend', function () {
+                            var pos = markerKurir.getLatLng();
+                            window.setKoordinatKurir(pos.lat, pos.lng);
+                        });
+                    })();
+                </script>
             @endif
         </div>
     </div>

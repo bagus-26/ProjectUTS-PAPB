@@ -96,7 +96,14 @@
                                     <div>{{ $pesanan->kurir?->nama ?? '-' }}</div>
                                     <div class="cell-sub">{{ $pesanan->kurir?->wilayah }}</div>
                                 </td>
-                                <td>@include('admin.partials.status-badge', ['status' => $pesanan->status])</td>
+                                <td>
+                                    @include('admin.partials.status-badge', ['status' => $pesanan->status])
+                                    @if ($pesanan->status === \App\Support\StatusPesanan::DIBATALKAN && $pesanan->alasan_pembatalan)
+                                        <div class="cell-sub" style="margin-top: 4px; max-width: 200px; white-space: normal;">
+                                            Alasan: {{ \Illuminate\Support\Str::limit($pesanan->alasan_pembatalan, 75) }}
+                                        </div>
+                                    @endif
+                                </td>
                                 <td class="cell-sub nowrap">{{ $pesanan->created_at?->format('d/m/Y H:i') }}</td>
                                 <td class="text-right">
                                     <div class="actions" style="justify-content: flex-end;">

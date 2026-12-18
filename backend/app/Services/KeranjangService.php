@@ -31,6 +31,7 @@ class KeranjangService
         $total = null;
         $hitungJarak = $this->ongkirJarak->hitung($latitude, $longitude);
         $jarakKm = $hitungJarak['jarak_km'] ?? null;
+        $patokan = $this->ongkirJarak->koordinatPatokan();
 
         if ($kurirId !== null) {
             $kurir = Kurir::query()
@@ -44,7 +45,9 @@ class KeranjangService
                 ]);
             }
 
-            $ongkosKirim = $hitungJarak['ongkos_kirim']
+            $patokan = $this->ongkirJarak->koordinatPatokan($kurir);
+            $jarakKm = $this->ongkirJarak->jarakKurirKm($kurir, $latitude, $longitude) ?? $jarakKm;
+            $ongkosKirim = $this->ongkirJarak->ongkosKirimUntukKurir($kurir, $latitude, $longitude)
                 ?? $this->rajaOngkir->ongkosKirim((string) $tujuan)
                 ?? $kurir->tarif;
             $total = $subtotal + $ongkosKirim;
@@ -58,6 +61,9 @@ class KeranjangService
                 'ongkos_kirim' => $ongkosKirim,
                 'total' => $total,
                 'jarak_km' => $jarakKm,
+                'toko_latitude' => $patokan['latitude'],
+                'toko_longitude' => $patokan['longitude'],
+                'patokan_nama' => $patokan['nama'],
             ],
         ];
     }

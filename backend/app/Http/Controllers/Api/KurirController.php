@@ -27,7 +27,18 @@ class KurirController extends Controller
             ->where('aktif', true)
             ->orderBy('tarif')
             ->orderBy('id')
-            ->get(['id', 'nama', 'wilayah', 'tarif', 'aktif']);
+            ->get([
+                'id',
+                'nama',
+                'wilayah',
+                'patokan_nama',
+                'patokan_latitude',
+                'patokan_longitude',
+                'jarak_min_km',
+                'jarak_maks_km',
+                'tarif',
+                'aktif',
+            ]);
 
         $hitung = $ongkirJarak->hitung($latitude, $longitude);
         $luarKota = $ongkirJarak->apakahLuarKota($latitude, $longitude, $tujuan);
@@ -42,20 +53,28 @@ class KurirController extends Controller
             )
             : null;
 
-        $data = $daftarKurir->map(function (Kurir $kurir) use ($ongkirJarak, $latitude, $longitude, $tujuan, $hitung, $disarankanId): array {
+        $data = $daftarKurir->map(function (Kurir $kurir) use ($ongkirJarak, $latitude, $longitude, $tujuan, $disarankanId): array {
             $evaluasi = $ongkirJarak->evaluasiKurir($kurir, $latitude, $longitude, $tujuan);
+            $patokan = $ongkirJarak->koordinatPatokan($kurir);
+            $ongkirKurir = $ongkirJarak->ongkosKirimUntukKurir($kurir, $latitude, $longitude);
 
             return [
                 'id' => $kurir->id,
                 'nama' => $kurir->nama,
                 'wilayah' => $kurir->wilayah,
+                'patokan_nama' => $patokan['nama'],
+                'patokan_latitude' => $patokan['latitude'],
+                'patokan_longitude' => $patokan['longitude'],
+                'jarak_min_km' => $kurir->jarak_min_km !== null ? (float) $kurir->jarak_min_km : 0.0,
+                'jarak_maks_km' => $kurir->jarak_maks_km !== null ? (float) $kurir->jarak_maks_km : null,
+                'label_patokan_jarak' => $ongkirJarak->labelPatokanJarak($kurir),
                 'tarif' => $kurir->tarif,
                 'aktif' => (bool) $kurir->aktif,
                 'tersedia' => $evaluasi['tersedia'],
                 'alasan_tidak_tersedia' => $evaluasi['alasan_tidak_tersedia'],
                 'luar_kota' => $evaluasi['luar_kota'],
-                'jarak_km' => $hitung['jarak_km'] ?? $evaluasi['jarak_km'],
-                'ongkos_kirim' => $hitung['ongkos_kirim'] ?? $kurir->tarif,
+                'jarak_km' => $evaluasi['jarak_km'],
+                'ongkos_kirim' => $ongkirKurir ?? $kurir->tarif,
                 'disarankan' => $evaluasi['tersedia'] && $disarankanId !== null && $kurir->id === $disarankanId,
             ];
         })->values();

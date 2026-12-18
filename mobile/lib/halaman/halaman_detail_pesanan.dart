@@ -18,6 +18,7 @@ import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
 import '../widget/tombol_utama.dart';
 import '../widget/gambar_menu.dart';
+import '../widget/sheet_ulasan_produk.dart';
 import 'halaman_pembayaran_xendit.dart';
 import 'halaman_riwayat_pesanan.dart';
 import 'halaman_utama.dart';
@@ -130,7 +131,10 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
 
   /// `PATCH /api/pesanan/{id}/status` — hanya transisi sah (PRD 6.7).
   /// 409/422 tampil inline tanpa pindah halaman (PRD 7.3).
-  Future<void> _ubahStatus(String statusTujuan) async {
+  Future<void> _ubahStatus(
+    String statusTujuan, {
+    String? alasanPembatalan,
+  }) async {
     if (_sedangMengirim) return;
 
     setState(() => _sedangMengirim = true);
@@ -138,6 +142,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
       final hasil = await _layanan.ubahStatusPesanan(
         id: widget.pesananId,
         status: statusTujuan,
+        alasanPembatalan: alasanPembatalan,
       );
       if (!mounted) return;
       setState(() => _pesanan = hasil);
@@ -156,38 +161,94 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     }
   }
 
-  /// Membatalkan pesanan setelah pelanggan menyetujui dialog konfirmasi.
+  /// Membatalkan pesanan beserta ulasan/alasan pembatalan pelanggan.
   /// Server mengembalikan stok dan mengedaluwarsakan invoice Xendit.
   Future<void> _batalkanPesanan() async {
     final pesanan = _pesanan;
     if (pesanan == null || _sedangMengirim) return;
 
-    final setuju = await showDialog<bool>(
+    final alasanController = TextEditingController();
+    const pilihanCepat = [
+      'Ingin ubah menu atau alamat',
+      'Ingin ganti metode pembayaran',
+      'Menunggu terlalu lama',
+      'Berubah pikiran',
+    ];
+    String? pilihanDipilih;
+
+    final alasanKirim = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Teks('Batalkan Pesanan?'),
-        content: const Teks(
-          'Pesanan ini akan dibatalkan dan stok menu dikembalikan ke toko. '
-          'Tautan pembayaran yang belum dibayar juga tidak akan berlaku lagi.',
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, perbarui) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Teks('Batalkan Pesanan?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Teks(
+                  'Pesanan ini akan dibatalkan dan stok menu dikembalikan ke toko. '
+                  'Berikan alasan pembatalan untuk catatan admin:',
+                  style: TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: pilihanCepat.map((opsi) {
+                    final aktif = pilihanDipilih == opsi;
+                    return ChoiceChip(
+                      label: Teks(opsi, style: const TextStyle(fontSize: 11.5)),
+                      selected: aktif,
+                      onSelected: (dipilih) {
+                        perbarui(() {
+                          pilihanDipilih = dipilih ? opsi : null;
+                          if (dipilih) alasanController.text = opsi;
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: alasanController,
+                  maxLines: 2,
+                  maxLength: 500,
+                  decoration: InputDecoration(
+                    hintText: Bahasa.t('Tulis alasan pembatalan...'),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(null),
+              child: const Teks('Kembali'),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: TemaWarna.merahHabis),
+              onPressed: () {
+                final isi = alasanController.text.trim();
+                Navigator.of(dialogContext).pop(
+                  isi.isEmpty ? 'Dibatalkan oleh pelanggan' : isi,
+                );
+              },
+              child: const Teks('Ya, Batalkan'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Teks('Kembali'),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: TemaWarna.merahHabis),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Teks('Ya, Batalkan'),
-          ),
-        ],
       ),
     );
+    alasanController.dispose();
 
-    if (setuju != true || !mounted) return;
+    if (alasanKirim == null || !mounted) return;
 
-    await _ubahStatus('dibatalkan');
+    await _ubahStatus('dibatalkan', alasanPembatalan: alasanKirim);
 
     if (!mounted || _pesanan?.status != 'dibatalkan') return;
 
@@ -310,11 +371,11 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
       isDismissible: false,
       enableDrag: false,
       backgroundColor: Colors.transparent,
-      builder: (context) => Container(
+      builder: (ctx) => Container(
         padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: TemaWarna.latarKartu(ctx),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -333,21 +394,25 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
               ),
             ),
             const SizedBox(height: 16),
-            const Teks(
+            Teks(
               'Pesanan Telah Diterima!',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: TemaWarna.teksIsi(ctx),
+              ),
             ),
             const SizedBox(height: 6),
-            const Teks(
-              'Terima kasih sudah memesan di MakanYuk!. Selamat menikmati sajian kulinermu!',
+            Teks(
+              'Terima kasih sudah memesan di MakanYuk!. Yuk beri bintang & foto makanan yang sudah diterima!',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: TemaWarna.teksSekunder),
+              style: TextStyle(fontSize: 13, color: TemaWarna.teksRedup(ctx)),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: TemaWarna.latarKrem,
+                color: TemaWarna.latarInput(ctx),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -358,44 +423,74 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                     children: [
                       Teks(
                         pesanan.nomorPesanan,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: TemaWarna.teksIsi(ctx),
+                        ),
                       ),
                       Teks(
                         '${pesanan.items.length} Menu Pilihan',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Colors.grey,
+                          color: TemaWarna.teksRedup(ctx),
                         ),
                       ),
                     ],
                   ),
                   Teks(
                     formatRupiah(pesanan.total),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: TemaWarna.cokelatUtama,
+                      color: TemaWarna.aksenHarga(ctx),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
+            if (pesanan.items.any((i) => i.produkId != null)) ...[
+              TombolUtama(
+                teks: 'Beri Ulasan, Bintang & Foto ★',
+                warnaLatar: TemaWarna.cokelatUtama,
+                onPressed: () async {
+                  Navigator.of(ctx).pop();
+                  await _bukaUlasanSemuaItemPesanan(pesanan);
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
             TombolUtama(
               teks: 'Lihat Riwayat Pesanan',
-              warnaLatar: TemaWarna.cokelatUtama,
+              warnaLatar: TemaWarna.hitamTombol,
               onPressed: _keRiwayat,
             ),
             const SizedBox(height: 10),
-            TombolUtama(
-              teks: 'Kembali ke Menu Utama',
-              warnaLatar: TemaWarna.hitamTombol,
+            TextButton(
               onPressed: _keKatalog,
+              child: const Teks('Kembali ke Menu Utama'),
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _bukaUlasanSemuaItemPesanan(Pesanan pesanan) async {
+    final berhasil = await tampilkanSheetUlasanPesanan(
+      context: context,
+      pesananId: pesanan.id,
+      items: pesanan.items,
+    );
+    if (berhasil == true && mounted) {
+      await _muatRincian();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Teks('Terima kasih! Ulasan dan foto makanan tersimpan.'),
+        ),
+      );
+    }
   }
 
   @override
@@ -516,6 +611,83 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
           ),
         ),
 
+        // 1b. Ulasan Pembatalan (jika pesanan dibatalkan)
+        if (pesanan.status == 'dibatalkan') ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: TemaWarna.latarBadgeMerah(context),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: TemaWarna.merahHabis.withAlpha(80),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.cancel_outlined,
+                      size: 18,
+                      color: TemaWarna.merahHabis,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Teks(
+                        'Ulasan Pembatalan Pesanan',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                          color: TemaWarna.merahHabis,
+                        ),
+                      ),
+                    ),
+                    if (pesanan.dibatalkanOleh != null)
+                      Teks(
+                        'Oleh: ${pesanan.dibatalkanOleh}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: TemaWarna.teksRedup(context),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Teks(
+                  pesanan.alasanPembatalan ??
+                      'Pesanan dibatalkan tanpa keterangan tambahan.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: TemaWarna.teksIsi(context),
+                  ),
+                ),
+                if (pesanan.catatanAdminPembatalan != null &&
+                    pesanan.catatanAdminPembatalan!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: TemaWarna.latarKartu(context),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Teks(
+                      'Catatan Admin: ${pesanan.catatanAdminPembatalan}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: TemaWarna.teksRedup(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+
         const SizedBox(height: 14),
 
         // 2. Alamat pengiriman (label, penerima, WhatsApp, patokan, Maps)
@@ -600,6 +772,70 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
           const SizedBox(height: 14),
         ],
 
+        // 3b. Kartu Ulasan Pesanan Selesai
+        if (pesanan.status == 'selesai' &&
+            pesanan.items.any((i) => i.produkId != null)) ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: TemaWarna.latarAksenLembut(context),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: TemaWarna.aksenHarga(context).withAlpha(60),
+              ),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: TemaWarna.cokelatUtama,
+                  child: const Icon(
+                    Icons.star_rounded,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Teks(
+                        'Pesanan Sudah Diterima',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                          color: TemaWarna.teksIsi(context),
+                        ),
+                      ),
+                      Teks(
+                        'Beri bintang & foto makanan lewat kamera.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: TemaWarna.teksRedup(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: TemaWarna.cokelatUtama,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  onPressed: () => _bukaUlasanSemuaItemPesanan(pesanan),
+                  child: const Teks(
+                    'Ulas ★',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
         // 4. Rincian item + harga saat beli (snapshot D-08)
         Container(
           padding: const EdgeInsets.all(16),
@@ -672,21 +908,118 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                             if (pesanan.status == 'selesai' &&
                                 item.produkId != null)
                               Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: InkWell(
-                                  onTap: () => _bukaDialogUlasanItem(
-                                    produkId: item.produkId!,
-                                    namaProduk: item.namaProduk,
-                                    pesananId: pesanan.id,
-                                  ),
-                                  child: const Teks(
-                                    'Beri Ulasan ★',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: TemaWarna.cokelatUtama,
-                                    ),
-                                  ),
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (item.ulasanSaya != null) ...[
+                                      Row(
+                                        children: [
+                                          ...List.generate(
+                                            5,
+                                            (idx) => Icon(
+                                              idx < item.ulasanSaya!.rating
+                                                  ? Icons.star_rounded
+                                                  : Icons.star_border_rounded,
+                                              size: 15,
+                                              color: Colors.amber.shade700,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          InkWell(
+                                            onTap: () => _bukaDialogUlasanItem(
+                                              produkId: item.produkId!,
+                                              namaProduk: item.namaProduk,
+                                              pesananId: pesanan.id,
+                                              ratingAwal:
+                                                  item.ulasanSaya!.rating,
+                                              komentarAwal:
+                                                  item.ulasanSaya!.komentar,
+                                              fotoUrlAwal:
+                                                  item.ulasanSaya!.fotoUrl,
+                                            ),
+                                            child: Teks(
+                                              'Ubah Ulasan',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: TemaWarna.aksenHarga(
+                                                  context,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (item.ulasanSaya!.komentar != null &&
+                                          item.ulasanSaya!.komentar!
+                                              .trim()
+                                              .isNotEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 2),
+                                          child: Teks(
+                                            '"${item.ulasanSaya!.komentar}"',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontStyle: FontStyle.italic,
+                                              color: TemaWarna.teksRedup(
+                                                context,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      if (item.ulasanSaya!.fotoUrl != null &&
+                                          item.ulasanSaya!.fotoUrl!
+                                              .isNotEmpty) ...[
+                                        const SizedBox(height: 6),
+                                        GestureDetector(
+                                          onTap: () =>
+                                              tampilkanPratinjauFotoUlasan(
+                                                context,
+                                                item.ulasanSaya!.fotoUrl!,
+                                              ),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                            child: Image.network(
+                                              item.ulasanSaya!.fotoUrl!,
+                                              width: 64,
+                                              height: 64,
+                                              fit: BoxFit.cover,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ] else
+                                      OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        onPressed: () => _bukaDialogUlasanItem(
+                                          produkId: item.produkId!,
+                                          namaProduk: item.namaProduk,
+                                          pesananId: pesanan.id,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.camera_alt_outlined,
+                                          size: 14,
+                                        ),
+                                        label: const Teks(
+                                          'Beri Ulasan & Foto ★',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                           ],
@@ -763,11 +1096,25 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
         _ambilKoordinat(_tracking?['tujuan_latitude']) ?? pesanan.latitude;
     final tujuanLng =
         _ambilKoordinat(_tracking?['tujuan_longitude']) ?? pesanan.longitude;
-    final tokoLat = _ambilKoordinat(_tracking?['toko_latitude']);
-    final tokoLng = _ambilKoordinat(_tracking?['toko_longitude']);
+    final tokoLat =
+        _ambilKoordinat(_tracking?['toko_latitude']) ?? pesanan.tokoLatitude;
+    final tokoLng =
+        _ambilKoordinat(_tracking?['toko_longitude']) ?? pesanan.tokoLongitude;
+    final jarakKurirKm =
+        _ambilKoordinat(_tracking?['jarak_kurir_ke_tujuan_km']) ??
+        pesanan.jarakKurirKeTujuanKm;
+    final jarakTokoKm =
+        _ambilKoordinat(_tracking?['jarak_toko_ke_tujuan_km']) ??
+        pesanan.jarakTokoKeTujuanKm;
 
     final pusatLat = kurirLat ?? tujuanLat ?? tokoLat;
     final pusatLng = kurirLng ?? tujuanLng ?? tokoLng;
+
+    final rutePoints = <LatLng>[
+      if (tokoLat != null && tokoLng != null) LatLng(tokoLat, tokoLng),
+      if (kurirLat != null && kurirLng != null) LatLng(kurirLat, kurirLng),
+      if (tujuanLat != null && tujuanLng != null) LatLng(tujuanLat, tujuanLng),
+    ];
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -818,6 +1165,27 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                           color: TemaWarna.aksenHarga(context),
                         ),
                       ),
+                    if (jarakKurirKm != null || jarakTokoKm != null)
+                      Teks(
+                        [
+                          if (jarakKurirKm != null)
+                            'Jarak kurir → tujuan ~${jarakKurirKm.toStringAsFixed(1)} km',
+                          if (jarakTokoKm != null)
+                            'Patokan toko ~${jarakTokoKm.toStringAsFixed(1)} km',
+                        ].join(' • '),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: TemaWarna.teksRedup(context),
+                        ),
+                      ),
+                    if (kurirLat != null && kurirLng != null)
+                      Teks(
+                        'Koordinat kurir: ${kurirLat.toStringAsFixed(5)}, ${kurirLng.toStringAsFixed(5)}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: TemaWarna.teksRedup(context),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -858,6 +1226,16 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                           'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                       userAgentPackageName: 'com.kelompok1.makanyuk',
                     ),
+                    if (rutePoints.length >= 2)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: rutePoints,
+                            color: TemaWarna.cokelatUtama,
+                            strokeWidth: 3.5,
+                          ),
+                        ],
+                      ),
                     MarkerLayer(
                       markers: [
                         if (tokoLat != null && tokoLng != null)
@@ -899,6 +1277,25 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 ),
               ),
             ),
+            if (kurirLat != null && kurirLng != null) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () {
+                    final uri = Uri.parse(
+                      'https://www.google.com/maps?q=$kurirLat,$kurirLng',
+                    );
+                    launchUrl(uri, mode: LaunchMode.externalApplication);
+                  },
+                  icon: const Icon(Icons.my_location_rounded, size: 16),
+                  label: const Teks(
+                    'Buka Koordinat Kurir',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
           ],
         ],
       ),
@@ -909,97 +1306,27 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     required int produkId,
     required String namaProduk,
     required int pesananId,
+    int ratingAwal = 5,
+    String? komentarAwal,
+    String? fotoUrlAwal,
   }) async {
-    int ratingDipilih = 5;
-    final komentarController = TextEditingController();
-    bool sedangKirim = false;
-    String? galatForm;
-
-    final berhasil = await showDialog<bool>(
+    final berhasil = await tampilkanSheetUlasanProduk(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, perbarui) => AlertDialog(
-          title: Teks('Ulas $namaProduk'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(5, (index) {
-                  final nilai = index + 1;
-                  return IconButton(
-                    onPressed: sedangKirim
-                        ? null
-                        : () => perbarui(() => ratingDipilih = nilai),
-                    icon: Icon(
-                      nilai <= ratingDipilih
-                          ? Icons.star_rounded
-                          : Icons.star_border_rounded,
-                      color: Colors.amber.shade700,
-                      size: 32,
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: komentarController,
-                maxLines: 3,
-                maxLength: 500,
-                decoration: InputDecoration(
-                  hintText: Bahasa.t('Tulis pengalaman kamu menikmati menu ini...'),
-                  errorText: galatForm == null ? null : Bahasa.t(galatForm!),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed:
-                  sedangKirim ? null : () => Navigator.of(ctx).pop(false),
-              child: const Teks('Batal'),
-            ),
-            FilledButton(
-              onPressed: sedangKirim
-                  ? null
-                  : () async {
-                      perbarui(() {
-                        sedangKirim = true;
-                        galatForm = null;
-                      });
-                      try {
-                        await _layanan.kirimUlasanProduk(
-                          produkId: produkId,
-                          rating: ratingDipilih,
-                          komentar: komentarController.text,
-                          pesananId: pesananId,
-                        );
-                        if (ctx.mounted) Navigator.of(ctx).pop(true);
-                      } on GalatApi catch (g) {
-                        perbarui(() {
-                          sedangKirim = false;
-                          galatForm = g.pesan;
-                        });
-                      } catch (_) {
-                        perbarui(() {
-                          sedangKirim = false;
-                          galatForm = 'Gagal mengirim ulasan.';
-                        });
-                      }
-                    },
-              child: Teks(sedangKirim ? 'Mengirim...' : 'Kirim'),
-            ),
-          ],
-        ),
-      ),
+      produkId: produkId,
+      namaProduk: namaProduk,
+      pesananId: pesananId,
+      ratingAwal: ratingAwal,
+      komentarAwal: komentarAwal,
+      fotoUrlAwal: fotoUrlAwal,
     );
-    komentarController.dispose();
 
     if (berhasil == true && mounted) {
-      tampilkanNotifikasiAtas(
-        'Ulasan Terkirim',
-        'Ulasan untuk $namaProduk tersimpan.',
+      await _muatRincian();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Teks('Ulasan & foto untuk $namaProduk tersimpan.'),
+        ),
       );
     }
   }
@@ -1153,8 +1480,21 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 sedangMemuat: _sedangMengirim,
                 onPressed: _konfirmasiDiterima,
               )
-            else if (pesanan.status == 'selesai' ||
-                pesanan.status == 'dibatalkan')
+            else if (pesanan.status == 'selesai') ...[
+              if (pesanan.items.any((i) => i.produkId != null)) ...[
+                TombolUtama(
+                  teks: 'Ulasan, Bintang & Foto Makanan ★',
+                  warnaLatar: TemaWarna.cokelatUtama,
+                  onPressed: () => _bukaUlasanSemuaItemPesanan(pesanan),
+                ),
+                const SizedBox(height: 8),
+              ],
+              TombolUtama(
+                teks: 'Kembali ke Menu Utama',
+                warnaLatar: TemaWarna.hitamTombol,
+                onPressed: _keKatalog,
+              ),
+            ] else if (pesanan.status == 'dibatalkan')
               TombolUtama(
                 teks: 'Kembali ke Menu Utama',
                 warnaLatar: TemaWarna.hitamTombol,

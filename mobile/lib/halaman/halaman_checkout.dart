@@ -988,8 +988,60 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                     userAgentPackageName: 'com.example.makanyuk',
                   ),
                   if (_titikPeta != null)
-                    MarkerLayer(
-                      markers: [
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(
+                          points: [
+                            LatLng(
+                              _daftarKurir
+                                      .where((k) => k.id == _kurirTerpilihId)
+                                      .firstOrNull
+                                      ?.patokanLatitude ??
+                                  -7.9912,
+                              _daftarKurir
+                                      .where((k) => k.id == _kurirTerpilihId)
+                                      .firstOrNull
+                                      ?.patokanLongitude ??
+                                  112.6208,
+                            ),
+                            _titikPeta!,
+                          ],
+                          color: TemaWarna.cokelatUtama,
+                          strokeWidth: 3.5,
+                        ),
+                      ],
+                    ),
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: LatLng(
+                          _daftarKurir
+                                  .where((k) => k.id == _kurirTerpilihId)
+                                  .firstOrNull
+                                  ?.patokanLatitude ??
+                              -7.9912,
+                          _daftarKurir
+                                  .where((k) => k.id == _kurirTerpilihId)
+                                  .firstOrNull
+                                  ?.patokanLongitude ??
+                              112.6208,
+                        ),
+                        width: 34,
+                        height: 34,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: TemaWarna.cokelatUtama,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(
+                            Icons.storefront_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      if (_titikPeta != null)
                         Marker(
                           point: _titikPeta!,
                           width: 44,
@@ -1001,8 +1053,8 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                             color: Colors.red.shade700,
                           ),
                         ),
-                      ],
-                    ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -1247,6 +1299,20 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                         color: TemaWarna.teksRedup(context),
                       ),
                     ),
+                    if (kurir.labelPatokanJarak != null) ...[
+                      const SizedBox(height: 2),
+                      Teks(
+                        kurir.patokanLatitude != null &&
+                                kurir.patokanLongitude != null
+                            ? '${kurir.labelPatokanJarak!} (${kurir.patokanLatitude!.toStringAsFixed(4)}, ${kurir.patokanLongitude!.toStringAsFixed(4)})'
+                            : kurir.labelPatokanJarak!,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: TemaWarna.aksenUtama(context),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                     if (nonaktif && kurir.alasanTidakTersedia != null) ...[
                       const SizedBox(height: 2),
                       Teks(

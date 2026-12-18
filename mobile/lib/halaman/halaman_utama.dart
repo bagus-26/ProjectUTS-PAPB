@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../layanan/layanan_push.dart';
+import '../pengelola/pengelola_notifikasi.dart';
 import '../umum/tema_warna.dart';
 import '../widget/navigasi_bawah.dart';
 import 'halaman_katalog.dart';
@@ -23,11 +26,30 @@ class _HalamanUtamaState extends State<HalamanUtama> {
   /// Jejak tab yang dikunjungi agar tombol back kembali ke tab sebelumnya,
   /// bukan langsung menutup aplikasi.
   final List<int> _jejakTab = <int>[];
+  Timer? _timerNotifikasi;
 
   @override
   void initState() {
     super.initState();
     unawaited(FavoritLokal.sinkronkanDariServer());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      LayananPush.prosesTertundaJikaSiap();
+      unawaited(context.read<PengelolaNotifikasi>().segarkan());
+    });
+    _timerNotifikasi = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) {
+        if (!mounted) return;
+        unawaited(context.read<PengelolaNotifikasi>().segarkan());
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _timerNotifikasi?.cancel();
+    super.dispose();
   }
 
   void _pindahKeTab(int indeks) {

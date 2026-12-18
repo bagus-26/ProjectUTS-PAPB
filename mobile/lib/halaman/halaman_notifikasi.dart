@@ -5,15 +5,18 @@ import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../model/notifikasi.dart';
 import '../pengelola/pengelola_notifikasi.dart';
+import '../umum/bahasa.dart';
 import '../umum/tema_warna.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_muat.dart';
-import '../umum/bahasa.dart';
+import 'halaman_bantuan.dart';
+import 'halaman_detail_pesanan.dart';
+import 'halaman_promo.dart';
 
 /// Daftar notifikasi lonceng pelanggan (`GET /api/notifications`).
 ///
-/// Saat halaman dibuka, semua notifikasi ditandai terbaca sehingga lencana
-/// lonceng di Home ikut bersih.
+/// Setiap kartu notifikasi dapat diklik untuk membuka rincian lengkap beserta
+/// tautan langsung ke detail pesanan, pusat bantuan CS, atau halaman promo.
 class HalamanNotifikasi extends StatefulWidget {
   const HalamanNotifikasi({super.key});
 
@@ -73,6 +76,163 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
         _memuat = false;
       });
     }
+  }
+
+  Future<void> _bukaDetailNotifikasi(Notifikasi notifikasi) async {
+    if (!notifikasi.sudahDibaca) {
+      try {
+        await _api.tandaiSatuNotifikasiTerbaca(notifikasi.id);
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final labelAksi = notifikasi.pesananId != null
+            ? 'Lihat Detail Pesanan'
+            : switch (notifikasi.tipe) {
+                'support' => 'Buka Chat CS',
+                'poin' => 'Lihat Poin & Promo',
+                _ => null,
+              };
+
+        return Container(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          decoration: BoxDecoration(
+            color: TemaWarna.latarKartu(ctx),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: TemaWarna.garisBatas(ctx),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: TemaWarna.latarAksenLembut(ctx),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Teks(
+                        switch (notifikasi.tipe) {
+                          'pesanan' => 'Info Pesanan',
+                          'poin' => 'Poin Reward',
+                          'support' => 'Balasan CS',
+                          _ => 'Notifikasi',
+                        },
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: TemaWarna.aksenUtama(ctx),
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Teks(
+                      _formatWaktu(notifikasi.dibuatPada),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: TemaWarna.teksRedup(ctx),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Teks(
+                  notifikasi.judul,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: TemaWarna.teksIsi(ctx),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Teks(
+                  notifikasi.pesan,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.5,
+                    color: TemaWarna.teksRedup(ctx),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                if (labelAksi != null) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: TemaWarna.cokelatUtama,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        if (!mounted) return;
+                        if (notifikasi.pesananId != null) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => HalamanDetailPesanan(
+                                pesananId: notifikasi.pesananId!,
+                              ),
+                            ),
+                          );
+                        } else if (notifikasi.tipe == 'support') {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const HalamanBantuan(),
+                            ),
+                          );
+                        } else if (notifikasi.tipe == 'poin') {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const HalamanPromo(),
+                            ),
+                          );
+                        }
+                      },
+                      child: Teks(
+                        labelAksi,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Teks('Tutup'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -141,7 +301,7 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
               ),
               const SizedBox(height: 6),
               Teks(
-                'Info poin reward dan balasan CS akan muncul di sini.',
+                'Info pesanan, poin reward, dan balasan CS akan muncul di sini.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12.5,
@@ -170,85 +330,107 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
     final (IconData ikon, Color warna) = switch (notifikasi.tipe) {
       'poin' => (Icons.stars_rounded, TemaWarna.kuningBintang),
       'support' => (Icons.support_agent_rounded, TemaWarna.cokelatKaramel),
+      'pesanan' => (Icons.receipt_long_rounded, TemaWarna.cokelatUtama),
       _ => (Icons.notifications_rounded, TemaWarna.cokelatKaramel),
     };
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: notifikasi.sudahDibaca
-            ? TemaWarna.latarKartu(context)
-            : TemaWarna.latarAksenLembut(context),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _bukaDetailNotifikasi(notifikasi),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: notifikasi.sudahDibaca
-              ? TemaWarna.garisBatas(context)
-              : TemaWarna.aksenHarga(context).withAlpha(70),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: TemaWarna.latarInput(context),
-              borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: notifikasi.sudahDibaca
+                ? TemaWarna.latarKartu(context)
+                : TemaWarna.latarAksenLembut(context),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: notifikasi.sudahDibaca
+                  ? TemaWarna.garisBatas(context)
+                  : TemaWarna.aksenHarga(context).withAlpha(70),
             ),
-            child: Icon(ikon, color: warna, size: 21),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: TemaWarna.latarInput(context),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(ikon, color: warna, size: 21),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Teks(
-                        notifikasi.judul,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: TemaWarna.teksIsi(context),
-                          fontWeight: notifikasi.sudahDibaca
-                              ? FontWeight.w600
-                              : FontWeight.w800,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Teks(
+                            notifikasi.judul,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: TemaWarna.teksIsi(context),
+                              fontWeight: notifikasi.sudahDibaca
+                                  ? FontWeight.w600
+                                  : FontWeight.w800,
+                            ),
+                          ),
                         ),
+                        if (!notifikasi.sudahDibaca)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: TemaWarna.cokelatKaramel,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Teks(
+                      notifikasi.pesan,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.4,
+                        color: TemaWarna.teksRedup(context),
                       ),
                     ),
-                    if (!notifikasi.sudahDibaca)
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: TemaWarna.cokelatKaramel,
-                          shape: BoxShape.circle,
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Teks(
+                            _formatWaktu(notifikasi.dibuatPada),
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: TemaWarna.teksRedup(context),
+                            ),
+                          ),
                         ),
-                      ),
+                        Teks(
+                          'Buka detail ›',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: TemaWarna.aksenHarga(context),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-                const SizedBox(height: 3),
-                Teks(
-                  notifikasi.pesan,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.4,
-                    color: TemaWarna.teksRedup(context),
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Teks(
-                  _formatWaktu(notifikasi.dibuatPada),
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: TemaWarna.teksRedup(context),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

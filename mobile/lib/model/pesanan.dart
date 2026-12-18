@@ -40,7 +40,15 @@ class Pesanan {
   final String? kurirTelepon;
   final double? kurirLatitude;
   final double? kurirLongitude;
+  final double? tokoLatitude;
+  final double? tokoLongitude;
+  final double? jarakTokoKeTujuanKm;
+  final double? jarakKurirKeTujuanKm;
   final int? estimasiTibaMenit;
+  final String? alasanPembatalan;
+  final String? catatanAdminPembatalan;
+  final String? dibatalkanOleh;
+  final String? dibatalkanPada;
   final String kodeMetode;
   final String? namaMetode;
   final String? dibuatPada;
@@ -75,7 +83,15 @@ class Pesanan {
     this.kurirTelepon,
     this.kurirLatitude,
     this.kurirLongitude,
+    this.tokoLatitude,
+    this.tokoLongitude,
+    this.jarakTokoKeTujuanKm,
+    this.jarakKurirKeTujuanKm,
     this.estimasiTibaMenit,
+    this.alasanPembatalan,
+    this.catatanAdminPembatalan,
+    this.dibatalkanOleh,
+    this.dibatalkanPada,
     this.kodeMetode = '',
     this.namaMetode,
     this.dibuatPada,
@@ -184,9 +200,19 @@ class Pesanan {
       kurirTelepon: json['kurir_telepon']?.toString(),
       kurirLatitude: _pecahan(json['kurir_latitude']),
       kurirLongitude: _pecahan(json['kurir_longitude']),
+      tokoLatitude:
+          _pecahan(json['toko_latitude']) ?? _pecahan(kurirMap['patokan_latitude']),
+      tokoLongitude:
+          _pecahan(json['toko_longitude']) ?? _pecahan(kurirMap['patokan_longitude']),
+      jarakTokoKeTujuanKm: _pecahan(json['jarak_toko_ke_tujuan_km']),
+      jarakKurirKeTujuanKm: _pecahan(json['jarak_kurir_ke_tujuan_km']),
       estimasiTibaMenit: json['estimasi_tiba_menit'] == null
           ? null
           : _bilangan(json['estimasi_tiba_menit']),
+      alasanPembatalan: json['alasan_pembatalan']?.toString(),
+      catatanAdminPembatalan: json['catatan_admin_pembatalan']?.toString(),
+      dibatalkanOleh: json['dibatalkan_oleh']?.toString(),
+      dibatalkanPada: json['dibatalkan_pada']?.toString(),
       kodeMetode: metodeRaw is String
           ? metodeRaw
           : (metodeMap['kode']?.toString() ??
@@ -229,7 +255,15 @@ class Pesanan {
         'kurir_telepon': kurirTelepon,
         'kurir_latitude': kurirLatitude,
         'kurir_longitude': kurirLongitude,
+        'toko_latitude': tokoLatitude,
+        'toko_longitude': tokoLongitude,
+        'jarak_toko_ke_tujuan_km': jarakTokoKeTujuanKm,
+        'jarak_kurir_ke_tujuan_km': jarakKurirKeTujuanKm,
         'estimasi_tiba_menit': estimasiTibaMenit,
+        'alasan_pembatalan': alasanPembatalan,
+        'catatan_admin_pembatalan': catatanAdminPembatalan,
+        'dibatalkan_oleh': dibatalkanOleh,
+        'dibatalkan_pada': dibatalkanPada,
         'kode_metode': kodeMetode,
         'nama_metode': namaMetode,
         'created_at': dibuatPada,

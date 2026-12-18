@@ -6,29 +6,57 @@ use App\Models\Kurir;
 use Illuminate\Support\Collection;
 
 /**
- * Menghitung jarak, ongkos kirim, deteksi luar kota, dan kelayakan kurir
- * berdasarkan titik asal Sukun (Kota Malang) vs tujuan pelanggan.
+ * Menghitung jarak, ongkos kirim, deteksi luar kota, patokan koordinat,
+ * dan kelayakan kurir berdasarkan titik patokan Sukun / kurir vs tujuan pelanggan.
  */
 class OngkirJarakService
 {
-    public function jarakKm(?float $latitude, ?float $longitude): ?float
+    /**
+     * @return array{nama: string, latitude: float, longitude: float}
+     */
+    public function koordinatPatokan(?Kurir $kurir = null): array
     {
-        if ($latitude === null || $longitude === null) {
+        $defaultNama = (string) config('toko.nama', 'MakanYuk! Sukun');
+        $defaultLat = (float) config('toko.latitude', -7.9912);
+        $defaultLng = (float) config('toko.longitude', 112.6208);
+
+        $nama = ($kurir?->patokan_nama !== null && trim($kurir->patokan_nama) !== '')
+            ? trim($kurir->patokan_nama)
+            : $defaultNama;
+        $lat = ($kurir?->patokan_latitude !== null && is_finite((float) $kurir->patokan_latitude))
+            ? (float) $kurir->patokan_latitude
+            : $defaultLat;
+        $lng = ($kurir?->patokan_longitude !== null && is_finite((float) $kurir->patokan_longitude))
+            ? (float) $kurir->patokan_longitude
+            : $defaultLng;
+
+        return [
+            'nama' => $nama,
+            'latitude' => $lat,
+            'longitude' => $lng,
+        ];
+    }
+
+    public function jarakAntarTitikKm(
+        ?float $latAsal,
+        ?float $lngAsal,
+        ?float $latTujuan,
+        ?float $lngTujuan,
+    ): ?float {
+        if ($latAsal === null || $lngAsal === null || $latTujuan === null || $lngTujuan === null) {
             return null;
         }
 
-        if (! is_finite($latitude) || ! is_finite($longitude)) {
+        if (! is_finite($latAsal) || ! is_finite($lngAsal) || ! is_finite($latTujuan) || ! is_finite($lngTujuan)) {
             return null;
         }
 
-        $tokoLat = (float) config('toko.latitude', -7.9912);
-        $tokoLng = (float) config('toko.longitude', 112.6208);
         $faktorJalan = max(1.0, (float) config('toko.faktor_jalan', 1.25));
 
-        $lat1 = deg2rad($tokoLat);
-        $lng1 = deg2rad($tokoLng);
-        $lat2 = deg2rad($latitude);
-        $lng2 = deg2rad($longitude);
+        $lat1 = deg2rad($latAsal);
+        $lng1 = deg2rad($lngAsal);
+        $lat2 = deg2rad($latTujuan);
+        $lng2 = deg2rad($lngTujuan);
 
         $deltaLat = $lat2 - $lat1;
         $deltaLng = $lng2 - $lng1;
@@ -42,6 +70,21 @@ class OngkirJarakService
         return round($jarakLurus * $faktorJalan, 1);
     }
 
+    public function jarakKm(?float $latitude, ?float $longitude): ?float
+    {
+        $tokoLat = (float) config('toko.latitude', -7.9912);
+        $tokoLng = (float) config('toko.longitude', 112.6208);
+
+        return $this->jarakAntarTitikKm($tokoLat, $tokoLng, $latitude, $longitude);
+    }
+
+    public function jarakKurirKm(Kurir $kurir, ?float $latitude, ?float $longitude): ?float
+    {
+        $patokan = $this->koordinatPatokan($kurir);
+
+        return $this->jarakAntarTitikKm($patokan['latitude'], $patokan['longitude'], $latitude, $longitude);
+    }
+
     public function ongkosKirim(?float $latitude, ?float $longitude): ?int
     {
         $jarakKm = $this->jarakKm($latitude, $longitude);
@@ -51,6 +94,23 @@ class OngkirJarakService
         }
 
         return $this->hitungTarifDariJarak($jarakKm);
+    }
+
+    public function ongkosKirimUntukKurir(Kurir $kurir, ?float $latitude, ?float $longitude): ?int
+    {
+        $jarakKm = $this->jarakKurirKm($kurir, $latitude, $longitude);
+
+        if ($jarakKm === null) {
+            return null;
+        }
+
+        $tarifJarak = $this->hitungTarifDariJarak($jarakKm);
+
+        if ($this->apakahKurirKampus($kurir)) {
+            return $tarifJarak;
+        }
+
+        return max((int) $kurir->tarif, $tarifJarak);
     }
 
     /**
@@ -133,8 +193,27 @@ class OngkirJarakService
         return str_contains($teks, 'dalam kota') || str_contains($teks, 'kota malang');
     }
 
+    public function labelPatokanJarak(Kurir $kurir): string
+    {
+        $patokan = $this->koordinatPatokan($kurir);
+        $min = $kurir->jarak_min_km !== null ? (float) $kurir->jarak_min_km : 0.0;
+        $maks = $kurir->jarak_maks_km !== null ? (float) $kurir->jarak_maks_km : null;
+
+        if ($this->apakahKurirKampus($kurir)) {
+            $batas = $maks ?? max(0.5, (float) config('toko.batas_kurir_kampus_km', 5.0));
+
+            return sprintf('Radius %.0f – %.0f km dari %s', $min, $batas, $patokan['nama']);
+        }
+
+        if ($maks !== null) {
+            return sprintf('Jarak %.0f – %.0f km • Patokan %s', $min, $maks, $patokan['nama']);
+        }
+
+        return sprintf('Malang Raya & Luar Kota • Patokan %s', $patokan['nama']);
+    }
+
     /**
-     * Mengevaluasi kelayakan kurir berdasarkan radius 5 km dari Sukun dan batas Kota Malang.
+     * Mengevaluasi kelayakan kurir berdasarkan radius patokan dan batas Kota Malang.
      *
      * @return array{tersedia: bool, alasan_tidak_tersedia: string|null, jarak_km: float|null, luar_kota: bool}
      */
@@ -144,9 +223,10 @@ class OngkirJarakService
         ?float $longitude,
         ?string $tujuan = null,
     ): array {
-        $jarakKm = $this->jarakKm($latitude, $longitude);
+        $jarakKm = $this->jarakKurirKm($kurir, $latitude, $longitude);
         $luarKota = $this->apakahLuarKota($latitude, $longitude, $tujuan);
-        $batasKampus = max(0.5, (float) config('toko.batas_kurir_kampus_km', 5.0));
+        $patokan = $this->koordinatPatokan($kurir);
+        $batasKampus = max(0.5, (float) ($kurir->jarak_maks_km ?? config('toko.batas_kurir_kampus_km', 5.0)));
 
         if ($this->apakahKurirKampus($kurir)) {
             if ($luarKota) {
@@ -161,17 +241,44 @@ class OngkirJarakService
             if ($jarakKm !== null && $jarakKm > $batasKampus) {
                 return [
                     'tersedia' => false,
-                    'alasan_tidak_tersedia' => 'Kurir kampus hanya tersedia dalam radius 5 km dari Sukun.',
+                    'alasan_tidak_tersedia' => sprintf('Kurir kampus hanya tersedia dalam radius %.0f km dari %s.', $batasKampus, $patokan['nama']),
                     'jarak_km' => $jarakKm,
                     'luar_kota' => false,
                 ];
             }
-        } elseif ($this->apakahKurirDalamKota($kurir) && $luarKota) {
+        } elseif ($this->apakahKurirDalamKota($kurir)) {
+            if ($luarKota) {
+                return [
+                    'tersedia' => false,
+                    'alasan_tidak_tersedia' => 'Kurir dalam kota hanya tersedia untuk pengiriman di Kota Malang.',
+                    'jarak_km' => $jarakKm,
+                    'luar_kota' => true,
+                ];
+            }
+
+            if ($kurir->jarak_maks_km !== null && $jarakKm !== null && $jarakKm > (float) $kurir->jarak_maks_km) {
+                return [
+                    'tersedia' => false,
+                    'alasan_tidak_tersedia' => sprintf('Jarak melebihi batas maksimal %.0f km untuk kurir dalam kota.', (float) $kurir->jarak_maks_km),
+                    'jarak_km' => $jarakKm,
+                    'luar_kota' => false,
+                ];
+            }
+        } elseif ($kurir->jarak_maks_km !== null && $jarakKm !== null && $jarakKm > (float) $kurir->jarak_maks_km) {
             return [
                 'tersedia' => false,
-                'alasan_tidak_tersedia' => 'Kurir dalam kota hanya tersedia untuk pengiriman di Kota Malang.',
+                'alasan_tidak_tersedia' => sprintf('Jarak melebihi batas maksimal %.0f km dari %s.', (float) $kurir->jarak_maks_km, $patokan['nama']),
                 'jarak_km' => $jarakKm,
-                'luar_kota' => true,
+                'luar_kota' => $luarKota,
+            ];
+        }
+
+        if ($kurir->jarak_min_km !== null && $jarakKm !== null && $jarakKm < (float) $kurir->jarak_min_km) {
+            return [
+                'tersedia' => false,
+                'alasan_tidak_tersedia' => sprintf('Kurir ini melayani jarak minimal %.0f km dari %s.', (float) $kurir->jarak_min_km, $patokan['nama']),
+                'jarak_km' => $jarakKm,
+                'luar_kota' => $luarKota,
             ];
         }
 
@@ -205,15 +312,16 @@ class OngkirJarakService
             return null;
         }
 
-        $batasKampus = max(0.5, (float) config('toko.batas_kurir_kampus_km', 5.0));
-
-        if (! $luarKota && $jarakKm !== null && $jarakKm <= $batasKampus) {
-            $kampus = $tersedia->first(fn (Kurir $k): bool => $this->apakahKurirKampus($k));
-
-            return (int) ($kampus?->id ?? $tersedia->first()->id);
-        }
-
         if (! $luarKota) {
+            $kampus = $tersedia->first(fn (Kurir $k): bool => $this->apakahKurirKampus($k));
+            if ($kampus !== null) {
+                $batasKampus = max(0.5, (float) ($kampus->jarak_maks_km ?? config('toko.batas_kurir_kampus_km', 5.0)));
+                $jarakKampus = $this->jarakKurirKm($kampus, $latitude, $longitude) ?? $jarakKm;
+                if ($jarakKampus !== null && $jarakKampus <= $batasKampus) {
+                    return (int) $kampus->id;
+                }
+            }
+
             $dalamKota = $tersedia->first(fn (Kurir $k): bool => $this->apakahKurirDalamKota($k));
 
             return (int) ($dalamKota?->id ?? $tersedia->first()->id);

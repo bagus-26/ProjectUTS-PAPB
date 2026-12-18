@@ -23,15 +23,22 @@ class NotifikasiService
         string $tipe = 'umum',
         array $data = [],
     ): void {
-        Notifikasi::query()->create([
+        $pesananId = isset($data['pesanan_id']) && is_numeric($data['pesanan_id'])
+            ? (int) $data['pesanan_id']
+            : null;
+        $meta = array_merge($data, ['tipe' => $tipe]);
+
+        $notifikasi = Notifikasi::query()->create([
             'user_id' => $pelangganId,
             'judul' => $judul,
             'pesan' => $pesan,
             'tipe' => $tipe,
+            'pesanan_id' => $pesananId,
+            'data' => $meta,
         ]);
 
-        KirimPushNotifikasi::dispatch($pelangganId, $judul, $pesan, array_merge($data, [
-            'tipe' => $tipe,
+        KirimPushNotifikasi::dispatch($pelangganId, $judul, $pesan, array_merge($meta, [
+            'notifikasi_id' => (string) $notifikasi->id,
         ]));
     }
 
@@ -90,7 +97,7 @@ class NotifikasiService
             ],
             StatusPesanan::DIBATALKAN => [
                 'Pesanan dibatalkan',
-                "Pesanan {$nomor} telah dibatalkan.",
+                "Pesanan {$nomor} telah dibatalkan.".($pesanan->alasan_pembatalan ? ' Alasan: '.$pesanan->alasan_pembatalan : ''),
             ],
             default => [
                 'Status pesanan diperbarui',

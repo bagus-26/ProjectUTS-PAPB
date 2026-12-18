@@ -36,6 +36,9 @@ class Pesanan extends Model
         'ongkos_kirim',
         'total',
         'status',
+        'alasan_pembatalan',
+        'catatan_admin_pembatalan',
+        'dibatalkan_oleh',
         'kunci_idempoten',
         'xendit_invoice_id',
         'xendit_invoice_url',
@@ -43,6 +46,7 @@ class Pesanan extends Model
         'dibayar_pada',
         'dikirim_at',
         'selesai_at',
+        'dibatalkan_pada',
     ];
 
     /**
@@ -64,6 +68,7 @@ class Pesanan extends Model
             'dibayar_pada' => 'datetime',
             'dikirim_at' => 'datetime',
             'selesai_at' => 'datetime',
+            'dibatalkan_pada' => 'datetime',
         ];
     }
 
@@ -121,5 +126,13 @@ class Pesanan extends Model
     public function webhookLogs(): HasMany
     {
         return $this->hasMany(WebhookLog::class)->orderByDesc('id');
+    }
+
+    /**
+     * @return HasMany<UlasanProduk, $this>
+     */
+    public function ulasan(): HasMany
+    {
+        return $this->hasMany(UlasanProduk::class)->orderBy('id');
     }
 }

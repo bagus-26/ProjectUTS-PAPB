@@ -164,7 +164,7 @@ class CheckoutService
                 );
             }
 
-            $ongkosKirim = $this->ongkirJarak->ongkosKirim($latTujuan, $lngTujuan)
+            $ongkosKirim = $this->ongkirJarak->ongkosKirimUntukKurir($kurir, $latTujuan, $lngTujuan)
                 ?? $this->rajaOngkir->ongkosKirim($tujuan)
                 ?? $kurir->tarif;
 

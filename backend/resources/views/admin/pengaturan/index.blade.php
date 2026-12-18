@@ -107,18 +107,54 @@
             <section class="card">
                 <div class="card-header">
                     <div>
-                        <h2 class="card-title">Push Notification</h2>
-                        <p class="card-sub">Dikirim ke aplikasi saat status pesanan berubah.</p>
+                        <h2 class="card-title">Push Notification (Firebase FCM)</h2>
+                        <p class="card-sub">Dikirim ke status bar OS Android saat status pesanan berubah atau admin membalas CS.</p>
                     </div>
+                    <span class="badge badge-{{ $firebaseSiap ? 'success' : 'warning' }}">
+                        {{ $firebaseSiap ? 'Aktif ('.$jumlahPerangkat.' token)' : 'Perlu Service Account JSON' }}
+                    </span>
                 </div>
 
-                <div class="alert alert-info" style="margin-bottom: 0;">
-                    <strong>Konfigurasi FCM</strong>
-                    Isi <code>FIREBASE_PROJECT_ID</code> dan <code>FIREBASE_CREDENTIALS</code> di
-                    berkas <code>.env</code>, lalu jalankan queue worker
-                    <code>php artisan queue:work</code>. Tanpa itu, notifikasi lonceng tetap
-                    tersimpan di aplikasi tetapi push tidak terkirim.
-                </div>
+                @if ($firebaseClientEmail)
+                    <div class="alert alert-success" style="margin-bottom: 12px;">
+                        Service account aktif: <strong>{{ $firebaseClientEmail }}</strong> (Project: <code>{{ $firebaseProjectId }}</code>)
+                    </div>
+                @else
+                    <div class="alert alert-info" style="margin-bottom: 12px;">
+                        Unduh file JSON dari <strong>Firebase Console → Project settings → Service accounts → Generate new private key</strong>, lalu unggah di bawah ini.
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('admin.pengaturan.fcm') }}" enctype="multipart/form-data">
+                    @csrf
+                    @method('PUT')
+
+                    <div class="form-grid">
+                        <div class="field full">
+                            <label for="firebase_project_id">Firebase Project ID</label>
+                            <input id="firebase_project_id" type="text" name="firebase_project_id" value="{{ old('firebase_project_id', $firebaseProjectId) }}" required>
+                        </div>
+
+                        <div class="field full">
+                            <label for="service_account_file">Unggah File Service Account (.json)</label>
+                            <input id="service_account_file" type="file" name="service_account_file" accept=".json,application/json">
+                        </div>
+
+                        <div class="field full">
+                            <label for="firebase_service_account_json">Atau Tempel Isi Service Account JSON</label>
+                            <textarea id="firebase_service_account_json" name="firebase_service_account_json" rows="4" placeholder='{"type": "service_account", "project_id": "makanyuk-11185", ...}'></textarea>
+                        </div>
+                    </div>
+
+                    <div class="form-actions" style="justify-content: space-between; flex-wrap: wrap;">
+                        <button class="btn btn-primary" type="submit">Simpan Kredensial FCM</button>
+                    </div>
+                </form>
+
+                <form method="POST" action="{{ route('admin.pengaturan.fcm.tes') }}" style="margin-top: 10px;">
+                    @csrf
+                    <button class="btn btn-outline" type="submit">Kirim Tes Push ke {{ $jumlahPerangkat }} Perangkat</button>
+                </form>
             </section>
 
             <section class="card">

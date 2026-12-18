@@ -11,6 +11,7 @@ import 'pengelola/pengelola_keranjang.dart';
 import 'pengelola/pengelola_notifikasi.dart';
 import 'pengelola/pengelola_tema.dart';
 import 'umum/bahasa.dart';
+import 'umum/navigasi_notifikasi.dart';
 import 'umum/notifikasi_atas.dart';
 import 'umum/tema_warna.dart';
 
@@ -57,6 +58,7 @@ class AplikasiMakanYuk extends StatelessWidget {
     return MaterialApp(
       title: 'MakanYuk!',
       debugShowCheckedModeBanner: false,
+      navigatorKey: kunciNavigator,
       scaffoldMessengerKey: kunciScaffoldMessenger,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,

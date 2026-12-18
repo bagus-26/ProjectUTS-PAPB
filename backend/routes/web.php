@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\PromoController;
 use App\Http\Controllers\Admin\ReferensiController;
 use App\Http\Controllers\Admin\SupportController;
 use App\Http\Controllers\Admin\TokoController;
+use App\Http\Controllers\Admin\UlasanController as AdminUlasanController;
 use App\Http\Controllers\Admin\WebhookLogController;
 use App\Http\Controllers\DokumentasiApiController;
 use App\Http\Controllers\HalamanPembayaranController;
@@ -40,6 +41,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('pesanan/{pesanan}', [PesananController::class, 'show'])->name('pesanan.show');
         Route::patch('pesanan/{pesanan}/status', [PesananController::class, 'ubahStatus'])->name('pesanan.status');
         Route::patch('pesanan/{pesanan}/tracking', [PesananController::class, 'perbaruiTracking'])->name('pesanan.tracking');
+        Route::patch('pesanan/{pesanan}/ulasan-pembatalan', [AdminUlasanController::class, 'simpanCatatanPembatalan'])->name('pesanan.ulasan-pembatalan');
+
+        Route::get('ulasan-pembatalan', [AdminUlasanController::class, 'index'])->name('ulasan.index');
 
         Route::get('webhook-logs', [WebhookLogController::class, 'index'])->name('webhook.index');
 
@@ -68,9 +72,12 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::patch('toko/{toko}/buka', [TokoController::class, 'bukaSekarang'])->name('toko.buka');
 
         Route::get('referensi', [ReferensiController::class, 'index'])->name('referensi.index');
+        Route::patch('referensi/kurir/{kurir}', [ReferensiController::class, 'updateKurir'])->name('referensi.kurir.update');
 
         Route::get('pengaturan', [PengaturanController::class, 'index'])->name('pengaturan');
         Route::put('pengaturan/akun', [PengaturanController::class, 'updateAkun'])->name('pengaturan.akun');
         Route::put('pengaturan/sandi', [PengaturanController::class, 'updateSandi'])->name('pengaturan.sandi');
+        Route::put('pengaturan/fcm', [PengaturanController::class, 'updateFcm'])->name('pengaturan.fcm');
+        Route::post('pengaturan/fcm/tes', [PengaturanController::class, 'tesFcm'])->name('pengaturan.fcm.tes');
     });
 });

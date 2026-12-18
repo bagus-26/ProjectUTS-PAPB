@@ -15,6 +15,7 @@ import '../widget/gambar_menu.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
+import '../widget/sheet_ulasan_produk.dart';
 import 'halaman_menu_favorit.dart';
 import '../umum/bahasa.dart';
 
@@ -146,99 +147,19 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
   }
 
   Future<void> _bukaDialogUlasan() async {
-    int ratingDipilih = 5;
-    final komentarController = TextEditingController();
-    bool sedangKirim = false;
-    String? galatForm;
-
-    final berhasil = await showDialog<bool>(
+    final berhasil = await tampilkanSheetUlasanProduk(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, perbarui) => AlertDialog(
-          title: Teks('Ulas ${_produk.nama}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Teks('Pilih rating bintang:'),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(5, (index) {
-                  final nilai = index + 1;
-                  return IconButton(
-                    onPressed: sedangKirim
-                        ? null
-                        : () => perbarui(() => ratingDipilih = nilai),
-                    icon: Icon(
-                      nilai <= ratingDipilih
-                          ? Icons.star_rounded
-                          : Icons.star_border_rounded,
-                      color: Colors.amber.shade700,
-                      size: 32,
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: komentarController,
-                maxLines: 3,
-                maxLength: 500,
-                decoration: InputDecoration(
-                  hintText: Bahasa.t('Ceritakan rasa, porsi, atau kualitasnya...'),
-                  errorText: galatForm == null ? null : Bahasa.t(galatForm!),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed:
-                  sedangKirim ? null : () => Navigator.of(ctx).pop(false),
-              child: const Teks('Batal'),
-            ),
-            FilledButton(
-              onPressed: sedangKirim
-                  ? null
-                  : () async {
-                      perbarui(() {
-                        sedangKirim = true;
-                        galatForm = null;
-                      });
-                      try {
-                        await _layanan.kirimUlasanProduk(
-                          produkId: _produk.id,
-                          rating: ratingDipilih,
-                          komentar: komentarController.text,
-                        );
-                        if (ctx.mounted) Navigator.of(ctx).pop(true);
-                      } on GalatApi catch (g) {
-                        perbarui(() {
-                          sedangKirim = false;
-                          galatForm = g.pesan;
-                        });
-                      } catch (_) {
-                        perbarui(() {
-                          sedangKirim = false;
-                          galatForm = 'Gagal mengirim ulasan.';
-                        });
-                      }
-                    },
-              child: Teks(sedangKirim ? 'Mengirim...' : 'Kirim Ulasan'),
-            ),
-          ],
-        ),
-      ),
+      produkId: _produk.id,
+      namaProduk: _produk.nama,
     );
-    komentarController.dispose();
 
     if (berhasil == true && mounted) {
       await _muatUlasan();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Teks('Terima kasih! Ulasan kamu tersimpan.')),
+        const SnackBar(
+          content: Teks('Terima kasih! Ulasan dan foto makanan tersimpan.'),
+        ),
       );
     }
   }
@@ -743,8 +664,8 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
                       ),
                       TextButton.icon(
                         onPressed: _bukaDialogUlasan,
-                        icon: const Icon(Icons.rate_review_outlined, size: 18),
-                        label: const Teks('Tulis Ulasan'),
+                        icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                        label: const Teks('Tulis & Foto Ulasan'),
                       ),
                     ],
                   ),
@@ -779,7 +700,7 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
                     )
                   else
                     Column(
-                      children: _ulasan.take(5).map((item) {
+                      children: _ulasan.map((item) {
                         final rating = (item['rating'] is num)
                             ? (item['rating'] as num).toInt()
                             : int.tryParse(item['rating']?.toString() ?? '') ??
@@ -788,6 +709,7 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
                             item['komentar']?.toString().trim() ?? '';
                         final nama =
                             item['pelanggan_nama']?.toString() ?? 'Pelanggan';
+                        final fotoUrl = item['foto_url']?.toString().trim() ?? '';
                         return Container(
                           width: double.infinity,
                           margin: const EdgeInsets.only(bottom: 10),
@@ -834,6 +756,26 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
                                     fontSize: 13,
                                     height: 1.4,
                                     color: TemaWarna.teksRedup(context),
+                                  ),
+                                ),
+                              ],
+                              if (fotoUrl.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                GestureDetector(
+                                  onTap: () => tampilkanPratinjauFotoUlasan(
+                                    context,
+                                    fotoUrl,
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Image.network(
+                                      fotoUrl,
+                                      height: 140,
+                                      width: double.infinity,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          const SizedBox.shrink(),
+                                    ),
                                   ),
                                 ),
                               ],

@@ -622,11 +622,16 @@ class LayananApi {
   Future<Pesanan> ubahStatusPesanan({
     required int id,
     required String status,
+    String? alasanPembatalan,
   }) async {
     final data = await kirim(
       'PATCH',
       '/pesanan/$id/status',
-      body: {'status': status},
+      body: {
+        'status': status,
+        if (alasanPembatalan != null && alasanPembatalan.trim().isNotEmpty)
+          'alasan_pembatalan': alasanPembatalan.trim(),
+      },
     );
 
     return Pesanan.fromJson(
@@ -777,6 +782,11 @@ class LayananApi {
     await kirim('POST', '/notifications/read');
   }
 
+  /// `POST /api/notifications/{id}/read` - menandai satu notifikasi terbaca.
+  Future<void> tandaiSatuNotifikasiTerbaca(int id) async {
+    await kirim('POST', '/notifications/$id/read');
+  }
+
   /// `POST /api/device-tokens` - mendaftarkan token FCM perangkat ini.
   Future<void> simpanTokenPerangkat(String token) async {
     await kirim(
@@ -822,13 +832,35 @@ class LayananApi {
     return _peta(data);
   }
 
-  /// `POST /api/produk/{id}/ulasan` — mengirim rating & ulasan menu.
+  /// `POST /api/produk/{id}/ulasan` — mengirim rating, ulasan, dan foto kamera/galeri.
   Future<Map<String, dynamic>> kirimUlasanProduk({
     required int produkId,
     required int rating,
     String? komentar,
     int? pesananId,
+    String? fotoPath,
+    bool hapusFoto = false,
   }) async {
+    final cleanFoto = fotoPath?.trim();
+    if (cleanFoto != null && cleanFoto.isNotEmpty) {
+      final form = FormData.fromMap({
+        'rating': rating,
+        if (komentar != null && komentar.trim().isNotEmpty)
+          'komentar': komentar.trim(),
+        'pesanan_id': ?pesananId,
+        'foto': await MultipartFile.fromFile(
+          cleanFoto,
+          filename: cleanFoto.split(Platform.pathSeparator).last,
+        ),
+      });
+      final data = await kirim(
+        'POST',
+        '/produk/$produkId/ulasan',
+        body: form,
+      );
+      return _peta(data);
+    }
+
     final data = await kirim(
       'POST',
       '/produk/$produkId/ulasan',
@@ -837,6 +869,7 @@ class LayananApi {
         if (komentar != null && komentar.trim().isNotEmpty)
           'komentar': komentar.trim(),
         'pesanan_id': ?pesananId,
+        if (hapusFoto) 'hapus_foto': true,
       },
     );
     return _peta(data);

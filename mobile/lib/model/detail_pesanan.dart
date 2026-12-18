@@ -1,3 +1,38 @@
+/// Ringkasan ulasan pelanggan pada satu item pesanan.
+class UlasanItemPesanan {
+  final int id;
+  final int rating;
+  final String? komentar;
+  final String? fotoUrl;
+  final String? createdAt;
+
+  const UlasanItemPesanan({
+    required this.id,
+    required this.rating,
+    this.komentar,
+    this.fotoUrl,
+    this.createdAt,
+  });
+
+  factory UlasanItemPesanan.fromJson(Map<String, dynamic> json) {
+    return UlasanItemPesanan(
+      id: _bilangan(json['id']),
+      rating: _bilangan(json['rating']),
+      komentar: json['komentar']?.toString(),
+      fotoUrl: json['foto_url']?.toString(),
+      createdAt: json['created_at']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'rating': rating,
+    'komentar': komentar,
+    'foto_url': fotoUrl,
+    'created_at': createdAt,
+  };
+}
+
 /// Model detail pesanan (snapshot harga saat pembelian) sesuai PRD Bagian 5.
 ///
 /// `harga_satuan`, `nama_produk`, dan `varian_nama` disalin oleh server saat
@@ -15,6 +50,7 @@ class DetailPesanan {
   final int subtotal;
   final String? tingkatPedas;
   final String? catatan;
+  final UlasanItemPesanan? ulasanSaya;
 
   const DetailPesanan({
     required this.id,
@@ -28,6 +64,7 @@ class DetailPesanan {
     required this.subtotal,
     this.tingkatPedas,
     this.catatan,
+    this.ulasanSaya,
   });
 
   String? get labelPedas => switch (tingkatPedas) {
@@ -39,6 +76,11 @@ class DetailPesanan {
   };
 
   factory DetailPesanan.fromJson(Map<String, dynamic> json) {
+    final ulasanRaw = json['ulasan_saya'];
+    final ulasanSaya = ulasanRaw is Map
+        ? UlasanItemPesanan.fromJson(Map<String, dynamic>.from(ulasanRaw))
+        : null;
+
     return DetailPesanan(
       id: _bilangan(json['id']),
       produkId: json['produk_id'] == null ? null : _bilangan(json['produk_id']),
@@ -52,22 +94,24 @@ class DetailPesanan {
       subtotal: _bilangan(json['subtotal']),
       tingkatPedas: json['tingkat_pedas']?.toString(),
       catatan: json['catatan']?.toString(),
+      ulasanSaya: ulasanSaya,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'produk_id': produkId,
-        'nama_produk': namaProduk,
-        'varian_nama': varianNama,
-        'harga_dasar': hargaDasar,
-        'tambahan_harga': tambahanHarga,
-        'harga_satuan': hargaSatuan,
-        'jumlah': jumlah,
-        'subtotal': subtotal,
-        'tingkat_pedas': tingkatPedas,
-        'catatan': catatan,
-      };
+    'id': id,
+    'produk_id': produkId,
+    'nama_produk': namaProduk,
+    'varian_nama': varianNama,
+    'harga_dasar': hargaDasar,
+    'tambahan_harga': tambahanHarga,
+    'harga_satuan': hargaSatuan,
+    'jumlah': jumlah,
+    'subtotal': subtotal,
+    'tingkat_pedas': tingkatPedas,
+    'catatan': catatan,
+    if (ulasanSaya != null) 'ulasan_saya': ulasanSaya!.toJson(),
+  };
 }
 
 int _bilangan(dynamic nilai) {

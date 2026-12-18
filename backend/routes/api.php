@@ -38,6 +38,7 @@ Route::get('/produk/{id}', [ProdukController::class, 'show']);
 Route::get('/menus/{id}', [ProdukController::class, 'show']);
 Route::get('/produk/{id}/ulasan', [UlasanController::class, 'index']);
 Route::post('/produk/{id}/ulasan', [UlasanController::class, 'store']);
+Route::get('/ulasan/{id}/foto', [UlasanController::class, 'foto']);
 Route::post('/produk', [ProdukController::class, 'store']);
 Route::put('/produk/{id}', [ProdukController::class, 'update']);
 Route::delete('/produk/{id}', [ProdukController::class, 'destroy']);
@@ -80,6 +81,7 @@ Route::get('/support/unread-count', [SupportController::class, 'unreadCount']);
 
 Route::get('/notifications', [NotifikasiController::class, 'index']);
 Route::post('/notifications/read', [NotifikasiController::class, 'markAllRead']);
+Route::post('/notifications/{id}/read', [NotifikasiController::class, 'markOneRead']);
 
 Route::post('/device-tokens', [DeviceTokenController::class, 'store'])->middleware('throttle:30,1');
 Route::delete('/device-tokens', [DeviceTokenController::class, 'destroy'])->middleware('throttle:30,1');

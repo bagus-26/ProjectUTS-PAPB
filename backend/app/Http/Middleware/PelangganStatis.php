@@ -16,14 +16,15 @@ class PelangganStatis
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Endpoint publik: webhook payment gateway dan autentikasi pelanggan.
+        // Endpoint publik: webhook payment gateway, autentikasi, dan foto ulasan produk.
         if ($request->is('api/xendit/callback')
             || $request->is('api/webhooks/payment')
             || $request->is('api/auth/google')
             || $request->is('api/auth/login')
             || $request->is('api/auth/register')
             || $request->is('api/auth/forgot-password')
-            || $request->is('api/auth/reset-password')) {
+            || $request->is('api/auth/reset-password')
+            || ($request->isMethod('GET') && $request->is('api/ulasan/*/foto'))) {
             return $next($request);
         }
 
