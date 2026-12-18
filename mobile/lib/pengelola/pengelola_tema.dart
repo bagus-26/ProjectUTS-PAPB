@@ -10,7 +10,15 @@ class PengelolaTema extends ChangeNotifier {
 
   ThemeMode get mode => _mode;
 
-  bool get isGelap => _mode == ThemeMode.dark;
+  /// Status gelap yang sedang aktif. Pada [ThemeMode.system], nilai mengikuti
+  /// kecerahan bawaan perangkat agar ikon dan sakelar di halaman Akun sesuai.
+  bool get isGelap {
+    if (_mode == ThemeMode.system) {
+      return WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+          Brightness.dark;
+    }
+    return _mode == ThemeMode.dark;
+  }
 
   Future<void> aturModeGelap(bool gelap) async {
     _mode = gelap ? ThemeMode.dark : ThemeMode.light;
@@ -21,8 +29,8 @@ class PengelolaTema extends ChangeNotifier {
   static ThemeMode _parseMode(String nilai) {
     return switch (nilai) {
       'dark' => ThemeMode.dark,
-      'system' => ThemeMode.system,
-      _ => ThemeMode.light,
+      'light' => ThemeMode.light,
+      _ => ThemeMode.system,
     };
   }
 }
