@@ -118,44 +118,98 @@ def run_stress_test(base_url: str, max_vu: int, ramp_up_s: int, sustain_s: int, 
 
     def worker(vu_index: int):
         nonlocal errors, total_reqs
-        auth_headers = {"Authorization": f"Bearer {jwt_token}", "Accept": "application/json"}
+        auth_headers = {
+            "Authorization": f"Bearer {jwt_token}",
+            "Accept": "application/json",
+            "Connection": "keep-alive",
+        }
+        plain_headers = {"Connection": "keep-alive"}
+        ctx = ssl.create_default_context()
+        conn = None
         step = vu_index
-        while True:
-            elapsed = time.monotonic() - start_time
-            if elapsed >= total_duration:
-                break
-            if vu_index >= active_vu_target(elapsed):
-                time.sleep(0.25)
-                continue
 
-            choice = step % 4
-            step += 1
-            if choice == 0:
-                path = "/up"
-                hdrs = {}
-            elif choice == 1:
-                path = "/api/produk"
-                hdrs = auth_headers
-            elif choice == 2:
-                path = f"/api/produk/{random.choice(produk_ids)}"
-                hdrs = auth_headers
-            else:
-                path = "/api/pesanan"
-                hdrs = auth_headers
+        def ensure_conn():
+            nonlocal conn
+            if conn is None:
+                if parsed.scheme == "https":
+                    conn = http.client.HTTPSConnection(parsed.netloc, timeout=15.0, context=ctx)
+                else:
+                    conn = http.client.HTTPConnection(parsed.netloc, timeout=15.0)
+            return conn
 
-            status, ms, sid, _ = request_once(parsed, path, headers=hdrs, timeout=15.0)
-            is_err = status == 0 or status >= 500 or status in (401, 403)
+        try:
+            while True:
+                elapsed = time.monotonic() - start_time
+                if elapsed >= total_duration:
+                    break
+                if vu_index >= active_vu_target(elapsed):
+                    time.sleep(0.25)
+                    continue
 
-            with lock:
-                total_reqs += 1
-                latencies.append(ms)
-                status_counts[str(status)] += 1
-                server_counts[sid] += 1
-                endpoint_counts[path] += 1
-                if is_err:
-                    errors += 1
+                choice = step % 4
+                step += 1
+                if choice == 0:
+                    path = "/up"
+                    hdrs = plain_headers
+                elif choice == 1:
+                    path = "/api/produk"
+                    hdrs = auth_headers
+                elif choice == 2:
+                    path = f"/api/produk/{random.choice(produk_ids)}"
+                    hdrs = auth_headers
+                else:
+                    path = "/api/pesanan"
+                    hdrs = auth_headers
 
-            time.sleep(0.2)
+                t0 = time.perf_counter()
+                status = 0
+                sid = "error"
+                for attempt in range(2):
+                    try:
+                        c = ensure_conn()
+                        c.request("GET", path, headers=hdrs)
+                        resp = c.getresponse()
+                        resp.read()
+                        status = resp.status
+                        sid = resp.getheader("X-Server-ID") or resp.getheader("x-server-id") or "unknown"
+                        break
+                    except (http.client.RemoteDisconnected, http.client.BadStatusLine, ConnectionResetError):
+                        if conn is not None:
+                            try:
+                                conn.close()
+                            except Exception:
+                                pass
+                            conn = None
+                        if attempt == 0:
+                            continue
+                    except Exception:
+                        if conn is not None:
+                            try:
+                                conn.close()
+                            except Exception:
+                                pass
+                            conn = None
+                        break
+
+                ms = (time.perf_counter() - t0) * 1000.0
+                is_err = status == 0 or status >= 500 or status in (401, 403)
+
+                with lock:
+                    total_reqs += 1
+                    latencies.append(ms)
+                    status_counts[str(status)] += 1
+                    server_counts[sid] += 1
+                    endpoint_counts[path] += 1
+                    if is_err:
+                        errors += 1
+
+                time.sleep(0.5)
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_vu) as pool:
         futures = [pool.submit(worker, idx) for idx in range(max_vu)]

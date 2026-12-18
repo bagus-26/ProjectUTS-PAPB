@@ -1,0 +1,45 @@
+{
+  "timestamp_utc": "2026-12-18T13:18:35.393015+00:00",
+  "base_url": "https://artandyo.cloud",
+  "virtual_users_peak": 100,
+  "stages_seconds": {
+    "ramp_up": 30,
+    "sustain": 60,
+    "ramp_down": 15
+  },
+  "duration_seconds": 105.72,
+  "total_requests": 9320,
+  "error_count": 0,
+  "error_rate_percent": 0.0,
+  "throughput_rps": 88.16,
+  "latency_ms": {
+    "min": 25.03,
+    "avg": 385.73,
+    "p50": 330.0,
+    "p95": 925.09,
+    "p99": 1141.17,
+    "max": 7230.34
+  },
+  "status_counts": {
+    "200": 9320
+  },
+  "server_distribution": {
+    "counts": {
+      "server-2": 4660,
+      "server-3": 4660
+    },
+    "server_2_percent": 50.0,
+    "server_3_percent": 50.0
+  },
+  "endpoint_counts": {
+    "/up": 2331,
+    "/api/produk": 2327,
+    "/api/produk/6": 453,
+    "/api/pesanan": 2333,
+    "/api/produk/5": 469,
+    "/api/produk/4": 447,
+    "/api/produk/3": 472,
+    "/api/produk/2": 488
+  },
+  "temp_account_email": "stresstest.w4phg50b@makanyuk.test"
+}
