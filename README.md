@@ -80,9 +80,13 @@ PRD mensyaratkan izin `INTERNET` dan `android:usesCleartextTraffic="true"` pada 
 
 Fitur alamat meminta lokasi hanya setelah pengguna menekan tombol lokasi. Aplikasi menggunakan koordinat perangkat untuk membantu mengisi alamat; lengkapi nama jalan dan patokan secara manual. Lokasi tidak dikirim ke layanan geocoding pihak ketiga. Profil, keranjang, dan riwayat pesanan mengikuti akun Google yang sedang login.
 
-## 5. Autentikasi Pelanggan (Email/Password, Google, & OTP)
+## 5. Autentikasi Pelanggan (JWT HS256, Email/Password, Google, & OTP)
 
-Aplikasi Flutter mendukung login & registrasi dengan **Username/Email + Password**, **Google Sign-In**, pemulihan **Lupa Password / Reset Password (OTP 6 digit)**, serta **verifikasi Email & nomor HP**. Server menerbitkan token API acak yang disimpan sebagai hash SHA-256 dengan masa berlaku `token_expires_at` (30 hari) dan penguncian akun sementara (`429`) setelah 5 percobaan login gagal berturut-turut. Logout mencabut token tersebut di server.
+Aplikasi Flutter mendukung login & registrasi dengan **Username/Email + Password**, **Google Sign-In**, pemulihan **Lupa Password / Reset Password (OTP 6 digit)**, serta **verifikasi Email OTP** (menggunakan `PengelolaAuth` / `AuthProvider` dan `PengelolaKeranjang` / `CartProvider` berbasis package `Provider`). Server menerbitkan token **Stateless JWT (HS256)** lintas server (menggunakan `JWT_SECRET` identik di Server 2 dan Server 3) dengan masa berlaku 30 hari (`token_expires_at`), hash SHA-256 tersimpan untuk pencabutan/logout, dan penguncian akun sementara (`429`) setelah 5 percobaan login gagal berturut-turut.
+
+Akun uji standar setelah `php artisan db:seed`:
+- **Admin (Web Panel `/admin`):** `admin@makanyuk.test` / `admin12345` (atau akun admin yang diatur saat deploy produksi).
+- **Pembeli (Mobile App & REST API):** daftar akun baru lewat `POST /api/auth/register` / halaman **Daftar Akun** di aplikasi, atau gunakan akun Google Sign-In.
 
 1. Buat **OAuth Client ID tipe Web application** di Google Cloud Console dan aktifkan OAuth consent screen.
 2. Isi `backend/.env` dengan `GOOGLE_CLIENT_ID=<client-id-web>.apps.googleusercontent.com`, lalu jalankan `php artisan migrate --force`. Untuk menyegarkan token demo: `php artisan db:seed --class="Database\Seeders\PelangganSeeder" --force`.
@@ -139,7 +143,8 @@ Daftar berikut adalah kontrak dalam PRD Bagian 6; endpoint yang terdaftar sudah 
 | GET | `/api/kategori` | Daftar kategori untuk filter | A1 |
 | GET | `/api/metode-pembayaran` | Daftar metode pembayaran Xendit | A3 |
 | POST | `/api/pesanan/{id}/pembayaran` | Siapkan tautan pembayaran Xendit | PM |
-| POST | `/api/xendit/callback` | Webhook invoice Xendit (tanpa token pelanggan) | PM |
+| POST | `/api/xendit/callback` | Webhook invoice Xendit (`x-callback-token` -> `dibayar` + Log Webhook) | PM |
+| POST | `/api/webhooks/payment` | Alias webhook pembayaran Xendit | PM |
 | GET/PATCH | `/api/profil` | Profil pelanggan, poin, status verifikasi | PM |
 | GET/POST | `/api/support/messages` | Pesan pusat bantuan pelanggan | PM |
 | GET/POST | `/api/notifications` | Notifikasi lonceng + mark-read | PM |
@@ -152,10 +157,10 @@ Dokumentasi endpoint API dalam format PDF tersedia di [`docs/PAPB-UTS_Kelompok-0
 
 ### Dokumentasi API (Swagger UI & Postman)
 
-Dokumentasi interaktif tersedia lewat Swagger UI dengan Base URL produksi `https://artandyo.cloud/api` (atau lokal `http://127.0.0.1:8000/api`), serta koleksi Postman v2.1 di [`docs/MakanYuk.postman_collection.json`](docs/MakanYuk.postman_collection.json).
+Dokumentasi interaktif tersedia lewat Swagger UI di `https://artandyo.cloud/api` dan `https://artandyo.cloud/api-docs` (lokal `http://127.0.0.1:8000/api-docs`), serta koleksi Postman v2.1 di [`docs/MakanYuk.postman_collection.json`](docs/MakanYuk.postman_collection.json).
 
-1. Jalankan backend lokal (`cd backend && php artisan serve`) atau akses `https://artandyo.cloud/api`.
-2. Klik **Authorize**, isi token pelanggan tanpa awalan `Bearer`, lalu gunakan **Try it out** pada endpoint yang ingin dicoba.
+1. Jalankan backend lokal (`cd backend && php artisan serve`) atau akses `https://artandyo.cloud/api-docs`.
+2. Klik **Authorize**, isi token JWT pelanggan tanpa awalan `Bearer`, lalu gunakan **Try it out** pada endpoint yang ingin dicoba.
 3. Spesifikasi OpenAPI 3.0 dapat diakses di `https://artandyo.cloud/api/openapi.json` (sumber: `backend/resources/openapi/openapi.json`).
 
 ### Panel Admin
@@ -164,9 +169,22 @@ Panel admin berbasis sesi tersedia di `https://artandyo.cloud/admin` (lokal: `ht
 
 - Login/logout admin dengan middleware `PastikanAdmin`.
 - Dasbor grafik penjualan 7/30 hari, ekspor laporan CSV (`/admin/pesanan/ekspor/csv`) & laporan siap cetak/PDF (`/admin/pesanan/ekspor/laporan`).
-- Manajemen pesanan lengkap: ACC pembayaran, penolakan, pemrosesan, pembaruan lokasi/kontak/ETA kurir (`PATCH /admin/pesanan/{pesanan}/tracking`), dan penyelesaian pesanan.
-- Pembatalan pesanan mengembalikan stok produk secara otomatis.
-- CRUD produk (soft delete) dan pengaturan jam buka/tutup toko termasuk tutup manual sementara.
+- Manajemen pesanan lengkap: daftar pesanan beserta **Riwayat Perubahan Status (Audit Trail + timestamp)**, pemrosesan pengiriman, pembaruan lokasi/kontak/ETA kurir (`PATCH /admin/pesanan/{pesanan}/tracking`), dan **Log Notifikasi Webhook Pembayaran** (`/admin/webhook-logs`).
+- CRUD produk (termasuk foto & Box Penawaran Spesial) dan pengaturan jam buka/tutup toko termasuk tutup manual sementara.
+
+### Kontainerisasi Docker & Uji Beban (100 Pengguna Simultan)
+
+- **Docker 3-Node Stack (`docker-compose.yml`):** menjalankan kontainer `lb` (Nginx Round Robin di port `8080`), `app-server-2` (`X-Server-ID: server-2`), `app-server-3` (`X-Server-ID: server-3`), `db-primary` (MySQL 8), dan `redis`:
+  ```bash
+  docker compose up -d --build
+  ```
+- **Stress Test 100 VU (`loadtest/`):**
+  ```bash
+  python loadtest/stress_100vu.py --base-url https://artandyo.cloud --vu 100
+  # atau memakai k6:
+  k6 run -e BASE_URL=https://artandyo.cloud -e JWT_TOKEN=<token> loadtest/stress_100vu.js
+  ```
+  Laporan hasil tersimpan di [`loadtest/HASIL_STRESS_TEST_100VU.md`](loadtest/HASIL_STRESS_TEST_100VU.md) dan [`AUDIT_REPORT_UAS.md`](AUDIT_REPORT_UAS.md).
 
 Akses panel memerlukan `php artisan migrate --seed` agar `users.is_admin`, `toko.tutup_manual`, dan akun admin tersedia. Perilaku panel dicakup oleh `backend/tests/Feature/AdminPanelTest.php` (bagian dari `php artisan test`).
 
@@ -210,9 +228,9 @@ Lembar persiapan demo langsung (tanpa video): [`docs/lembar-demo-langsung.md`](d
 - Jangan memakai squash merge. Target minimal 6 commit bermakna per anggota pada minimal 4 hari berbeda.
 - Ubah kontrak API hanya lewat PR ke `docs/PRD.md` yang disetujui pemilik endpoint dan pemakai Flutter.
 
-## 10. Bantuan AI dan Pustaka Pihak Ketiga
+## 10. Pernyataan Pemakaian AI dan Pustaka Pihak Ketiga
 
-Bantuan AI: fondasi awal PM-01/PM-02/PM-03/PM-05 (struktur repo, skeleton Laravel, inti `LayananApi`, middleware simulasi) disusun dengan bantuan opencode. Setiap baris wajib ditinjau dan dapat dijelaskan oleh PM; bantuan AI pada PR lain dicatat di template PR dan diperbarui di bagian ini.
+**Pernyataan Pemakaian AI:** Dalam pengerjaan proyek UTS & UAS ini, tim menggunakan asisten AI (*opencode* / *Antigravity*) untuk membantu merancang kerangka awal kode, implementasi autentikasi JWT, audit trail webhook/pesanan, konfigurasi infrastruktur Docker & Load Balancer, skrip stress test 100 VU, serta pengujian otomatis. Seluruh kode, konfigurasi server, dan alur bisnis telah ditinjau, diuji, dan diverifikasi oleh tim sehingga seluruh anggota memahami dan mampu menjelaskan arsitektur sistem secara utuh.
 
 Pustaka produksi:
 

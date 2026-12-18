@@ -7,6 +7,8 @@ import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/sesi_auth.dart';
 import '../model/produk.dart';
+import '../pengelola/pengelola_auth.dart';
+import '../pengelola/pengelola_keranjang.dart';
 import '../pengelola/pengelola_notifikasi.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
@@ -70,10 +72,6 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   // Data ringkas pengguna untuk top bar personal
   String _namaPengguna = 'Pelanggan';
 
-  // Status Keranjang Ringkas untuk lencana & floating bar
-  int _totalItemKeranjang = 0;
-  int _subtotalKeranjang = 0;
-
   /// Floating bar keranjang hanya tampil sementara setelah item ditambahkan,
   /// lalu hilang otomatis setelah 7 detik.
   bool _tampilkanBarKeranjang = false;
@@ -83,9 +81,12 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   void initState() {
     super.initState();
     _muatDataProduk();
-    _muatStatusKeranjang();
     _muatProfilRingkas();
-    context.read<PengelolaNotifikasi>().segarkan();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _muatStatusKeranjang();
+      context.read<PengelolaNotifikasi>().segarkan();
+    });
   }
 
   @override
@@ -114,10 +115,11 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     setState(() => _tampilkanBarKeranjang = false);
   }
 
-  /// Nama yang tampil di top bar: nama akun dari sesi login, lalu nama
+  /// Nama yang tampil di top bar: nama akun dari Provider auth, lalu nama
   /// penerima pesanan terakhir, dan terakhir sapaan default.
-  String get _namaTampilan {
-    final namaSesi = SesiAuth.pengguna?.nama.trim() ?? '';
+  String _namaTampilanDari(PengelolaAuth auth) {
+    final namaSesi =
+        auth.pengguna?.nama.trim() ?? SesiAuth.pengguna?.nama.trim() ?? '';
     if (namaSesi.isNotEmpty) return namaSesi;
 
     final namaLokal = _namaPengguna.trim();
@@ -223,27 +225,13 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     }
   }
 
-  /// Mengambil data keranjang dari server untuk lencana dan floating bar.
+  /// Menyegarkan status keranjang dari server melalui `PengelolaKeranjang`.
   Future<void> _muatStatusKeranjang() async {
-    try {
-      final keranjang = await _layanan.ambilKeranjang();
-      if (!mounted) return;
-      setState(() {
-        _totalItemKeranjang = keranjang.jumlahItem;
-        _subtotalKeranjang = keranjang.ringkasan.subtotal;
-        if (keranjang.jumlahItem <= 0) {
-          _timerBarKeranjang?.cancel();
-          _tampilkanBarKeranjang = false;
-        }
-      });
-    } on GalatApi {
-      if (!mounted) return;
-      setState(() {
-        _totalItemKeranjang = 0;
-        _subtotalKeranjang = 0;
-        _timerBarKeranjang?.cancel();
-        _tampilkanBarKeranjang = false;
-      });
+    final keranjang = context.read<PengelolaKeranjang>();
+    await keranjang.segarkan();
+    if (!mounted) return;
+    if (keranjang.jumlahItem <= 0) {
+      _sembunyikanBarKeranjang();
     }
   }
 
@@ -277,7 +265,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     if (!produk.dapatDipesan) return;
 
     try {
-      await _layanan.tambahKeKeranjang(
+      await context.read<PengelolaKeranjang>().tambahItem(
         produkId: produk.id,
         jumlah: 1,
         varianId: produk.varianPorsi.isNotEmpty
@@ -286,7 +274,6 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
         tingkatPedas: produk.bisaPedas ? 'tidak_pedas' : null,
       );
 
-      _muatStatusKeranjang();
       _tampilkanBarKeranjangSementara();
 
       if (!mounted) return;
@@ -325,7 +312,8 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   /// Membuka halaman Semua Menu dengan tab kategori yang langsung terpilih.
   Future<void> _bukaSemuaMenu({String kategori = 'Semua'}) async {
-    final jumlahSebelum = _totalItemKeranjang;
+    final keranjang = context.read<PengelolaKeranjang>();
+    final jumlahSebelum = keranjang.jumlahItem;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => HalamanSemuaMenu(
@@ -338,7 +326,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     if (!mounted) return;
     await _muatStatusKeranjang();
     if (!mounted) return;
-    if (_totalItemKeranjang > jumlahSebelum) {
+    if (keranjang.jumlahItem > jumlahSebelum) {
       _tampilkanBarKeranjangSementara();
     }
     if (mounted) setState(() {});
@@ -346,6 +334,8 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   @override
   Widget build(BuildContext context) {
+    final totalItemKeranjang = context.watch<PengelolaKeranjang>().jumlahItem;
+
     return Scaffold(
       backgroundColor: TemaWarna.latarHalaman(context),
       body: Stack(
@@ -370,7 +360,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   SliverToBoxAdapter(child: _bangunJudulSeksi()),
                   _bangunAreaKonten(),
                   SliverToBoxAdapter(
-                    child: SizedBox(height: _totalItemKeranjang > 0 ? 120 : 28),
+                    child: SizedBox(height: totalItemKeranjang > 0 ? 120 : 28),
                   ),
                 ],
               ),
@@ -378,7 +368,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
           ),
 
           // Floating cart bar tampil sementara setelah item ditambahkan.
-          if (_totalItemKeranjang > 0 && _tampilkanBarKeranjang)
+          if (totalItemKeranjang > 0 && _tampilkanBarKeranjang)
             Positioned(
               left: 16,
               right: 16,
@@ -413,9 +403,12 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   }
 
   Widget _bangunTopBar() {
+    final auth = context.watch<PengelolaAuth>();
+    final namaTampilan = _namaTampilanDari(auth);
+
     return Row(
       children: [
-        _bangunAvatarPengguna(),
+        _bangunAvatarPengguna(auth, namaTampilan),
         const SizedBox(width: 10),
         // Label nama pengguna bersifat statis: tidak bisa diketuk.
         Expanded(
@@ -430,7 +423,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                _namaTampilan,
+                namaTampilan,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -450,10 +443,9 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     );
   }
 
-  Widget _bangunAvatarPengguna() {
-    final nama = _namaTampilan;
+  Widget _bangunAvatarPengguna(PengelolaAuth auth, String nama) {
     final inisial = nama.characters.first.toUpperCase();
-    final avatar = SesiAuth.pengguna?.avatar;
+    final avatar = auth.pengguna?.avatar ?? SesiAuth.pengguna?.avatar;
 
     return GestureDetector(
       onTap: widget.saatBukaAkun,
@@ -540,6 +532,8 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   /// Tombol keranjang bulat berbingkai tipis dengan titik indikator.
   Widget _bangunTombolKeranjang() {
+    final totalItemKeranjang = context.watch<PengelolaKeranjang>().jumlahItem;
+
     return Material(
       color: TemaWarna.latarKartu(context),
       shape: const CircleBorder(),
@@ -561,7 +555,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                 size: 22,
                 color: TemaWarna.teksJudul(context),
               ),
-              if (_totalItemKeranjang > 0)
+              if (totalItemKeranjang > 0)
                 Positioned(
                   top: 10,
                   right: 10,
@@ -1000,6 +994,8 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   /// Floating Cart Bar sesuai rancangan UI MakanYuk!.
   Widget _bangunFloatingCartBar() {
+    final keranjang = context.watch<PengelolaKeranjang>();
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -1034,7 +1030,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '$_totalItemKeranjang item di keranjang',
+                  '${keranjang.jumlahItem} item di keranjang',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 13,
@@ -1042,7 +1038,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   ),
                 ),
                 Text(
-                  formatRupiah(_subtotalKeranjang),
+                  formatRupiah(keranjang.subtotal),
                   style: TextStyle(
                     color: Colors.white.withAlpha(210),
                     fontSize: 12,

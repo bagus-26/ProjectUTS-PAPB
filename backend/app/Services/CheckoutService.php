@@ -9,6 +9,7 @@ use App\Models\MetodePembayaran;
 use App\Models\Pelanggan;
 use App\Models\Pesanan;
 use App\Models\Produk;
+use App\Models\RiwayatStatusPesanan;
 use App\Models\UserVoucher;
 use App\Models\VarianProduk;
 use App\Support\JamOperasiToko;
@@ -195,6 +196,15 @@ class CheckoutService
             ]);
 
             $pesanan->detail()->createMany($detail);
+
+            RiwayatStatusPesanan::query()->create([
+                'pesanan_id' => $pesanan->id,
+                'status_lama' => null,
+                'status_baru' => 'menunggu_pembayaran',
+                'aktor' => 'pelanggan',
+                'catatan' => 'Pesanan dibuat melalui checkout',
+                'created_at' => now(),
+            ]);
 
             foreach ($items->groupBy('produk_id') as $produkId => $itemsProduk) {
                 $produkItem = $produk->get((int) $produkId);

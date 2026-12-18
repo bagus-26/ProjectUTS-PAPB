@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Pelanggan;
+use App\Support\JwtToken;
 use App\Support\ResponsApi;
 use Closure;
 use Illuminate\Http\Request;
@@ -15,8 +16,9 @@ class PelangganStatis
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Endpoint publik: webhook Xendit dan autentikasi pelanggan.
+        // Endpoint publik: webhook payment gateway dan autentikasi pelanggan.
         if ($request->is('api/xendit/callback')
+            || $request->is('api/webhooks/payment')
             || $request->is('api/auth/google')
             || $request->is('api/auth/login')
             || $request->is('api/auth/register')
@@ -31,17 +33,36 @@ class PelangganStatis
             return ResponsApi::gagal('Akses ditolak. Token pelanggan tidak valid.', 401);
         }
 
-        // Token acak disimpan sebagai hash SHA-256, bukan plaintext.
-        $pelanggan = Pelanggan::query()
-            ->where('token', hash('sha256', $token))
-            ->first();
+        $pelanggan = null;
+
+        if (substr_count($token, '.') === 2) {
+            // Verifikasi stateless JWT lintas server (Server 2 & Server 3).
+            $payload = JwtToken::verifikasi($token);
+
+            if ($payload === null) {
+                return ResponsApi::gagal('Akses ditolak. Token JWT tidak valid atau kedaluwarsa.', 401);
+            }
+
+            $pelanggan = Pelanggan::query()->find((int) $payload['sub']);
+
+            if ($pelanggan !== null
+                && $pelanggan->token_expires_at !== null
+                && $pelanggan->token_expires_at->isPast()) {
+                return ResponsApi::gagal('Sesi Anda telah kedaluwarsa. Silakan login kembali.', 401);
+            }
+        } else {
+            // Kompatibilitas token acak lama / seeder.
+            $pelanggan = Pelanggan::query()
+                ->where('token', hash('sha256', $token))
+                ->first();
+
+            if ($pelanggan !== null && $pelanggan->token_expires_at !== null && $pelanggan->token_expires_at->isPast()) {
+                return ResponsApi::gagal('Sesi Anda telah kedaluwarsa. Silakan login kembali.', 401);
+            }
+        }
 
         if ($pelanggan === null) {
             return ResponsApi::gagal('Akses ditolak. Token pelanggan tidak valid.', 401);
-        }
-
-        if ($pelanggan->token_expires_at !== null && $pelanggan->token_expires_at->isPast()) {
-            return ResponsApi::gagal('Sesi Anda telah kedaluwarsa. Silakan login kembali.', 401);
         }
 
         $request->attributes->set('pelanggan_id', $pelanggan->id);

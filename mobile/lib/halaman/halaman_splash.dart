@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_lokasi.dart';
 import '../layanan/sesi_auth.dart';
+import '../pengelola/pengelola_auth.dart';
 import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_login.dart';
@@ -65,12 +67,28 @@ class _HalamanSplashState extends State<HalamanSplash>
 
     try {
       final pengguna = await LayananApi().ambilProfilAkun();
-      await SesiAuth.perbaruiPengguna(pengguna);
+      if (mounted) {
+        try {
+          await context.read<PengelolaAuth>().perbaruiPengguna(pengguna);
+        } on ProviderNotFoundException {
+          await SesiAuth.perbaruiPengguna(pengguna);
+        }
+      } else {
+        await SesiAuth.perbaruiPengguna(pengguna);
+      }
       if (!mounted) return;
       _buka(const HalamanUtama());
     } on GalatApi catch (galat) {
       if (galat.kodeStatus == 401) {
-        await SesiAuth.hapus();
+        if (mounted) {
+          try {
+            await context.read<PengelolaAuth>().keluar();
+          } on ProviderNotFoundException {
+            await SesiAuth.hapus();
+          }
+        } else {
+          await SesiAuth.hapus();
+        }
         if (!mounted) return;
         _buka(
           SesiAuth.sudahOnboarding

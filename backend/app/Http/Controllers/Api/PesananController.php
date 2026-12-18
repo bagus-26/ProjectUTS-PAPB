@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\DetailPesanan;
 use App\Models\Pesanan;
+use App\Models\RiwayatStatusPesanan;
 use App\Services\PembayaranService;
 use App\Services\PesananService;
 use App\Support\PaginasiApi;
@@ -23,7 +24,7 @@ class PesananController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Pesanan::query()
-            ->with(['kurir', 'metodePembayaran', 'voucher.promo'])
+            ->with(['kurir', 'metodePembayaran', 'voucher.promo', 'riwayatStatus'])
             ->where('pelanggan_id', $this->pelangganId($request))
             ->orderByDesc('created_at')
             ->orderByDesc('id');
@@ -50,7 +51,7 @@ class PesananController extends Controller
     public function show(Request $request, string $id): JsonResponse
     {
         $pesanan = Pesanan::query()
-            ->with(['kurir', 'metodePembayaran', 'detail', 'voucher.promo'])
+            ->with(['kurir', 'metodePembayaran', 'detail', 'voucher.promo', 'riwayatStatus'])
             ->where('pelanggan_id', $this->pelangganId($request))
             ->whereKey($id)
             ->first();
@@ -62,6 +63,7 @@ class PesananController extends Controller
         // Sinkronkan status invoice agar pembayaran Xendit terdeteksi
         // walau webhook belum diterima (mis. pengembangan di localhost).
         $pesanan = $this->pembayaranService->sinkronkan($pesanan);
+        $pesanan->loadMissing('riwayatStatus');
 
         return ResponsApi::sukses($this->representasi($pesanan, true), 'Rincian pesanan berhasil diambil');
     }
@@ -72,10 +74,20 @@ class PesananController extends Controller
             'status' => ['required', 'string', Rule::in(StatusPesanan::semua())],
         ]);
 
+        // Status pembayaran (dibayar / menunggu_konfirmasi) tidak boleh dipalsukan
+        // langsung dari klien mobile (FR-PAY-04).
+        if (in_array($data['status'], [StatusPesanan::DIBAYAR, StatusPesanan::MENUNGGU_KONFIRMASI], true)) {
+            return ResponsApi::gagal(
+                'Status pembayaran hanya dapat diperbarui melalui webhook terverifikasi.',
+                403,
+            );
+        }
+
         $pesanan = $pesananService->ubahStatus(
             (int) $id,
             $data['status'],
             $this->pelangganId($request),
+            'pelanggan',
         );
 
         return ResponsApi::sukses($this->representasi($pesanan, true), 'Status pesanan berhasil diperbarui');
@@ -84,7 +96,7 @@ class PesananController extends Controller
     public function tracking(Request $request, string $id): JsonResponse
     {
         $pesanan = Pesanan::query()
-            ->with('kurir')
+            ->with(['kurir', 'riwayatStatus'])
             ->where('pelanggan_id', $this->pelangganId($request))
             ->whereKey($id)
             ->first();
@@ -124,6 +136,14 @@ class PesananController extends Controller
             'dibayar_pada' => $pesanan->dibayar_pada?->toIso8601String(),
             'dikirim_at' => $pesanan->dikirim_at?->toIso8601String(),
             'selesai_at' => $pesanan->selesai_at?->toIso8601String(),
+            'riwayat_status' => $pesanan->riwayatStatus->map(fn (RiwayatStatusPesanan $riwayat): array => [
+                'status_lama' => $riwayat->status_lama,
+                'status_baru' => $riwayat->status_baru,
+                'label_status' => StatusPesanan::label($riwayat->status_baru),
+                'aktor' => $riwayat->aktor,
+                'catatan' => $riwayat->catatan,
+                'waktu' => $riwayat->created_at?->toIso8601String(),
+            ])->values(),
         ], 'Status pelacakan pesanan berhasil diambil');
     }
 
@@ -183,6 +203,14 @@ class PesananController extends Controller
             'dikirim_at' => $pesanan->dikirim_at?->toIso8601String(),
             'selesai_at' => $pesanan->selesai_at?->toIso8601String(),
             'created_at' => $pesanan->created_at?->toIso8601String(),
+            'riwayat_status' => $pesanan->riwayatStatus->map(fn (RiwayatStatusPesanan $riwayat): array => [
+                'status_lama' => $riwayat->status_lama,
+                'status_baru' => $riwayat->status_baru,
+                'label_status' => StatusPesanan::label($riwayat->status_baru),
+                'aktor' => $riwayat->aktor,
+                'catatan' => $riwayat->catatan,
+                'waktu' => $riwayat->created_at?->toIso8601String(),
+            ])->values(),
         ];
 
         if ($denganDetail) {

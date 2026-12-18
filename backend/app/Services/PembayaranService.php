@@ -133,8 +133,9 @@ class PembayaranService
 
     /**
      * @param  array<string, mixed>  $payload
+     * @return array{pesanan_id: int|null, diproses: bool, duplikat: bool, catatan: string}
      */
-    public function tanganiCallback(array $payload): void
+    public function tanganiCallback(array $payload): array
     {
         $pesanan = Pesanan::query()
             ->with('metodePembayaran')
@@ -153,7 +154,12 @@ class PembayaranService
                 'external_id' => $payload['external_id'] ?? null,
             ]);
 
-            return;
+            return [
+                'pesanan_id' => null,
+                'diproses' => false,
+                'duplikat' => false,
+                'catatan' => 'Pesanan tidak ditemukan untuk external_id tersebut.',
+            ];
         }
 
         if (! self::memakaiXendit($pesanan)) {
@@ -162,16 +168,22 @@ class PembayaranService
                 'external_id' => $payload['external_id'] ?? null,
             ]);
 
-            return;
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => false,
+                'duplikat' => false,
+                'catatan' => 'Pesanan memakai metode non-Xendit.',
+            ];
         }
 
-        $this->terapkanStatus($pesanan, $payload);
+        return $this->terapkanStatus($pesanan, $payload, 'webhook_xendit');
     }
 
     /**
      * @param  array<string, mixed>  $payload
+     * @return array{pesanan_id: int, diproses: bool, duplikat: bool, catatan: string}
      */
-    private function terapkanStatus(Pesanan $pesanan, array $payload): void
+    private function terapkanStatus(Pesanan $pesanan, array $payload, string $aktor = 'sinkron_xendit'): array
     {
         $status = strtoupper((string) ($payload['status'] ?? ''));
         $perubahan = [];
@@ -200,21 +212,67 @@ class PembayaranService
         }
 
         if (! in_array($status, ['PAID', 'SETTLED'], true)) {
-            return;
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => false,
+                'duplikat' => false,
+                'catatan' => 'Status Xendit masih '.$status.'.',
+            ];
         }
 
-        if ($pesanan->status !== StatusPesanan::MENUNGGU_PEMBAYARAN) {
-            return;
+        if (in_array($pesanan->status, [
+            StatusPesanan::DIBAYAR,
+            StatusPesanan::DIPROSES,
+            StatusPesanan::DIKIRIM,
+            StatusPesanan::SELESAI,
+        ], true)) {
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => false,
+                'duplikat' => true,
+                'catatan' => 'Notifikasi duplikat — status pesanan sudah '.$pesanan->status.'.',
+            ];
+        }
+
+        if (! in_array($pesanan->status, [
+            StatusPesanan::MENUNGGU_PEMBAYARAN,
+            StatusPesanan::MENUNGGU_KONFIRMASI,
+        ], true)) {
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => false,
+                'duplikat' => false,
+                'catatan' => 'Transisi dilewati karena status sekarang '.$pesanan->status.'.',
+            ];
         }
 
         try {
-            $this->pesananService->ubahStatus($pesanan->id, StatusPesanan::MENUNGGU_KONFIRMASI);
+            $this->pesananService->ubahStatus(
+                $pesanan->id,
+                StatusPesanan::DIBAYAR,
+                aktor: $aktor,
+                catatan: 'Pembayaran terverifikasi otomatis via '.$aktor.' ('.$status.').',
+            );
+
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => true,
+                'duplikat' => false,
+                'catatan' => 'Status pesanan diperbarui otomatis menjadi dibayar.',
+            ];
         } catch (ApiException $exception) {
             // Callback ganda atau admin sudah memproses pesanan: abaikan.
             Log::info('Transisi status setelah pembayaran Xendit dilewati.', [
                 'pesanan_id' => $pesanan->id,
                 'pesan' => $exception->getMessage(),
             ]);
+
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => false,
+                'duplikat' => true,
+                'catatan' => $exception->getMessage(),
+            ];
         }
     }
 

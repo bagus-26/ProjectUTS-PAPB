@@ -5,6 +5,8 @@ import 'halaman/halaman_splash.dart';
 import 'layanan/layanan_api.dart';
 import 'layanan/layanan_push.dart';
 import 'layanan/sesi_auth.dart';
+import 'pengelola/pengelola_auth.dart';
+import 'pengelola/pengelola_keranjang.dart';
 import 'pengelola/pengelola_notifikasi.dart';
 import 'pengelola/pengelola_tema.dart';
 import 'umum/notifikasi_atas.dart';
@@ -14,13 +16,22 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SesiAuth.muat();
 
-  final pengelolaNotifikasi = PengelolaNotifikasi(LayananApi());
+  final api = LayananApi();
+  final pengelolaAuth = PengelolaAuth();
+  final pengelolaKeranjang = PengelolaKeranjang(api);
+  final pengelolaNotifikasi = PengelolaNotifikasi(api);
   final pengelolaTema = PengelolaTema();
   await LayananPush.inisialisasi(pengelolaNotifikasi);
 
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider<PengelolaAuth>.value(
+          value: pengelolaAuth,
+        ),
+        ChangeNotifierProvider<PengelolaKeranjang>.value(
+          value: pengelolaKeranjang,
+        ),
         ChangeNotifierProvider<PengelolaNotifikasi>.value(
           value: pengelolaNotifikasi,
         ),

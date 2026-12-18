@@ -163,6 +163,48 @@
                     @endif
                 </div>
             </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Riwayat Perubahan Status (Audit Trail)</h2>
+                        <p class="card-sub">Jejak waktu perubahan status pesanan oleh pelanggan, webhook gateway, maupun admin.</p>
+                    </div>
+                </div>
+
+                @if ($pesanan->riwayatStatus->isEmpty())
+                    <p class="muted small mb-0">Belum ada riwayat perubahan status tercatat.</p>
+                @else
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Waktu</th>
+                                    <th>Perubahan Status</th>
+                                    <th>Aktor</th>
+                                    <th>Catatan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($pesanan->riwayatStatus as $riwayat)
+                                    <tr>
+                                        <td class="nowrap">{{ $riwayat->created_at?->format('d/m/Y H:i:s') }} WIB</td>
+                                        <td>
+                                            @if ($riwayat->status_lama)
+                                                <span class="badge badge-neutral">{{ \App\Support\StatusPesanan::label($riwayat->status_lama) }}</span>
+                                                <span class="muted">→</span>
+                                            @endif
+                                            @include('admin.partials.status-badge', ['status' => $riwayat->status_baru])
+                                        </td>
+                                        <td><span class="badge badge-neutral">{{ $riwayat->aktor }}</span></td>
+                                        <td class="cell-sub">{{ $riwayat->catatan ?: '-' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </section>
         </div>
 
         <div class="stack">

@@ -24,7 +24,7 @@ class StatusPesanan
      * @var array<string, array<int, string>>
      */
     public const TRANSISI = [
-        self::MENUNGGU_PEMBAYARAN => [self::MENUNGGU_KONFIRMASI, self::DIBATALKAN],
+        self::MENUNGGU_PEMBAYARAN => [self::DIBAYAR, self::MENUNGGU_KONFIRMASI, self::DIBATALKAN],
         self::MENUNGGU_KONFIRMASI => [self::DIBAYAR, self::DIBATALKAN],
         self::DIBAYAR => [self::DIPROSES],
         self::DIPROSES => [self::DIKIRIM],
@@ -102,7 +102,8 @@ class StatusPesanan
     public static function aksi(string $dari, string $ke): string
     {
         return match ($dari.'>'.$ke) {
-            self::MENUNGGU_PEMBAYARAN.'>'.self::MENUNGGU_KONFIRMASI => 'Tandai Sudah Dibayar',
+            self::MENUNGGU_PEMBAYARAN.'>'.self::DIBAYAR => 'Tandai Dibayar',
+            self::MENUNGGU_PEMBAYARAN.'>'.self::MENUNGGU_KONFIRMASI => 'Tandai Menunggu Konfirmasi',
             self::MENUNGGU_PEMBAYARAN.'>'.self::DIBATALKAN => 'Batalkan Pesanan',
             self::MENUNGGU_KONFIRMASI.'>'.self::DIBAYAR => 'ACC Pembayaran',
             self::MENUNGGU_KONFIRMASI.'>'.self::DIBATALKAN => 'Tolak Pesanan',
