@@ -19,6 +19,7 @@ import '../pengelola/pengelola_tema.dart';
 import '../umum/galat_ui.dart';
 import '../umum/notifikasi_atas.dart';
 import '../umum/tema_warna.dart';
+import '../widget/dialog_metode_pembayaran.dart';
 import 'halaman_bantuan.dart';
 import 'halaman_notifikasi.dart';
 import 'halaman_promo.dart';
@@ -46,6 +47,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
   String? _galat;
   bool _memuat = true;
   bool _mengunggahFoto = false;
+  String? _nomorKartuTersimpan;
 
   @override
   void initState() {
@@ -329,38 +331,15 @@ class _HalamanAkunState extends State<HalamanAkun> {
     try {
       final metode = await _api.ambilMetodePembayaran();
       if (!mounted) return;
-      await showDialog<void>(
+      await tampilkanDialogMetodePembayaran(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Metode pembayaran'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final item in metode.where((item) => item.aktif))
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        size: 17,
-                        color: TemaWarna.hijauBuka,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(item.nama)),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Tutup'),
-            ),
-          ],
-        ),
+        daftarMetode: metode,
+        nomorKartuTersimpan: _nomorKartuTersimpan,
+        onKartuDisimpan: (empatDigit) {
+          if (mounted) {
+            setState(() => _nomorKartuTersimpan = empatDigit);
+          }
+        },
       );
     } on GalatApi catch (galat) {
       _tampilkanPesan(galat.pesan);
@@ -962,7 +941,9 @@ class _HalamanAkunState extends State<HalamanAkun> {
           _barisMenu(
             ikon: Icons.credit_card_rounded,
             judul: 'Metode Pembayaran',
-            keterangan: 'QRIS, GoPay, DANA, OVO, Transfer Bank',
+            keterangan: _nomorKartuTersimpan != null
+                ? 'QRIS, E-Wallet, Virtual Account, Kartu •••• $_nomorKartuTersimpan'
+                : 'QRIS, E-Wallet, Virtual Account, Kartu Kredit',
             saatDitekan: _tampilkanMetodePembayaran,
           ),
           _garis(),

@@ -269,6 +269,7 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           backgroundColor: TemaWarna.hitamTombol,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
