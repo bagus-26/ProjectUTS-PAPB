@@ -74,6 +74,11 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   int _totalItemKeranjang = 0;
   int _subtotalKeranjang = 0;
 
+  /// Floating bar keranjang hanya tampil sementara setelah item ditambahkan,
+  /// lalu hilang otomatis setelah 7 detik.
+  bool _tampilkanBarKeranjang = false;
+  Timer? _timerBarKeranjang;
+
   @override
   void initState() {
     super.initState();
@@ -86,8 +91,27 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   @override
   void dispose() {
     _debounceCari?.cancel();
+    _timerBarKeranjang?.cancel();
     _bannerSpesialController.dispose();
     super.dispose();
+  }
+
+  /// Menampilkan floating cart bar selama 7 detik sejak item ditambahkan.
+  void _tampilkanBarKeranjangSementara() {
+    _timerBarKeranjang?.cancel();
+    if (!mounted) return;
+
+    setState(() => _tampilkanBarKeranjang = true);
+    _timerBarKeranjang = Timer(const Duration(seconds: 7), () {
+      if (!mounted) return;
+      setState(() => _tampilkanBarKeranjang = false);
+    });
+  }
+
+  void _sembunyikanBarKeranjang() {
+    _timerBarKeranjang?.cancel();
+    if (!mounted || !_tampilkanBarKeranjang) return;
+    setState(() => _tampilkanBarKeranjang = false);
   }
 
   /// Nama yang tampil di top bar: nama akun dari sesi login, lalu nama
@@ -207,12 +231,18 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
       setState(() {
         _totalItemKeranjang = keranjang.jumlahItem;
         _subtotalKeranjang = keranjang.ringkasan.subtotal;
+        if (keranjang.jumlahItem <= 0) {
+          _timerBarKeranjang?.cancel();
+          _tampilkanBarKeranjang = false;
+        }
       });
     } on GalatApi {
       if (!mounted) return;
       setState(() {
         _totalItemKeranjang = 0;
         _subtotalKeranjang = 0;
+        _timerBarKeranjang?.cancel();
+        _tampilkanBarKeranjang = false;
       });
     }
   }
@@ -238,6 +268,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
     if (hasil == true) {
       _muatStatusKeranjang();
+      _tampilkanBarKeranjangSementara();
     }
     if (mounted) setState(() {});
   }
@@ -256,6 +287,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
       );
 
       _muatStatusKeranjang();
+      _tampilkanBarKeranjangSementara();
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -263,6 +295,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
           backgroundColor: TemaWarna.cokelatPekat,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
           content: Text('${produk.nama} ditambahkan ke keranjang'),
         ),
       );
@@ -278,6 +311,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   }
 
   Future<void> _navigasiKeKeranjang() async {
+    _sembunyikanBarKeranjang();
     if (widget.saatBukaKeranjang != null) {
       await widget.saatBukaKeranjang!();
     } else {
@@ -291,6 +325,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   /// Membuka halaman Semua Menu dengan tab kategori yang langsung terpilih.
   Future<void> _bukaSemuaMenu({String kategori = 'Semua'}) async {
+    final jumlahSebelum = _totalItemKeranjang;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => HalamanSemuaMenu(
@@ -302,6 +337,10 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
     if (!mounted) return;
     await _muatStatusKeranjang();
+    if (!mounted) return;
+    if (_totalItemKeranjang > jumlahSebelum) {
+      _tampilkanBarKeranjangSementara();
+    }
     if (mounted) setState(() {});
   }
 
@@ -338,8 +377,8 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
             ),
           ),
 
-          // Floating cart bar tetap dipertahankan agar alur keranjang utuh.
-          if (_totalItemKeranjang > 0)
+          // Floating cart bar tampil sementara setelah item ditambahkan.
+          if (_totalItemKeranjang > 0 && _tampilkanBarKeranjang)
             Positioned(
               left: 16,
               right: 16,
