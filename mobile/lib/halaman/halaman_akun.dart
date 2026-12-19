@@ -983,58 +983,197 @@ class _HalamanAkunState extends State<HalamanAkun> {
           ),
           _garis(),
           Consumer<PengelolaTema>(
-            builder: (context, pengelolaTema, _) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: TemaWarna.latarAksenLembut(context),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      pengelolaTema.isGelap
-                          ? Icons.dark_mode_rounded
-                          : Icons.light_mode_rounded,
-                      size: 20,
-                      color: TemaWarna.aksenUtama(context),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Teks(
-                          'Mode Gelap',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: TemaWarna.teksJudul(context),
-                          ),
-                        ),
-                        Teks(
-                          'Sesuaikan tampilan aplikasi',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: TemaWarna.teksRedup(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch.adaptive(
-                    value: pengelolaTema.isGelap,
-                    activeTrackColor: TemaWarna.cokelatUtama,
-                    onChanged: pengelolaTema.aturModeGelap,
-                  ),
-                ],
-              ),
-            ),
+            builder: (context, pengelolaTema, _) {
+              final mode = pengelolaTema.mode;
+              final ikon = switch (mode) {
+                ThemeMode.system => Icons.brightness_auto_rounded,
+                ThemeMode.dark => Icons.dark_mode_rounded,
+                ThemeMode.light => Icons.light_mode_rounded,
+              };
+              final keterangan = switch (mode) {
+                ThemeMode.system =>
+                  'Mengikuti tema HP (${pengelolaTema.isGelap ? 'Gelap' : 'Terang'})',
+                ThemeMode.dark => 'Gelap',
+                ThemeMode.light => 'Terang',
+              };
+              return _barisMenu(
+                ikon: ikon,
+                judul: 'Tema Aplikasi',
+                keterangan: keterangan,
+                saatDitekan: _pilihTema,
+              );
+            },
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _pilihTema() async {
+    final pengelolaTema = context.read<PengelolaTema>();
+    final modeSekarang = pengelolaTema.mode;
+    final modeTerpilih = await showModalBottomSheet<ThemeMode>(
+      context: context,
+      backgroundColor: TemaWarna.latarKartu(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: TemaWarna.garisBatas(sheetContext),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Teks(
+                    'Tema Aplikasi',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: TemaWarna.teksJudul(sheetContext),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Teks(
+                    'Pilih tampilan atau ikuti tema bawaan HP',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: TemaWarna.teksRedup(sheetContext),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _opsiTema(
+                  sheetContext,
+                  mode: ThemeMode.system,
+                  terpilih: modeSekarang == ThemeMode.system,
+                  ikon: Icons.brightness_auto_rounded,
+                  judul: 'Ikuti Sistem',
+                  keterangan: 'Otomatis mengikuti tema HP',
+                ),
+                _opsiTema(
+                  sheetContext,
+                  mode: ThemeMode.light,
+                  terpilih: modeSekarang == ThemeMode.light,
+                  ikon: Icons.light_mode_rounded,
+                  judul: 'Terang',
+                  keterangan: 'Selalu tampilan terang',
+                ),
+                _opsiTema(
+                  sheetContext,
+                  mode: ThemeMode.dark,
+                  terpilih: modeSekarang == ThemeMode.dark,
+                  ikon: Icons.dark_mode_rounded,
+                  judul: 'Gelap',
+                  keterangan: 'Selalu tampilan gelap',
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (modeTerpilih == null) return;
+    await pengelolaTema.aturMode(modeTerpilih);
+  }
+
+  Widget _opsiTema(
+    BuildContext context, {
+    required ThemeMode mode,
+    required bool terpilih,
+    required IconData ikon,
+    required String judul,
+    required String keterangan,
+  }) {
+    final aksen = TemaWarna.aksenUtama(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: terpilih
+            ? TemaWarna.latarAksenLembut(context)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.of(context).pop(mode),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: terpilih ? aksen : TemaWarna.garisBatas(context),
+                width: terpilih ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: terpilih
+                        ? aksen.withAlpha(28)
+                        : TemaWarna.latarInput(context),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    ikon,
+                    size: 20,
+                    color: terpilih ? aksen : TemaWarna.teksRedup(context),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Teks(
+                        judul,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: TemaWarna.teksJudul(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Teks(
+                        keterangan,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: TemaWarna.teksRedup(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  terpilih
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 22,
+                  color: terpilih ? aksen : TemaWarna.teksRedup(context),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

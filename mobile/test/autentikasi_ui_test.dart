@@ -242,6 +242,9 @@ void main() {
       expect(tema.isGelap, isTrue);
       expect(SesiAuth.modeTema, 'dark');
       await tema.aturModeGelap(false);
+      await tema.aturMode(ThemeMode.system);
+      expect(tema.mengikutiSistem, isTrue);
+      expect(SesiAuth.modeTema, 'system');
     },
   );
 
