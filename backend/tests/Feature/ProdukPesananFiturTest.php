@@ -325,4 +325,21 @@ class ProdukPesananFiturTest extends TestCase
             ->assertJsonPath('data.0.items.0.ulasan_saya.rating', 5)
             ->assertJsonPath('data.0.items.0.ulasan_saya.komentar', 'Mantap banget dengan foto dan video!');
     }
+
+    public function test_endpoint_toko_mengembalikan_jam_operasional_dari_admin(): void
+    {
+        Toko::query()->create([
+            'nama' => 'MakanYuk! Sukun',
+            'jam_buka' => '09:30',
+            'jam_tutup' => '22:00',
+            'tutup_manual' => false,
+        ]);
+
+        $this->getJson('/api/toko')
+            ->assertOk()
+            ->assertJsonPath('data.nama', 'MakanYuk! Sukun')
+            ->assertJsonPath('data.jam_buka', '09:30')
+            ->assertJsonPath('data.jam_tutup', '22:00')
+            ->assertJsonPath('data.tutup_manual', false);
+    }
 }

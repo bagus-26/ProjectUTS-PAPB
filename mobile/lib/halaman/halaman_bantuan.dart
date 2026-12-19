@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
+import '../model/info_toko.dart';
 import '../model/pesan_dukungan.dart';
 import '../umum/tema_warna.dart';
 import '../widget/tampilan_galat.dart';
@@ -35,6 +36,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
 
   Timer? _polling;
   List<PesanDukungan> _pesan = [];
+  InfoToko? _infoToko;
   String? _galat;
   bool _memuat = true;
   bool _mengirim = false;
@@ -44,10 +46,19 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
   void initState() {
     super.initState();
     _muatPesan();
+    unawaited(_muatInfoToko());
     _polling = Timer.periodic(
       const Duration(seconds: 5),
       (_) => _muatPesan(tampilkanMemuat: false),
     );
+  }
+
+  Future<void> _muatInfoToko() async {
+    try {
+      final info = await _api.ambilInfoToko();
+      if (!mounted) return;
+      setState(() => _infoToko = info);
+    } catch (_) {}
   }
 
   @override
@@ -200,7 +211,9 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               const SizedBox(width: 8),
               Expanded(
                 child: Teks(
-                  'Tim CS membalas pada jam operasional. Balasan masuk ke lonceng notifikasi.',
+                  _infoToko != null
+                      ? 'Tim CS membalas pukul ${_infoToko!.rentangJam} (${_infoToko!.labelStatus}). Balasan masuk ke lonceng notifikasi.'
+                      : 'Tim CS membalas pada jam operasional toko. Balasan masuk ke lonceng notifikasi.',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: TemaWarna.teksJudul(context),

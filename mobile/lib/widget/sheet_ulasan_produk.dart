@@ -11,6 +11,9 @@ import '../model/detail_pesanan.dart';
 import '../umum/bahasa.dart';
 import '../umum/tema_warna.dart';
 
+const int _batasUkuranVideoBytes = 10 * 1024 * 1024;
+const Duration _batasDurasiVideo = Duration(seconds: 30);
+
 /// Menampilkan pratinjau penuh foto ulasan dengan dukungan zoom.
 Future<void> tampilkanPratinjauFotoUlasan(
   BuildContext context,
@@ -68,6 +71,76 @@ Future<void> bukaVideoUlasan(BuildContext context, String videoUrl) async {
   }
 }
 
+/// Helper pemilihan foto (kamera/galeri) beserta permintaan izin kamera runtime.
+Future<({String? path, String? galat})> _pilihMediaFoto(
+  ImageSource sumber,
+) async {
+  if (sumber == ImageSource.camera) {
+    final diizinkan = await LayananPerangkat.mintaIzinKamera();
+    if (!diizinkan) {
+      return (
+        path: null,
+        galat:
+            'Izin kamera ditolak. Aktifkan izin kamera agar bisa memotret makanan.',
+      );
+    }
+  }
+
+  try {
+    final file = await ImagePicker().pickImage(
+      source: sumber,
+      maxWidth: 1024,
+      maxHeight: 1024,
+      imageQuality: 78,
+    );
+    return (path: file?.path, galat: null);
+  } catch (_) {
+    return (
+      path: null,
+      galat: 'Kamera atau galeri tidak dapat diakses di perangkat ini.',
+    );
+  }
+}
+
+/// Helper perekaman/pemilihan video (maks. 10 MB, 30 detik) beserta izin kamera.
+Future<({String? path, String? galat})> _pilihMediaVideo(
+  ImageSource sumber,
+) async {
+  if (sumber == ImageSource.camera) {
+    final diizinkan = await LayananPerangkat.mintaIzinKamera();
+    if (!diizinkan) {
+      return (
+        path: null,
+        galat:
+            'Izin kamera ditolak. Aktifkan izin kamera agar bisa merekam video makanan.',
+      );
+    }
+  }
+
+  try {
+    final file = await ImagePicker().pickVideo(
+      source: sumber,
+      maxDuration: _batasDurasiVideo,
+    );
+    if (file == null) return (path: null, galat: null);
+
+    final ukuran = await file.length();
+    if (ukuran > _batasUkuranVideoBytes) {
+      return (
+        path: null,
+        galat:
+            'Ukuran video maksimal 10 MB (durasi disarankan ≤ 15 detik).',
+      );
+    }
+    return (path: file.path, galat: null);
+  } catch (_) {
+    return (
+      path: null,
+      galat: 'Kamera video atau galeri tidak dapat diakses di perangkat ini.',
+    );
+  }
+}
+
 String _namaBerkas(String path) => path.split(Platform.pathSeparator).last;
 
 String _labelUkuranFile(String path) {
@@ -89,8 +162,7 @@ String _labelBintang(int rating) => switch (rating) {
   _ => 'Sangat enak & recommended!',
 };
 
-/// Sheet ulasan satu menu lengkap dengan rating bintang 1-5, komentar,
-/// foto (kamera/galeri), dan video (rekam kamera/galeri).
+/// Sheet ulasan satu menu lengkap dengan rating bintang 1–5, komentar, foto, dan video.
 Future<bool?> tampilkanSheetUlasanProduk({
   required BuildContext context,
   required int produkId,
@@ -117,79 +189,6 @@ Future<bool?> tampilkanSheetUlasanProduk({
     backgroundColor: Colors.transparent,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, perbarui) {
-        Future<void> pilihFoto(ImageSource sumber) async {
-          if (sedangKirim) return;
-          if (sumber == ImageSource.camera) {
-            final diizinkan = await LayananPerangkat.mintaIzinKamera();
-            if (!diizinkan) {
-              perbarui(() {
-                galatForm =
-                    'Izin kamera ditolak. Aktifkan izin kamera agar bisa memotret makanan.';
-              });
-              return;
-            }
-          }
-          try {
-            final file = await ImagePicker().pickImage(
-              source: sumber,
-              maxWidth: 1024,
-              maxHeight: 1024,
-              imageQuality: 78,
-            );
-            if (file == null || !ctx.mounted) return;
-            perbarui(() {
-              fotoLokalPath = file.path;
-              hapusFotoLama = false;
-              galatForm = null;
-            });
-          } catch (_) {
-            if (!ctx.mounted) return;
-            perbarui(() {
-              galatForm =
-                  'Kamera atau galeri tidak dapat diakses di perangkat ini.';
-            });
-          }
-        }
-
-        Future<void> pilihVideo(ImageSource sumber) async {
-          if (sedangKirim) return;
-          if (sumber == ImageSource.camera) {
-            final diizinkan = await LayananPerangkat.mintaIzinKamera();
-            if (!diizinkan) {
-              perbarui(() {
-                galatForm =
-                    'Izin kamera ditolak. Aktifkan izin kamera agar bisa merekam video makanan.';
-              });
-              return;
-            }
-          }
-          try {
-            final file = await ImagePicker().pickVideo(
-              source: sumber,
-              maxDuration: const Duration(seconds: 30),
-            );
-            if (file == null || !ctx.mounted) return;
-            final ukuran = await file.length();
-            if (ukuran > 10 * 1024 * 1024) {
-              perbarui(() {
-                galatForm = 'Ukuran video maksimal 10 MB (durasi disarankan ≤ 15 detik).';
-              });
-              return;
-            }
-            perbarui(() {
-              videoLokalPath = file.path;
-              hapusVideoLama = false;
-              galatForm = null;
-            });
-          } catch (_) {
-            if (!ctx.mounted) return;
-            perbarui(() {
-              galatForm =
-                  'Kamera video atau galeri tidak dapat diakses di perangkat ini.';
-            });
-          }
-        }
-
         final tampilFotoLama =
             !hapusFotoLama &&
             fotoLokalPath == null &&
@@ -200,6 +199,36 @@ Future<bool?> tampilkanSheetUlasanProduk({
             videoLokalPath == null &&
             videoUrlAwal != null &&
             videoUrlAwal.isNotEmpty;
+
+        Future<void> ambilFoto(ImageSource sumber) async {
+          if (sedangKirim) return;
+          final hasilFoto = await _pilihMediaFoto(sumber);
+          if (!ctx.mounted) return;
+          if (hasilFoto.galat != null) {
+            perbarui(() => galatForm = hasilFoto.galat);
+          } else if (hasilFoto.path != null) {
+            perbarui(() {
+              fotoLokalPath = hasilFoto.path;
+              hapusFotoLama = false;
+              galatForm = null;
+            });
+          }
+        }
+
+        Future<void> ambilVideo(ImageSource sumber) async {
+          if (sedangKirim) return;
+          final hasilVideo = await _pilihMediaVideo(sumber);
+          if (!ctx.mounted) return;
+          if (hasilVideo.galat != null) {
+            perbarui(() => galatForm = hasilVideo.galat);
+          } else if (hasilVideo.path != null) {
+            perbarui(() {
+              videoLokalPath = hasilVideo.path;
+              hapusVideoLama = false;
+              galatForm = null;
+            });
+          }
+        }
 
         return Padding(
           padding: EdgeInsets.only(
@@ -218,16 +247,7 @@ Future<bool?> tampilkanSheetUlasanProduk({
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 42,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: TemaWarna.garisBatas(ctx),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                  ),
+                  const _PeganganSheet(),
                   const SizedBox(height: 14),
                   Teks(
                     'Ulas $namaProduk',
@@ -247,23 +267,12 @@ Future<bool?> tampilkanSheetUlasanProduk({
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(5, (index) {
-                      final nilai = index + 1;
-                      return IconButton(
-                        onPressed: sedangKirim
-                            ? null
-                            : () => perbarui(() => ratingDipilih = nilai),
-                        icon: Icon(
-                          nilai <= ratingDipilih
-                              ? Icons.star_rounded
-                              : Icons.star_border_rounded,
-                          color: Colors.amber.shade700,
-                          size: 36,
-                        ),
-                      );
-                    }),
+                  _PemilihBintang(
+                    rating: ratingDipilih,
+                    ukuran: 36,
+                    aktif: !sedangKirim,
+                    terpusat: true,
+                    saatPilih: (nilai) => perbarui(() => ratingDipilih = nilai),
                   ),
                   const SizedBox(height: 8),
                   TextField(
@@ -288,212 +297,43 @@ Future<bool?> tampilkanSheetUlasanProduk({
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: sedangKirim
-                              ? null
-                              : () => pilihFoto(ImageSource.camera),
-                          icon: const Icon(Icons.camera_alt_rounded, size: 18),
-                          label: const Teks(
-                            'Foto Kamera',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: sedangKirim
-                              ? null
-                              : () => pilihFoto(ImageSource.gallery),
-                          icon: const Icon(
-                            Icons.photo_library_rounded,
-                            size: 18,
-                          ),
-                          label: const Teks(
-                            'Foto Galeri',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: sedangKirim
-                              ? null
-                              : () => pilihVideo(ImageSource.camera),
-                          icon: const Icon(Icons.videocam_rounded, size: 18),
-                          label: const Teks(
-                            'Rekam Video',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: sedangKirim
-                              ? null
-                              : () => pilihVideo(ImageSource.gallery),
-                          icon: const Icon(
-                            Icons.video_library_rounded,
-                            size: 18,
-                          ),
-                          label: const Teks(
-                            'Video Galeri',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                        ),
-                      ),
-                    ],
+                  _TombolMediaUlasan(
+                    aktif: !sedangKirim,
+                    saatFotoKamera: () => ambilFoto(ImageSource.camera),
+                    saatFotoGaleri: () => ambilFoto(ImageSource.gallery),
+                    saatVideoKamera: () => ambilVideo(ImageSource.camera),
+                    saatVideoGaleri: () => ambilVideo(ImageSource.gallery),
                   ),
                   if (fotoLokalPath != null || tampilFotoLama) ...[
                     const SizedBox(height: 10),
-                    Stack(
-                      alignment: Alignment.topRight,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: fotoLokalPath != null
-                              ? Image.file(
-                                  File(fotoLokalPath!),
-                                  height: 150,
-                                  width: double.infinity,
-                                  fit: BoxFit.cover,
-                                )
-                              : Image.network(
-                                  fotoUrlAwal!,
-                                  height: 150,
-                                  width: double.infinity,
-                                  fit: BoxFit.cover,
-                                ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: IconButton.filled(
-                            style: IconButton.styleFrom(
-                              backgroundColor: Colors.black54,
-                            ),
-                            onPressed: sedangKirim
-                                ? null
-                                : () => perbarui(() {
-                                    fotoLokalPath = null;
-                                    hapusFotoLama = true;
-                                  }),
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          ),
-                        ),
-                      ],
+                    _PratinjauFotoUlasan(
+                      fotoLokalPath: fotoLokalPath,
+                      fotoUrl: tampilFotoLama ? fotoUrlAwal : null,
+                      tinggi: 150,
+                      saatHapus: sedangKirim
+                          ? null
+                          : () => perbarui(() {
+                              fotoLokalPath = null;
+                              hapusFotoLama = true;
+                            }),
                     ),
                   ],
                   if (videoLokalPath != null || tampilVideoLama) ...[
                     const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: TemaWarna.latarInput(ctx),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: TemaWarna.garisBatas(ctx)),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.videocam_rounded,
-                            color: TemaWarna.aksenUtama(ctx),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Teks(
-                                  videoLokalPath != null
-                                      ? _namaBerkas(videoLokalPath!)
-                                      : 'Video ulasan tersimpan',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: TemaWarna.teksIsi(ctx),
-                                  ),
-                                ),
-                                if (videoLokalPath != null)
-                                  Teks(
-                                    _labelUkuranFile(videoLokalPath!),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: TemaWarna.teksRedup(ctx),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          if (tampilVideoLama)
-                            IconButton(
-                              tooltip: Bahasa.t('Putar video'),
-                              onPressed: () =>
-                                  bukaVideoUlasan(ctx, videoUrlAwal),
-                              icon: const Icon(Icons.play_circle_fill_rounded),
-                            ),
-                          IconButton(
-                            tooltip: Bahasa.t('Hapus video'),
-                            onPressed: sedangKirim
-                                ? null
-                                : () => perbarui(() {
-                                    videoLokalPath = null;
-                                    hapusVideoLama = true;
-                                  }),
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              color: TemaWarna.merahHabis,
-                            ),
-                          ),
-                        ],
-                      ),
+                    _PratinjauVideoUlasan(
+                      videoLokalPath: videoLokalPath,
+                      videoUrl: tampilVideoLama ? videoUrlAwal : null,
+                      saatHapus: sedangKirim
+                          ? null
+                          : () => perbarui(() {
+                              videoLokalPath = null;
+                              hapusVideoLama = true;
+                            }),
                     ),
                   ],
                   if (galatForm != null) ...[
                     const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: TemaWarna.latarBadgeMerah(ctx),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Teks(
-                              galatForm!,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: TemaWarna.merahHabis,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          if (galatForm!.toLowerCase().contains('kamera'))
-                            TextButton(
-                              onPressed: LayananPerangkat.bukaPengaturanAplikasi,
-                              child: const Teks('Pengaturan'),
-                            ),
-                        ],
-                      ),
-                    ),
+                    _BannerGalatForm(pesan: galatForm!),
                   ],
                   const SizedBox(height: 14),
                   SizedBox(
@@ -561,15 +401,13 @@ class _DraftUlasanItem {
   final TextEditingController controller;
   int rating;
   String? fotoLokalPath;
-  bool hapusFotoLama;
+  bool hapusFotoLama = false;
   String? videoLokalPath;
-  bool hapusVideoLama;
+  bool hapusVideoLama = false;
 
   _DraftUlasanItem(this.item)
     : rating = (item.ulasanSaya?.rating ?? 5).clamp(1, 5),
-      controller = TextEditingController(text: item.ulasanSaya?.komentar ?? ''),
-      hapusFotoLama = false,
-      hapusVideoLama = false;
+      controller = TextEditingController(text: item.ulasanSaya?.komentar ?? '');
 
   void dispose() => controller.dispose();
 }
@@ -594,79 +432,38 @@ Future<bool?> tampilkanSheetUlasanPesanan({
     backgroundColor: Colors.transparent,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, perbarui) {
-        Future<void> pilihFotoDraft(
+        Future<void> ambilFotoDraft(
           _DraftUlasanItem draft,
           ImageSource sumber,
         ) async {
           if (sedangKirim) return;
-          if (sumber == ImageSource.camera) {
-            final izin = await LayananPerangkat.mintaIzinKamera();
-            if (!izin) {
-              perbarui(() {
-                galatForm =
-                    'Izin kamera ditolak. Berikan izin kamera agar bisa foto makanan.';
-              });
-              return;
-            }
-          }
-          try {
-            final file = await ImagePicker().pickImage(
-              source: sumber,
-              maxWidth: 1024,
-              maxHeight: 1024,
-              imageQuality: 78,
-            );
-            if (file == null || !ctx.mounted) return;
+          final res = await _pilihMediaFoto(sumber);
+          if (!ctx.mounted) return;
+          if (res.galat != null) {
+            perbarui(() => galatForm = res.galat);
+          } else if (res.path != null) {
             perbarui(() {
-              draft.fotoLokalPath = file.path;
+              draft.fotoLokalPath = res.path;
               draft.hapusFotoLama = false;
               galatForm = null;
-            });
-          } catch (_) {
-            if (!ctx.mounted) return;
-            perbarui(() {
-              galatForm = 'Kamera atau galeri gagal dibuka.';
             });
           }
         }
 
-        Future<void> pilihVideoDraft(
+        Future<void> ambilVideoDraft(
           _DraftUlasanItem draft,
           ImageSource sumber,
         ) async {
           if (sedangKirim) return;
-          if (sumber == ImageSource.camera) {
-            final izin = await LayananPerangkat.mintaIzinKamera();
-            if (!izin) {
-              perbarui(() {
-                galatForm =
-                    'Izin kamera ditolak. Berikan izin kamera agar bisa merekam video makanan.';
-              });
-              return;
-            }
-          }
-          try {
-            final file = await ImagePicker().pickVideo(
-              source: sumber,
-              maxDuration: const Duration(seconds: 30),
-            );
-            if (file == null || !ctx.mounted) return;
-            final ukuran = await file.length();
-            if (ukuran > 10 * 1024 * 1024) {
-              perbarui(() {
-                galatForm = 'Ukuran video maksimal 10 MB.';
-              });
-              return;
-            }
+          final res = await _pilihMediaVideo(sumber);
+          if (!ctx.mounted) return;
+          if (res.galat != null) {
+            perbarui(() => galatForm = res.galat);
+          } else if (res.path != null) {
             perbarui(() {
-              draft.videoLokalPath = file.path;
+              draft.videoLokalPath = res.path;
               draft.hapusVideoLama = false;
               galatForm = null;
-            });
-          } catch (_) {
-            if (!ctx.mounted) return;
-            perbarui(() {
-              galatForm = 'Kamera video atau galeri gagal dibuka.';
             });
           }
         }
@@ -690,16 +487,7 @@ Future<bool?> tampilkanSheetUlasanPesanan({
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: TemaWarna.garisBatas(ctx),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
+                const _PeganganSheet(),
                 const SizedBox(height: 12),
                 Teks(
                   'Ulasan & Bintang Pesanan',
@@ -725,18 +513,18 @@ Future<bool?> tampilkanSheetUlasanPesanan({
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (_, idx) {
                       final draft = drafts[idx];
-                      final urlLama = draft.item.ulasanSaya?.fotoUrl;
-                      final urlVideoLama = draft.item.ulasanSaya?.videoUrl;
-                      final tampilLama =
+                      final urlFoto = draft.item.ulasanSaya?.fotoUrl;
+                      final urlVideo = draft.item.ulasanSaya?.videoUrl;
+                      final tampilFotoLama =
                           !draft.hapusFotoLama &&
                           draft.fotoLokalPath == null &&
-                          urlLama != null &&
-                          urlLama.isNotEmpty;
+                          urlFoto != null &&
+                          urlFoto.isNotEmpty;
                       final tampilVideoLama =
                           !draft.hapusVideoLama &&
                           draft.videoLokalPath == null &&
-                          urlVideoLama != null &&
-                          urlVideoLama.isNotEmpty;
+                          urlVideo != null &&
+                          urlVideo.isNotEmpty;
 
                       return Container(
                         padding: const EdgeInsets.all(12),
@@ -758,25 +546,13 @@ Future<bool?> tampilkanSheetUlasanPesanan({
                                 color: TemaWarna.teksIsi(ctx),
                               ),
                             ),
-                            Row(
-                              children: List.generate(5, (i) {
-                                final nilai = i + 1;
-                                return IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: sedangKirim
-                                      ? null
-                                      : () => perbarui(
-                                          () => draft.rating = nilai,
-                                        ),
-                                  icon: Icon(
-                                    nilai <= draft.rating
-                                        ? Icons.star_rounded
-                                        : Icons.star_border_rounded,
-                                    color: Colors.amber.shade700,
-                                    size: 28,
-                                  ),
-                                );
-                              }),
+                            _PemilihBintang(
+                              rating: draft.rating,
+                              ukuran: 28,
+                              aktif: !sedangKirim,
+                              terpusat: false,
+                              saatPilih: (nilai) =>
+                                  perbarui(() => draft.rating = nilai),
                             ),
                             TextField(
                               controller: draft.controller,
@@ -792,181 +568,45 @@ Future<bool?> tampilkanSheetUlasanPesanan({
                               ),
                             ),
                             const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: [
-                                OutlinedButton.icon(
-                                  onPressed: sedangKirim
-                                      ? null
-                                      : () => pilihFotoDraft(
-                                          draft,
-                                          ImageSource.camera,
-                                        ),
-                                  icon: const Icon(
-                                    Icons.camera_alt_rounded,
-                                    size: 16,
-                                  ),
-                                  label: const Teks(
-                                    'Foto',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: sedangKirim
-                                      ? null
-                                      : () => pilihFotoDraft(
-                                          draft,
-                                          ImageSource.gallery,
-                                        ),
-                                  icon: const Icon(
-                                    Icons.photo_library_rounded,
-                                    size: 16,
-                                  ),
-                                  label: const Teks(
-                                    'Galeri',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: sedangKirim
-                                      ? null
-                                      : () => pilihVideoDraft(
-                                          draft,
-                                          ImageSource.camera,
-                                        ),
-                                  icon: const Icon(
-                                    Icons.videocam_rounded,
-                                    size: 16,
-                                  ),
-                                  label: const Teks(
-                                    'Rekam Video',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: sedangKirim
-                                      ? null
-                                      : () => pilihVideoDraft(
-                                          draft,
-                                          ImageSource.gallery,
-                                        ),
-                                  icon: const Icon(
-                                    Icons.video_library_rounded,
-                                    size: 16,
-                                  ),
-                                  label: const Teks(
-                                    'Video',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              ],
+                            _TombolMediaUlasan(
+                              ringkas: true,
+                              aktif: !sedangKirim,
+                              saatFotoKamera: () =>
+                                  ambilFotoDraft(draft, ImageSource.camera),
+                              saatFotoGaleri: () =>
+                                  ambilFotoDraft(draft, ImageSource.gallery),
+                              saatVideoKamera: () =>
+                                  ambilVideoDraft(draft, ImageSource.camera),
+                              saatVideoGaleri: () =>
+                                  ambilVideoDraft(draft, ImageSource.gallery),
                             ),
-                            if (draft.fotoLokalPath != null || tampilLama) ...[
+                            if (draft.fotoLokalPath != null ||
+                                tampilFotoLama) ...[
                               const SizedBox(height: 8),
-                              Stack(
-                                alignment: Alignment.topRight,
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: draft.fotoLokalPath != null
-                                        ? Image.file(
-                                            File(draft.fotoLokalPath!),
-                                            height: 110,
-                                            width: double.infinity,
-                                            fit: BoxFit.cover,
-                                          )
-                                        : Image.network(
-                                            urlLama!,
-                                            height: 110,
-                                            width: double.infinity,
-                                            fit: BoxFit.cover,
-                                          ),
-                                  ),
-                                  IconButton.filled(
-                                    style: IconButton.styleFrom(
-                                      backgroundColor: Colors.black54,
-                                    ),
-                                    onPressed: sedangKirim
-                                        ? null
-                                        : () => perbarui(() {
-                                            draft.fotoLokalPath = null;
-                                            draft.hapusFotoLama = true;
-                                          }),
-                                    icon: const Icon(
-                                      Icons.close_rounded,
-                                      size: 16,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
+                              _PratinjauFotoUlasan(
+                                fotoLokalPath: draft.fotoLokalPath,
+                                fotoUrl: tampilFotoLama ? urlFoto : null,
+                                tinggi: 110,
+                                saatHapus: sedangKirim
+                                    ? null
+                                    : () => perbarui(() {
+                                        draft.fotoLokalPath = null;
+                                        draft.hapusFotoLama = true;
+                                      }),
                               ),
                             ],
                             if (draft.videoLokalPath != null ||
                                 tampilVideoLama) ...[
                               const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: TemaWarna.latarKartu(ctx),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: TemaWarna.garisBatas(ctx),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.videocam_rounded,
-                                      size: 18,
-                                      color: TemaWarna.aksenUtama(ctx),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Teks(
-                                        draft.videoLokalPath != null
-                                            ? '${_namaBerkas(draft.videoLokalPath!)} (${_labelUkuranFile(draft.videoLokalPath!)})'
-                                            : 'Video ulasan tersimpan',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: TemaWarna.teksIsi(ctx),
-                                        ),
-                                      ),
-                                    ),
-                                    if (tampilVideoLama)
-                                      IconButton(
-                                        visualDensity: VisualDensity.compact,
-                                        onPressed: () => bukaVideoUlasan(
-                                          ctx,
-                                          urlVideoLama,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.play_circle_fill_rounded,
-                                          size: 20,
-                                        ),
-                                      ),
-                                    IconButton(
-                                      visualDensity: VisualDensity.compact,
-                                      onPressed: sedangKirim
-                                          ? null
-                                          : () => perbarui(() {
-                                              draft.videoLokalPath = null;
-                                              draft.hapusVideoLama = true;
-                                            }),
-                                      icon: const Icon(
-                                        Icons.close_rounded,
-                                        size: 16,
-                                        color: TemaWarna.merahHabis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                              _PratinjauVideoUlasan(
+                                videoLokalPath: draft.videoLokalPath,
+                                videoUrl: tampilVideoLama ? urlVideo : null,
+                                saatHapus: sedangKirim
+                                    ? null
+                                    : () => perbarui(() {
+                                        draft.videoLokalPath = null;
+                                        draft.hapusVideoLama = true;
+                                      }),
                               ),
                             ],
                           ],
@@ -977,14 +617,7 @@ Future<bool?> tampilkanSheetUlasanPesanan({
                 ),
                 if (galatForm != null) ...[
                   const SizedBox(height: 8),
-                  Teks(
-                    galatForm!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: TemaWarna.merahHabis,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  _BannerGalatForm(pesan: galatForm!),
                 ],
                 const SizedBox(height: 12),
                 SizedBox(
@@ -1050,4 +683,281 @@ Future<bool?> tampilkanSheetUlasanPesanan({
     d.dispose();
   }
   return hasil;
+}
+
+class _PeganganSheet extends StatelessWidget {
+  const _PeganganSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: 42,
+        height: 4,
+        decoration: BoxDecoration(
+          color: TemaWarna.garisBatas(context),
+          borderRadius: BorderRadius.circular(99),
+        ),
+      ),
+    );
+  }
+}
+
+class _PemilihBintang extends StatelessWidget {
+  final int rating;
+  final double ukuran;
+  final bool aktif;
+  final bool terpusat;
+  final ValueChanged<int> saatPilih;
+
+  const _PemilihBintang({
+    required this.rating,
+    required this.ukuran,
+    required this.aktif,
+    required this.terpusat,
+    required this.saatPilih,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment:
+          terpusat ? MainAxisAlignment.center : MainAxisAlignment.start,
+      children: List.generate(5, (i) {
+        final nilai = i + 1;
+        return IconButton(
+          visualDensity: terpusat ? null : VisualDensity.compact,
+          onPressed: aktif ? () => saatPilih(nilai) : null,
+          icon: Icon(
+            nilai <= rating ? Icons.star_rounded : Icons.star_border_rounded,
+            color: Colors.amber.shade700,
+            size: ukuran,
+          ),
+        );
+      }),
+    );
+  }
+}
+
+class _TombolMediaUlasan extends StatelessWidget {
+  final bool aktif;
+  final bool ringkas;
+  final VoidCallback saatFotoKamera;
+  final VoidCallback saatFotoGaleri;
+  final VoidCallback saatVideoKamera;
+  final VoidCallback saatVideoGaleri;
+
+  const _TombolMediaUlasan({
+    required this.aktif,
+    this.ringkas = false,
+    required this.saatFotoKamera,
+    required this.saatFotoGaleri,
+    required this.saatVideoKamera,
+    required this.saatVideoGaleri,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ikonUkuran = ringkas ? 16.0 : 18.0;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        OutlinedButton.icon(
+          onPressed: aktif ? saatFotoKamera : null,
+          icon: Icon(Icons.camera_alt_rounded, size: ikonUkuran),
+          label: Teks(
+            ringkas ? 'Foto' : 'Foto Kamera',
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: aktif ? saatFotoGaleri : null,
+          icon: Icon(Icons.photo_library_rounded, size: ikonUkuran),
+          label: Teks(
+            ringkas ? 'Galeri' : 'Foto Galeri',
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: aktif ? saatVideoKamera : null,
+          icon: Icon(Icons.videocam_rounded, size: ikonUkuran),
+          label: const Teks('Rekam Video', style: TextStyle(fontSize: 12)),
+        ),
+        OutlinedButton.icon(
+          onPressed: aktif ? saatVideoGaleri : null,
+          icon: Icon(Icons.video_library_rounded, size: ikonUkuran),
+          label: Teks(
+            ringkas ? 'Video' : 'Video Galeri',
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PratinjauFotoUlasan extends StatelessWidget {
+  final String? fotoLokalPath;
+  final String? fotoUrl;
+  final double tinggi;
+  final VoidCallback? saatHapus;
+
+  const _PratinjauFotoUlasan({
+    this.fotoLokalPath,
+    this.fotoUrl,
+    required this.tinggi,
+    this.saatHapus,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.topRight,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: fotoLokalPath != null
+              ? Image.file(
+                  File(fotoLokalPath!),
+                  height: tinggi,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                )
+              : Image.network(
+                  fotoUrl!,
+                  height: tinggi,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(6),
+          child: IconButton.filled(
+            style: IconButton.styleFrom(backgroundColor: Colors.black54),
+            onPressed: saatHapus,
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PratinjauVideoUlasan extends StatelessWidget {
+  final String? videoLokalPath;
+  final String? videoUrl;
+  final VoidCallback? saatHapus;
+
+  const _PratinjauVideoUlasan({
+    this.videoLokalPath,
+    this.videoUrl,
+    this.saatHapus,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: TemaWarna.latarKartu(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: TemaWarna.garisBatas(context)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.videocam_rounded,
+            size: 18,
+            color: TemaWarna.aksenUtama(context),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Teks(
+                  videoLokalPath != null
+                      ? _namaBerkas(videoLokalPath!)
+                      : 'Video ulasan tersimpan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: TemaWarna.teksIsi(context),
+                  ),
+                ),
+                if (videoLokalPath != null)
+                  Teks(
+                    _labelUkuranFile(videoLokalPath!),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: TemaWarna.teksRedup(context),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (videoUrl != null)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: Bahasa.t('Putar video'),
+              onPressed: () => bukaVideoUlasan(context, videoUrl!),
+              icon: const Icon(Icons.play_circle_fill_rounded, size: 22),
+            ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: Bahasa.t('Hapus video'),
+            onPressed: saatHapus,
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              size: 18,
+              color: TemaWarna.merahHabis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BannerGalatForm extends StatelessWidget {
+  final String pesan;
+
+  const _BannerGalatForm({required this.pesan});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: TemaWarna.latarBadgeMerah(context),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Teks(
+              pesan,
+              style: const TextStyle(
+                fontSize: 12,
+                color: TemaWarna.merahHabis,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (pesan.toLowerCase().contains('kamera'))
+            TextButton(
+              onPressed: LayananPerangkat.bukaPengaturanAplikasi,
+              child: const Teks('Pengaturan'),
+            ),
+        ],
+      ),
+    );
+  }
 }

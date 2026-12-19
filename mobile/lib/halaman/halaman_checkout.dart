@@ -10,6 +10,7 @@ import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_geocoding.dart';
 import '../layanan/layanan_lokasi.dart';
+import '../model/info_toko.dart';
 import '../model/isi_keranjang.dart';
 import '../model/katalog_promo.dart';
 import '../model/kurir.dart';
@@ -79,6 +80,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
 
   List<Kurir> _daftarKurir = [];
   List<MetodePembayaran> _daftarMetode = [];
+  InfoToko? _infoToko;
 
   /// Isi keranjang + `ringkasan` (subtotal, ongkir, total) dari server.
   IsiKeranjang? _keranjang;
@@ -190,6 +192,13 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       );
       final metode = await _layanan.ambilMetodePembayaran();
 
+      InfoToko? infoToko;
+      try {
+        infoToko = await _layanan.ambilInfoToko();
+      } catch (_) {
+        infoToko = null;
+      }
+
       // Voucher bersifat opsional: kegagalan memuat promo tidak boleh
       // menghalangi pelanggan menyelesaikan checkout.
       KatalogPromo? katalog;
@@ -254,6 +263,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
 
         _daftarKurir = kurir.where((item) => item.aktif).toList();
         _daftarMetode = metode.where((item) => item.aktif).toList();
+        _infoToko = infoToko;
         final kurirTersedia = _daftarKurir.where((item) => item.tersedia).toList();
         if (kurirTersedia.isNotEmpty) {
           final disarankan = kurirTersedia
@@ -728,6 +738,13 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   }
 
   Widget _kartuJamOperasional() {
+    final info = _infoToko;
+    final bool buka = info?.buka ?? true;
+    final Color warnaBadge = buka ? TemaWarna.hijauBuka : TemaWarna.merahHabis;
+    final Color latarBadge = buka
+        ? TemaWarna.latarBadgeHijau(context)
+        : TemaWarna.latarBadgeMerah(context);
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -746,19 +763,42 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                 color: TemaWarna.aksenUtama(context),
               ),
               const SizedBox(width: 8),
-              Teks(
-                'Jam Operasional Toko',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: TemaWarna.teksIsi(context),
+              Expanded(
+                child: Teks(
+                  'Jam Operasional Toko',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: TemaWarna.teksIsi(context),
+                  ),
                 ),
               ),
+              if (info != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: latarBadge,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Teks(
+                    info.labelStatus,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: warnaBadge,
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 8),
           Teks(
-            'Sesuai jam operasional toko',
+            info != null
+                ? 'Buka pukul ${info.rentangJam}'
+                : 'Memuat jadwal dari server...',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
@@ -767,11 +807,28 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           ),
           const SizedBox(height: 4),
           Teks(
-            'Pesanan di luar rentang jam operasional akan ditolak oleh sistem.',
-            style: TextStyle(fontSize: 12, color: TemaWarna.teksRedup(context)),
+            info != null && !info.buka && info.pesan.isNotEmpty
+                ? info.pesan
+                : 'Pesanan di luar rentang jam operasional akan ditolak oleh sistem.',
+            style: TextStyle(
+              fontSize: 12,
+              color: info != null && !info.buka
+                  ? TemaWarna.merahHabis
+                  : TemaWarna.teksRedup(context),
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  LatLng get _patokanKurirTerpilih {
+    final kurir = _daftarKurir
+        .where((item) => item.id == _kurirTerpilihId)
+        .firstOrNull;
+    return LatLng(
+      kurir?.patokanLatitude ?? -7.9912,
+      kurir?.patokanLongitude ?? 112.6208,
     );
   }
 
@@ -991,21 +1048,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                     PolylineLayer(
                       polylines: [
                         Polyline(
-                          points: [
-                            LatLng(
-                              _daftarKurir
-                                      .where((k) => k.id == _kurirTerpilihId)
-                                      .firstOrNull
-                                      ?.patokanLatitude ??
-                                  -7.9912,
-                              _daftarKurir
-                                      .where((k) => k.id == _kurirTerpilihId)
-                                      .firstOrNull
-                                      ?.patokanLongitude ??
-                                  112.6208,
-                            ),
-                            _titikPeta!,
-                          ],
+                          points: [_patokanKurirTerpilih, _titikPeta!],
                           color: TemaWarna.cokelatUtama,
                           strokeWidth: 3.5,
                         ),
@@ -1014,18 +1057,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                   MarkerLayer(
                     markers: [
                       Marker(
-                        point: LatLng(
-                          _daftarKurir
-                                  .where((k) => k.id == _kurirTerpilihId)
-                                  .firstOrNull
-                                  ?.patokanLatitude ??
-                              -7.9912,
-                          _daftarKurir
-                                  .where((k) => k.id == _kurirTerpilihId)
-                                  .firstOrNull
-                                  ?.patokanLongitude ??
-                              112.6208,
-                        ),
+                        point: _patokanKurirTerpilih,
                         width: 34,
                         height: 34,
                         child: Container(

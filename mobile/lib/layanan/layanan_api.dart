@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../konfigurasi/konfigurasi.dart';
+import '../model/info_toko.dart';
 import '../model/isi_keranjang.dart';
 import '../model/item_keranjang.dart';
 import '../model/katalog_promo.dart';
@@ -492,6 +493,12 @@ class LayananApi {
   // -------------------------------------------------------------
   // Referensi (A3)
   // -------------------------------------------------------------
+
+  /// `GET /api/toko` — jam operasional dan status buka/tutup dari panel Admin.
+  Future<InfoToko> ambilInfoToko() async {
+    final data = await kirim('GET', '/toko');
+    return InfoToko.fromJson(_peta(data));
+  }
 
   /// `GET /api/kurir` — kurir internal beserta tarif & ketersediaan sesuai jarak tujuan.
   Future<List<Kurir>> ambilKurir({

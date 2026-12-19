@@ -15,6 +15,7 @@ use App\Support\ResponsApi;
 use App\Support\StatusPesanan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 class PesananController extends Controller
@@ -148,14 +149,7 @@ class PesananController extends Controller
             'dibayar_pada' => $pesanan->dibayar_pada?->toIso8601String(),
             'dikirim_at' => $pesanan->dikirim_at?->toIso8601String(),
             'selesai_at' => $pesanan->selesai_at?->toIso8601String(),
-            'riwayat_status' => $pesanan->riwayatStatus->map(fn (RiwayatStatusPesanan $riwayat): array => [
-                'status_lama' => $riwayat->status_lama,
-                'status_baru' => $riwayat->status_baru,
-                'label_status' => StatusPesanan::label($riwayat->status_baru),
-                'aktor' => $riwayat->aktor,
-                'catatan' => $riwayat->catatan,
-                'waktu' => $riwayat->created_at?->toIso8601String(),
-            ])->values(),
+            'riwayat_status' => $this->formatRiwayatStatus($pesanan->riwayatStatus),
         ], 'Status pelacakan pesanan berhasil diambil');
     }
 
@@ -231,14 +225,7 @@ class PesananController extends Controller
             'dikirim_at' => $pesanan->dikirim_at?->toIso8601String(),
             'selesai_at' => $pesanan->selesai_at?->toIso8601String(),
             'created_at' => $pesanan->created_at?->toIso8601String(),
-            'riwayat_status' => $pesanan->riwayatStatus->map(fn (RiwayatStatusPesanan $riwayat): array => [
-                'status_lama' => $riwayat->status_lama,
-                'status_baru' => $riwayat->status_baru,
-                'label_status' => StatusPesanan::label($riwayat->status_baru),
-                'aktor' => $riwayat->aktor,
-                'catatan' => $riwayat->catatan,
-                'waktu' => $riwayat->created_at?->toIso8601String(),
-            ])->values(),
+            'riwayat_status' => $this->formatRiwayatStatus($pesanan->riwayatStatus),
         ];
 
         if ($denganDetail) {
@@ -276,5 +263,23 @@ class PesananController extends Controller
         }
 
         return $data;
+    }
+
+    /**
+     * Memformat daftar riwayat perubahan status agar seragam pada rincian dan tracking.
+     *
+     * @param  Collection<int, RiwayatStatusPesanan>  $riwayat
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function formatRiwayatStatus(Collection $riwayat): Collection
+    {
+        return $riwayat->map(fn (RiwayatStatusPesanan $item): array => [
+            'status_lama' => $item->status_lama,
+            'status_baru' => $item->status_baru,
+            'label_status' => StatusPesanan::label($item->status_baru),
+            'aktor' => $item->aktor,
+            'catatan' => $item->catatan,
+            'waktu' => $item->created_at?->toIso8601String(),
+        ])->values();
     }
 }

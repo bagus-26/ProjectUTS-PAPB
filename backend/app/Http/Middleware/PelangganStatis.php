@@ -24,7 +24,7 @@ class PelangganStatis
             || $request->is('api/auth/register')
             || $request->is('api/auth/forgot-password')
             || $request->is('api/auth/reset-password')
-            || ($request->isMethod('GET') && ($request->is('api/ulasan/*/foto') || $request->is('api/ulasan/*/video')))) {
+            || ($request->isMethod('GET') && ($request->is('api/toko') || $request->is('api/ulasan/*/foto') || $request->is('api/ulasan/*/video')))) {
             return $next($request);
         }
 

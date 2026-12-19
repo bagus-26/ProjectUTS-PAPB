@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\ProdukController;
 use App\Http\Controllers\Api\ProfilController;
 use App\Http\Controllers\Api\PromoController;
 use App\Http\Controllers\Api\SupportController;
+use App\Http\Controllers\Api\TokoController;
 use App\Http\Controllers\Api\UlasanController;
 use App\Http\Controllers\Api\XenditCallbackController;
 use Illuminate\Support\Facades\Route;
@@ -53,6 +54,7 @@ Route::delete('/keranjang/{id}', [KeranjangController::class, 'destroy']);
 
 Route::get('/kurir', [KurirController::class, 'index']);
 Route::get('/metode-pembayaran', [MetodePembayaranController::class, 'index']);
+Route::get('/toko', [TokoController::class, 'show']);
 
 Route::post('/checkout', [CheckoutController::class, 'store']);
 Route::post('/orders', [CheckoutController::class, 'store']);
