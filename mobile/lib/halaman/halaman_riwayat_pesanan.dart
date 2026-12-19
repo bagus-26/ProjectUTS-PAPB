@@ -576,16 +576,14 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
               if (selesai) ...[
                 Builder(
                   builder: (_) {
-                    final daftarUlasan = pesanan.items
-                        .map((i) => i.ulasanSaya)
-                        .whereType<dynamic>()
+                    final daftarRating = pesanan.items
+                        .map((i) => i.ulasanSaya?.rating)
+                        .whereType<int>()
                         .toList();
-                    final sudahDiulas = daftarUlasan.isNotEmpty;
+                    final sudahDiulas = daftarRating.isNotEmpty;
                     final rata = sudahDiulas
-                        ? daftarUlasan
-                                  .map((u) => (u.rating as int))
-                                  .reduce((a, b) => a + b) /
-                              daftarUlasan.length
+                        ? daftarRating.reduce((a, b) => a + b) /
+                              daftarRating.length
                         : 0.0;
                     return OutlinedButton.icon(
                       onPressed: () => _bukaUlasanPesanan(pesanan),
