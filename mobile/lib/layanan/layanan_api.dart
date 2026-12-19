@@ -14,6 +14,7 @@ import '../model/metode_pembayaran.dart';
 import '../model/notifikasi.dart';
 import '../model/pembayaran.dart';
 import '../model/pengguna.dart';
+import '../umum/bahasa.dart';
 import '../model/pesanan.dart';
 import '../model/pesan_dukungan.dart';
 import '../model/produk.dart';
@@ -804,6 +805,7 @@ class LayananApi {
         'platform': defaultTargetPlatform == TargetPlatform.iOS
             ? 'ios'
             : 'android',
+        'locale': Bahasa.inggris ? 'en' : 'id',
       },
     );
   }

@@ -559,7 +559,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                     : null,
               ),
               child: Teks(
-                '$kategori ($jumlah)',
+                '${Bahasa.t(kategori)} ($jumlah)',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: terpilih ? FontWeight.w700 : FontWeight.w500,
@@ -599,10 +599,10 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
           child: TampilanKosong(
             judul: 'Menu Tidak Ditemukan',
             pesan: sedangMencari
-                ? 'Tidak ada menu tersedia dengan nama "$_kataKunciCari" pada kategori $_kategoriTerpilih.'
+                ? 'Tidak ada menu tersedia dengan nama "$_kataKunciCari" pada kategori ${Bahasa.t(_kategoriTerpilih)}.'
                 : _kategoriTerpilih == 'Semua'
                     ? 'Belum ada menu yang tersedia saat ini. Silakan cek kembali nanti.'
-                    : 'Belum ada menu $_kategoriTerpilih yang tersedia saat ini.',
+                    : 'Belum ada menu ${Bahasa.t(_kategoriTerpilih)} yang tersedia saat ini.',
             teksAksi: 'Reset Filter',
             saatAksiDitekan: _resetFilter,
           ),

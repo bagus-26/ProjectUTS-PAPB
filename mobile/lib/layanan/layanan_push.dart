@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import '../pengelola/pengelola_notifikasi.dart';
+import '../umum/bahasa.dart';
 import '../umum/navigasi_notifikasi.dart';
 import 'layanan_api.dart';
 import 'layanan_perangkat.dart';
@@ -63,8 +64,10 @@ class LayananPush {
           unawaited(
             LayananPerangkat.tampilkanNotifikasiOs(
               id: notifId,
-              judul: judul != null && judul.isNotEmpty ? judul : 'MakanYuk!',
-              pesan: isi ?? '',
+              judul: judul != null && judul.isNotEmpty
+                  ? Bahasa.t(judul)
+                  : 'MakanYuk!',
+              pesan: Bahasa.t(isi ?? ''),
               data: Map<String, dynamic>.from(pesan.data),
             ),
           );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../layanan/layanan_perangkat.dart';
+import 'bahasa.dart';
 
 /// Kunci ScaffoldMessenger global dipertahankan agar konfigurasi MaterialApp tetap kompatibel.
 final GlobalKey<ScaffoldMessengerState> kunciScaffoldMessenger =
@@ -18,8 +19,8 @@ void tampilkanNotifikasiAtas(
 }) {
   unawaited(
     LayananPerangkat.tampilkanNotifikasiOs(
-      judul: judul,
-      pesan: pesan,
+      judul: Bahasa.t(judul),
+      pesan: Bahasa.t(pesan),
       data: data,
       id: id,
     ),

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_perangkat.dart';
 import '../layanan/sesi_auth.dart';
+import '../umum/bahasa.dart';
 
 /// Status notifikasi bersama antar halaman + sinkronisasi notifikasi OS Android.
 class PengelolaNotifikasi extends ChangeNotifier {
@@ -55,8 +56,8 @@ class PengelolaNotifikasi extends ChangeNotifier {
           unawaited(
             LayananPerangkat.tampilkanNotifikasiOs(
               id: item.id,
-              judul: item.judul,
-              pesan: item.pesan,
+              judul: Bahasa.t(item.judul),
+              pesan: Bahasa.t(item.pesan),
               data: <String, dynamic>{
                 'notifikasi_id': item.id.toString(),
                 'tipe': item.tipe,

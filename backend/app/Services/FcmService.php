@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DeviceToken;
 use App\Models\Notifikasi;
 use App\Models\PengaturanSistem;
+use App\Support\TerjemahanNotifikasi;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -58,7 +59,7 @@ class FcmService
         try {
             $tokens = DeviceToken::query()
                 ->where('pelanggan_id', $pelangganId)
-                ->pluck('token');
+                ->get(['token', 'locale']);
 
             if ($tokens->isEmpty()) {
                 return;
@@ -75,8 +76,18 @@ class FcmService
                 return;
             }
 
-            foreach ($tokens as $token) {
-                $this->kirimSatu((string) $token, $akses, $judul, $pesan, $data);
+            $judulInggris = TerjemahanNotifikasi::judul($judul, 'en');
+            $pesanInggris = TerjemahanNotifikasi::pesan($pesan, 'en');
+
+            foreach ($tokens as $row) {
+                $inggris = (string) ($row->locale ?? 'id') === 'en';
+                $this->kirimSatu(
+                    (string) $row->token,
+                    $akses,
+                    $inggris ? $judulInggris : $judul,
+                    $inggris ? $pesanInggris : $pesan,
+                    $data,
+                );
             }
         } catch (Throwable $exception) {
             Log::warning('Push notification FCM dilewati.', [
@@ -98,7 +109,7 @@ class FcmService
             $query->where('pelanggan_id', $pelangganId);
         }
 
-        $tokens = $query->get(['id', 'pelanggan_id', 'token']);
+        $tokens = $query->get(['id', 'pelanggan_id', 'token', 'locale']);
 
         if ($tokens->isEmpty()) {
             return [
@@ -142,11 +153,15 @@ class FcmService
         $gagal = 0;
 
         foreach ($tokens as $row) {
+            $locale = (string) ($row->locale ?? 'id');
             $sukses = $this->kirimSatu(
                 (string) $row->token,
                 $akses,
-                'Tes Push Notifikasi MakanYuk!',
-                'Koneksi Firebase FCM Android berhasil mengirim notifikasi ke perangkatmu.',
+                TerjemahanNotifikasi::judul('Tes Push Notifikasi MakanYuk!', $locale),
+                TerjemahanNotifikasi::pesan(
+                    'Koneksi Firebase FCM Android berhasil mengirim notifikasi ke perangkatmu.',
+                    $locale,
+                ),
                 ['tipe' => 'umum'],
             );
             if ($sukses) {

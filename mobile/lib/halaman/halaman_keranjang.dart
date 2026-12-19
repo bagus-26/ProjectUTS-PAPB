@@ -244,7 +244,9 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
                       ),
                       const SizedBox(height: 3),
                       Teks(
-                        label == null ? namaPorsi : '$namaPorsi • $label',
+                        label == null
+                            ? namaPorsi
+                            : '${Bahasa.t(namaPorsi)} • ${Bahasa.t(label)}',
                         style: TextStyle(
                           fontSize: 12,
                           color: TemaWarna.teksRedup(context),

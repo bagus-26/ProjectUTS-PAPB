@@ -887,8 +887,10 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                                 item.labelPedas != null)
                               Teks(
                                 [
-                                  if (item.varianNama != null) item.varianNama!,
-                                  if (item.labelPedas != null) item.labelPedas!,
+                                  if (item.varianNama != null)
+                                    Bahasa.t(item.varianNama!),
+                                  if (item.labelPedas != null)
+                                    Bahasa.t(item.labelPedas!),
                                 ].join(' • '),
                                 style: const TextStyle(
                                   fontSize: 11,

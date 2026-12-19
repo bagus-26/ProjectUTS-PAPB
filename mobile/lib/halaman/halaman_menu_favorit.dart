@@ -658,7 +658,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
                           const SizedBox(height: 3),
                           Teks(
                             '${_formatRupiah(harga)} • '
-                            '${tersedia ? 'Tersedia' : 'Habis'}',
+                            '${tersedia ? Bahasa.t('Tersedia') : Bahasa.t('Habis')}',
                             style: TextStyle(
                               fontSize: 12,
                               color: TemaWarna.teksRedup(context),

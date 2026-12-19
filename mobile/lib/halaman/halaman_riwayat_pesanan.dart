@@ -386,7 +386,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
               padding: const EdgeInsets.all(32),
               child: Center(
                 child: Teks(
-                  'Tidak ada pesanan berstatus $_filterTerpilih.',
+                  'Tidak ada pesanan berstatus ${Bahasa.t(_filterTerpilih)}.',
                   style: TextStyle(color: TemaWarna.teksRedup(context)),
                 ),
               ),

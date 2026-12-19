@@ -212,7 +212,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               Expanded(
                 child: Teks(
                   _infoToko != null
-                      ? 'Tim CS membalas pukul ${_infoToko!.rentangJam} (${_infoToko!.labelStatus}). Balasan masuk ke lonceng notifikasi.'
+                      ? 'Tim CS membalas pukul ${_infoToko!.rentangJam} (${Bahasa.t(_infoToko!.labelStatus)}). Balasan masuk ke lonceng notifikasi.'
                       : 'Tim CS membalas pada jam operasional toko. Balasan masuk ke lonceng notifikasi.',
                   style: TextStyle(
                     fontSize: 11.5,

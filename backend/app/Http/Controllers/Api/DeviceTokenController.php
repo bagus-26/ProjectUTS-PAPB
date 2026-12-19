@@ -16,6 +16,7 @@ class DeviceTokenController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string', 'max:255'],
             'platform' => ['nullable', 'string', Rule::in(['android', 'ios', 'web'])],
+            'locale' => ['nullable', 'string', Rule::in(['id', 'en'])],
         ]);
 
         DeviceToken::query()->updateOrCreate(
@@ -23,6 +24,7 @@ class DeviceTokenController extends Controller
             [
                 'pelanggan_id' => $this->pelangganId($request),
                 'platform' => $data['platform'] ?? 'android',
+                'locale' => $data['locale'] ?? 'id',
             ],
         );
 

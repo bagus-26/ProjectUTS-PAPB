@@ -11,6 +11,7 @@ class DeviceToken extends Model
         'pelanggan_id',
         'token',
         'platform',
+        'locale',
     ];
 
     /**

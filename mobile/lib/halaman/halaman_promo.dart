@@ -589,7 +589,7 @@ class _HalamanPromoState extends State<HalamanPromo> {
                 ),
                 const SizedBox(height: 2),
                 Teks(
-                  '${promo?.kode ?? '-'} • ${voucher.labelStatus}',
+                  '${promo?.kode ?? '-'} • ${Bahasa.t(voucher.labelStatus)}',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: TemaWarna.teksRedup(context),

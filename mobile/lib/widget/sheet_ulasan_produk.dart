@@ -951,7 +951,8 @@ class _BannerGalatForm extends StatelessWidget {
               ),
             ),
           ),
-          if (pesan.toLowerCase().contains('kamera'))
+          if (pesan.toLowerCase().contains('kamera') ||
+              pesan.toLowerCase().contains('camera'))
             TextButton(
               onPressed: LayananPerangkat.bukaPengaturanAplikasi,
               child: const Teks('Pengaturan'),

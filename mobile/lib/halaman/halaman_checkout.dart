@@ -1664,11 +1664,11 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
 
   String _keteranganVoucher(VoucherPelanggan voucher, int subtotal) {
     final promo = voucher.promo;
-    if (promo == null) return voucher.labelStatus;
+    if (promo == null) return Bahasa.t(voucher.labelStatus);
 
     final potongan = promo.labelDiskon.isNotEmpty
         ? promo.labelDiskon
-        : promo.labelTipe;
+        : Bahasa.t(promo.labelTipe);
     final kode = promo.kode.isEmpty ? '' : '${promo.kode} • ';
 
     if (!_voucherBolehDipakai(voucher, subtotal)) {
