@@ -24,12 +24,23 @@ class HalamanNotifikasi extends StatefulWidget {
   State<HalamanNotifikasi> createState() => _HalamanNotifikasiState();
 }
 
+enum _KategoriNotifikasi {
+  pesanan('Pesanan & Pembayaran'),
+  reward('Reward'),
+  lainnya('Lainnya');
+
+  const _KategoriNotifikasi(this.label);
+
+  final String label;
+}
+
 class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
   final LayananApi _api = LayananApi();
 
   DaftarNotifikasi _daftar = const DaftarNotifikasi();
   String? _galat;
   bool _memuat = true;
+  _KategoriNotifikasi _kategoriTerpilih = _KategoriNotifikasi.pesanan;
 
   @override
   void initState() {
@@ -91,13 +102,14 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        final labelAksi = notifikasi.pesananId != null
-            ? 'Lihat Detail Pesanan'
-            : switch (notifikasi.tipe) {
-                'support' => 'Buka Chat CS',
-                'poin' => 'Lihat Poin & Promo',
-                _ => null,
-              };
+        final labelAksi = switch (notifikasi.tipe) {
+          'poin' || 'reward' => 'Lihat Poin & Promo',
+          'support' => 'Buka Chat CS',
+          'pesanan' || 'pembayaran' =>
+            notifikasi.pesananId != null ? 'Lihat Detail Pesanan' : null,
+          _ =>
+            notifikasi.pesananId != null ? 'Lihat Detail Pesanan' : null,
+        };
 
         return Container(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
@@ -134,8 +146,8 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
                       ),
                       child: Teks(
                         switch (notifikasi.tipe) {
-                          'pesanan' => 'Info Pesanan',
-                          'poin' => 'Poin Reward',
+                          'pesanan' || 'pembayaran' => 'Info Pesanan',
+                          'poin' || 'reward' => 'Poin Reward',
                           'support' => 'Balasan CS',
                           _ => 'Notifikasi',
                         },
@@ -189,12 +201,11 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
                       onPressed: () {
                         Navigator.of(ctx).pop();
                         if (!mounted) return;
-                        if (notifikasi.pesananId != null) {
+                        if (notifikasi.tipe == 'poin' ||
+                            notifikasi.tipe == 'reward') {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => HalamanDetailPesanan(
-                                pesananId: notifikasi.pesananId!,
-                              ),
+                              builder: (_) => const HalamanPromo(),
                             ),
                           );
                         } else if (notifikasi.tipe == 'support') {
@@ -203,10 +214,12 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
                               builder: (_) => const HalamanBantuan(),
                             ),
                           );
-                        } else if (notifikasi.tipe == 'poin') {
+                        } else if (notifikasi.pesananId != null) {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const HalamanPromo(),
+                              builder: (_) => HalamanDetailPesanan(
+                                pesananId: notifikasi.pesananId!,
+                              ),
                             ),
                           );
                         }
@@ -314,23 +327,167 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
       );
     }
 
-    return RefreshIndicator(
-      color: TemaWarna.cokelatKaramel,
-      onRefresh: () => _muatNotifikasi(tampilkanMemuat: false),
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        itemCount: _daftar.items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, index) => _kartu(_daftar.items[index]),
+    final kategoriAktif = _kategoriTerpilih;
+    final itemsTampil = _daftar.items
+        .where((item) => _kategoriUntuk(item) == kategoriAktif)
+        .toList(growable: false);
+
+    return Column(
+      children: [
+        _pemilihKategori(),
+        Expanded(
+          child: RefreshIndicator(
+            color: TemaWarna.cokelatKaramel,
+            onRefresh: () => _muatNotifikasi(tampilkanMemuat: false),
+            child: itemsTampil.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(24, 48, 24, 28),
+                    children: [_tampilanKosongKategori()],
+                  )
+                : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                    itemCount: itemsTampil.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) =>
+                        _kartu(itemsTampil[index]),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  _KategoriNotifikasi _kategoriUntuk(Notifikasi notifikasi) {
+    final tipe = notifikasi.tipe.toLowerCase();
+    if (tipe == 'poin' || tipe == 'reward') {
+      return _KategoriNotifikasi.reward;
+    }
+    if (tipe == 'pesanan' ||
+        tipe == 'pembayaran' ||
+        notifikasi.pesananId != null) {
+      return _KategoriNotifikasi.pesanan;
+    }
+    return _KategoriNotifikasi.lainnya;
+  }
+
+  Widget _pemilihKategori() {
+    return SizedBox(
+      width: double.infinity,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+        child: Row(
+          children: _KategoriNotifikasi.values.map((kategori) {
+            final aktif = _kategoriTerpilih == kategori;
+            final jumlah = _daftar.items
+                .where((item) => _kategoriUntuk(item) == kategori)
+                .length;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Teks(kategori.label),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$jumlah',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: aktif
+                            ? Colors.white
+                            : TemaWarna.teksRedup(context),
+                      ),
+                    ),
+                  ],
+                ),
+                selected: aktif,
+                onSelected: (_) =>
+                    setState(() => _kategoriTerpilih = kategori),
+                selectedColor: TemaWarna.cokelatUtama,
+                backgroundColor: TemaWarna.latarKartu(context),
+                labelStyle: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: aktif ? Colors.white : TemaWarna.teksIsi(context),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: aktif
+                        ? TemaWarna.cokelatUtama
+                        : TemaWarna.garisBatas(context),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget _tampilanKosongKategori() {
+    final (IconData ikon, String pesan) = switch (_kategoriTerpilih) {
+      _KategoriNotifikasi.pesanan => (
+          Icons.receipt_long_outlined,
+          'Belum ada notifikasi pesanan atau pembayaran.',
+        ),
+      _KategoriNotifikasi.reward => (
+          Icons.stars_rounded,
+          'Belum ada notifikasi reward.',
+        ),
+      _KategoriNotifikasi.lainnya => (
+          Icons.notifications_none_rounded,
+          'Belum ada notifikasi lainnya.',
+        ),
+    };
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: TemaWarna.latarAksenLembut(context),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                ikon,
+                size: 34,
+                color: TemaWarna.aksenHarga(context),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Teks(
+              pesan,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: TemaWarna.teksRedup(context),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _kartu(Notifikasi notifikasi) {
     final (IconData ikon, Color warna) = switch (notifikasi.tipe) {
-      'poin' => (Icons.stars_rounded, TemaWarna.kuningBintang),
+      'poin' || 'reward' => (Icons.stars_rounded, TemaWarna.kuningBintang),
       'support' => (Icons.support_agent_rounded, TemaWarna.cokelatKaramel),
-      'pesanan' => (Icons.receipt_long_rounded, TemaWarna.cokelatUtama),
+      'pesanan' || 'pembayaran' => (
+          Icons.receipt_long_rounded,
+          TemaWarna.cokelatUtama,
+        ),
       _ => (Icons.notifications_rounded, TemaWarna.cokelatKaramel),
     };
 

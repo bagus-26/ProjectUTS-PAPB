@@ -125,17 +125,6 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
     );
   }
 
-  Future<void> _simpanQrDariHalaman() async {
-    if (_sedangMenyimpanQr) return;
-    _mulaiMenyimpanQr();
-
-    try {
-      await _controller.runJavaScript(_skripCariQr);
-    } catch (_) {
-      _selesaiMenyimpanQr('QR tidak dapat diambil dari halaman pembayaran.');
-    }
-  }
-
   Future<void> _tanganiUnduhanUrl(String url) async {
     if (url.startsWith('data:')) {
       final payload = _uraikanDataUrl(url);
@@ -320,141 +309,6 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
     });
   }
 
-  static const String _skripCariQr =
-      '''
-    (async () => {
-      const kirim = (objek) => {
-        try {
-          window.$_namaKanalJs.postMessage(JSON.stringify(objek));
-        } catch (_) {}
-      };
-
-      try {
-        const dokumen = [document];
-        document.querySelectorAll('iframe').forEach((bingkai) => {
-          try {
-            if (bingkai.contentDocument) dokumen.push(bingkai.contentDocument);
-          } catch (_) {}
-        });
-
-        const tambahKandidat = (el, sumberCadangan) => {
-          const kotak = el.getBoundingClientRect();
-          if (kotak.width < 90 || kotak.height < 90) return;
-          const rasio = kotak.width / kotak.height;
-          if (rasio < 0.6 || rasio > 1.65) return;
-
-          const gaya = window.getComputedStyle(el);
-          if (gaya.visibility === 'hidden' || gaya.display === 'none') return;
-
-          const teks = [
-            el.getAttribute('alt') || '',
-            el.getAttribute('src') || '',
-            el.getAttribute('aria-label') || '',
-            el.getAttribute('role') || '',
-            el.id || '',
-            String(el.className || ''),
-            sumberCadangan || '',
-          ].join(' ').toLowerCase();
-
-          let skor = kotak.width * kotak.height;
-          if (teks.includes('qr')) skor *= 6;
-          if (el.tagName.toLowerCase() === 'canvas') skor *= 1.5;
-          kandidat.push({ el, skor, sumber: sumberCadangan || null });
-        };
-
-        const kandidat = [];
-        for (const doc of dokumen) {
-          doc.querySelectorAll('img, canvas, svg').forEach((el) => {
-            tambahKandidat(el, null);
-          });
-          doc.querySelectorAll('div, figure, span, a, button').forEach((el) => {
-            const latar = window.getComputedStyle(el).backgroundImage;
-            if (!latar || latar === 'none' || !latar.includes('url(')) return;
-            const cocokUrl = latar.match(/url\\(["']?([^"')]+)["']?\\)/);
-            if (cocokUrl && cocokUrl[1]) tambahKandidat(el, cocokUrl[1]);
-          });
-        }
-
-        kandidat.sort((a, b) => b.skor - a.skor);
-        if (kandidat.length === 0) {
-          kirim({ galat: 'QR tidak ditemukan di halaman ini.' });
-          return;
-        }
-
-        const terpilih = kandidat[0];
-        const el = terpilih.el;
-        const tag = el.tagName.toLowerCase();
-
-        if (tag === 'canvas') {
-          const dataUrl = el.toDataURL('image/png');
-          kirim({ data: dataUrl.split(',')[1], mime: 'image/png' });
-          return;
-        }
-
-        if (tag === 'svg') {
-          const svgTeks = new XMLSerializer().serializeToString(el);
-          const svgUrl = 'data:image/svg+xml;base64,' +
-            btoa(unescape(encodeURIComponent(svgTeks)));
-          const gambar = new Image();
-          await new Promise((selesai, gagal) => {
-            gambar.onload = selesai;
-            gambar.onerror = gagal;
-            gambar.src = svgUrl;
-          });
-          const ukuran = Math.max(el.getBoundingClientRect().width, 512);
-          const kanvas = document.createElement('canvas');
-          kanvas.width = ukuran;
-          kanvas.height = ukuran;
-          kanvas.getContext('2d').drawImage(gambar, 0, 0, ukuran, ukuran);
-          kirim({
-            data: kanvas.toDataURL('image/png').split(',')[1],
-            mime: 'image/png',
-          });
-          return;
-        }
-
-        const sumber = terpilih.sumber || el.currentSrc || el.src || '';
-        if (sumber.startsWith('data:')) {
-          const cocok = sumber.match(/^data:([^;,]+)?(?:;base64)?,(.*)\$/s);
-          if (cocok && sumber.includes(';base64')) {
-            kirim({ data: cocok[2], mime: cocok[1] || 'image/png' });
-            return;
-          }
-        }
-
-        if (!sumber) {
-          kirim({ galat: 'Gambar QR tidak memiliki sumber yang dapat diunduh.' });
-          return;
-        }
-
-        try {
-          const respon = await fetch(sumber);
-          const blob = await respon.blob();
-          const pembaca = new FileReader();
-          pembaca.onloadend = () => {
-            const hasil = String(pembaca.result || '');
-            const koma = hasil.indexOf(',');
-            if (koma < 0) {
-              kirim({ galat: 'Gambar QR tidak dapat dibaca.' });
-              return;
-            }
-            kirim({
-              data: hasil.substring(koma + 1),
-              mime: blob.type || 'image/png',
-            });
-          };
-          pembaca.onerror = () =>
-            kirim({ galat: 'Gambar QR tidak dapat dibaca.' });
-          pembaca.readAsDataURL(blob);
-        } catch (_) {
-          kirim({ url: sumber });
-        }
-      } catch (e) {
-        kirim({ galat: String(e) });
-      }
-    })();
-  ''';
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -472,24 +326,6 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
           ),
         ),
         centerTitle: true,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: IconButton(
-              tooltip: Bahasa.t('Simpan QR ke galeri'),
-              onPressed: _galat || _sedangMenyimpanQr
-                  ? null
-                  : _simpanQrDariHalaman,
-              icon: _sedangMenyimpanQr
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.download_rounded),
-            ),
-          ),
-        ],
       ),
       body: _galat ? _bangunGalat() : _bangunWebView(),
     );
