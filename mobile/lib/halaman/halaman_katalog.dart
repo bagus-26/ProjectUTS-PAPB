@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/sesi_auth.dart';
+import '../model/info_toko.dart';
 import '../model/produk.dart';
 import '../pengelola/pengelola_auth.dart';
 import '../pengelola/pengelola_keranjang.dart';
@@ -49,7 +50,8 @@ class HalamanKatalog extends StatefulWidget {
   State<HalamanKatalog> createState() => _HalamanKatalogState();
 }
 
-class _HalamanKatalogState extends State<HalamanKatalog> {
+class _HalamanKatalogState extends State<HalamanKatalog>
+    with WidgetsBindingObserver {
   static const List<({String nama, IconData ikon})> _kategoriHome = [
     (nama: 'Semua', ikon: Icons.local_cafe_outlined),
     (nama: 'Minuman', ikon: Icons.local_drink_outlined),
@@ -73,6 +75,11 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   // Data ringkas pengguna untuk top bar personal
   String _namaPengguna = 'Pelanggan';
 
+  // Status operasional toko dari panel Admin (`GET /api/toko`).
+  InfoToko? _infoToko;
+  Timer? _timerStatusToko;
+  bool _sedangMemuatStatusToko = false;
+
   /// Floating bar keranjang hanya tampil sementara setelah item ditambahkan,
   /// lalu hilang otomatis setelah 7 detik.
   bool _tampilkanBarKeranjang = false;
@@ -81,8 +88,10 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _muatDataProduk();
     _muatProfilRingkas();
+    _mulaiPemantauanStatusToko();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _muatStatusKeranjang();
@@ -92,10 +101,57 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timerStatusToko?.cancel();
     _debounceCari?.cancel();
     _timerBarKeranjang?.cancel();
     _bannerSpesialController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _mulaiPemantauanStatusToko();
+    } else {
+      _timerStatusToko?.cancel();
+      _timerStatusToko = null;
+    }
+  }
+
+  /// Memantau buka/tutup toko secara berkala agar lencana di top bar tetap
+  /// selaras dengan jam operasional dan penutupan manual dari panel Admin.
+  void _mulaiPemantauanStatusToko() {
+    _timerStatusToko?.cancel();
+    unawaited(_muatStatusToko());
+    _timerStatusToko = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted) return;
+      unawaited(_muatStatusToko());
+    });
+  }
+
+  Future<void> _muatStatusToko() async {
+    if (_sedangMemuatStatusToko) return;
+    _sedangMemuatStatusToko = true;
+
+    try {
+      final info = await _layanan.ambilInfoToko();
+      if (!mounted) return;
+
+      final lama = _infoToko;
+      if (lama == null ||
+          lama.buka != info.buka ||
+          lama.tutupManual != info.tutupManual ||
+          lama.jamBuka != info.jamBuka ||
+          lama.jamTutup != info.jamTutup ||
+          lama.pesan != info.pesan) {
+        setState(() => _infoToko = info);
+      }
+    } catch (_) {
+      // Pertahankan status terakhir agar lencana tidak berkedip saat offline.
+    } finally {
+      _sedangMemuatStatusToko = false;
+    }
   }
 
   /// Menampilkan floating cart bar selama 7 detik sejak item ditambahkan.
@@ -350,6 +406,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   _muatDataProduk(tampilkanMemuat: false),
                   _muatStatusKeranjang(),
                   _muatProfilRingkas(),
+                  _muatStatusToko(),
                   context.read<PengelolaNotifikasi>().segarkan(),
                 ]);
               },
@@ -411,7 +468,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
       children: [
         _bangunAvatarPengguna(auth, namaTampilan),
         const SizedBox(width: 10),
-        // Label nama pengguna bersifat statis: tidak bisa diketuk.
+        // Identitas pengguna dengan status buka/tutup toko di sisi kanan.
         Expanded(
           child: Container(
             height: 42,
@@ -421,18 +478,31 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: TemaWarna.garisBatas(context)),
             ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Teks(
-                namaTampilan,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: TemaWarna.teksIsi(context),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Teks(
+                    namaTampilan,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: TemaWarna.teksIsi(context),
+                    ),
+                  ),
                 ),
-              ),
+                if (_infoToko != null) ...[
+                  const SizedBox(width: 10),
+                  Container(
+                    width: 1,
+                    height: 14,
+                    color: TemaWarna.garisBatas(context),
+                  ),
+                  const SizedBox(width: 10),
+                  _bangunStatusToko(_infoToko!),
+                ],
+              ],
             ),
           ),
         ),
@@ -441,6 +511,37 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
         const SizedBox(width: 8),
         _bangunTombolKeranjang(),
       ],
+    );
+  }
+
+  Widget _bangunStatusToko(InfoToko info) {
+    final gelap = TemaWarna.isGelap(context);
+    final warna = info.buka
+        ? (gelap ? const Color(0xFF81C784) : TemaWarna.hijauBuka)
+        : (gelap ? const Color(0xFFEF9A9A) : TemaWarna.merahHabis);
+
+    return Semantics(
+      label: '${Bahasa.t('Status Toko')}: ${Bahasa.t(info.labelStatus)}',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Teks(
+            Bahasa.statusToko(info.buka),
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1,
+              fontWeight: FontWeight.w600,
+              color: warna,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
