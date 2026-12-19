@@ -227,6 +227,9 @@
                                         <img src="{{ $ulasan->foto_url }}" alt="Foto ulasan" style="width: 64px; height: 64px; object-fit: cover; border-radius: 10px;">
                                     </a>
                                 @endif
+                                @if ($ulasan->video_url)
+                                    <video src="{{ $ulasan->video_url }}" controls preload="metadata" style="width: 120px; height: 64px; border-radius: 10px; background: #000;"></video>
+                                @endif
                                 <div>
                                     <div style="font-weight: 700;">{{ $ulasan->produk?->nama ?? 'Menu #'.$ulasan->produk_id }} · <span class="badge badge-warning">{{ $ulasan->rating }} ★</span></div>
                                     <div class="cell-sub">{{ $ulasan->komentar ?: 'Tanpa komentar teks.' }}</div>

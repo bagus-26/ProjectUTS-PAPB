@@ -832,7 +832,7 @@ class LayananApi {
     return _peta(data);
   }
 
-  /// `POST /api/produk/{id}/ulasan` — mengirim rating, ulasan, dan foto kamera/galeri.
+  /// `POST /api/produk/{id}/ulasan` — mengirim rating, ulasan, foto, dan/atau video.
   Future<Map<String, dynamic>> kirimUlasanProduk({
     required int produkId,
     required int rating,
@@ -840,23 +840,39 @@ class LayananApi {
     int? pesananId,
     String? fotoPath,
     bool hapusFoto = false,
+    String? videoPath,
+    bool hapusVideo = false,
   }) async {
     final cleanFoto = fotoPath?.trim();
-    if (cleanFoto != null && cleanFoto.isNotEmpty) {
-      final form = FormData.fromMap({
+    final cleanVideo = videoPath?.trim();
+    final adaFoto = cleanFoto != null && cleanFoto.isNotEmpty;
+    final adaVideo = cleanVideo != null && cleanVideo.isNotEmpty;
+
+    if (adaFoto || adaVideo) {
+      final map = <String, dynamic>{
         'rating': rating,
         if (komentar != null && komentar.trim().isNotEmpty)
           'komentar': komentar.trim(),
         'pesanan_id': ?pesananId,
-        'foto': await MultipartFile.fromFile(
+        if (hapusFoto) 'hapus_foto': 1,
+        if (hapusVideo) 'hapus_video': 1,
+      };
+      if (adaFoto) {
+        map['foto'] = await MultipartFile.fromFile(
           cleanFoto,
           filename: cleanFoto.split(Platform.pathSeparator).last,
-        ),
-      });
+        );
+      }
+      if (adaVideo) {
+        map['video'] = await MultipartFile.fromFile(
+          cleanVideo,
+          filename: cleanVideo.split(Platform.pathSeparator).last,
+        );
+      }
       final data = await kirim(
         'POST',
         '/produk/$produkId/ulasan',
-        body: form,
+        body: FormData.fromMap(map),
       );
       return _peta(data);
     }
@@ -870,6 +886,7 @@ class LayananApi {
           'komentar': komentar.trim(),
         'pesanan_id': ?pesananId,
         if (hapusFoto) 'hapus_foto': true,
+        if (hapusVideo) 'hapus_video': true,
       },
     );
     return _peta(data);

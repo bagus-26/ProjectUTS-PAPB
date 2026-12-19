@@ -14,6 +14,7 @@ import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
 import '../widget/gambar_menu.dart';
+import '../widget/sheet_ulasan_produk.dart';
 import 'halaman_detail_pesanan.dart';
 import 'halaman_utama.dart';
 import '../umum/bahasa.dart';
@@ -148,6 +149,47 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
       // Abaikan galat pemuatan halaman tambahan; pengguna bisa mencoba lagi.
     } finally {
       if (mounted) setState(() => _memuatLagi = false);
+    }
+  }
+
+  Future<void> _bukaUlasanPesanan(Pesanan pesanan) async {
+    Pesanan target = pesanan;
+    if (target.items.isEmpty) {
+      try {
+        target = await _layanan.ambilRincianPesanan(pesanan.id);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Teks('Gagal memuat rincian menu untuk diulas.'),
+          ),
+        );
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    if (!target.items.any((i) => i.produkId != null)) {
+      _bukaDetailPesanan(target);
+      return;
+    }
+
+    final berhasil = await tampilkanSheetUlasanPesanan(
+      context: context,
+      pesananId: target.id,
+      items: target.items,
+    );
+
+    if (berhasil == true && mounted) {
+      await _muatRiwayatSenyap();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Teks('Terima kasih! Ulasan, foto/video berhasil disimpan.'),
+          ),
+        );
     }
   }
 
@@ -532,28 +574,49 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (selesai) ...[
-                OutlinedButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context)
-                      ..clearSnackBars()
-                      ..showSnackBar(
-                        const SnackBar(
-                          content: Teks('Terima kasih atas ulasanmu!'),
+                Builder(
+                  builder: (_) {
+                    final daftarUlasan = pesanan.items
+                        .map((i) => i.ulasanSaya)
+                        .whereType<dynamic>()
+                        .toList();
+                    final sudahDiulas = daftarUlasan.isNotEmpty;
+                    final rata = sudahDiulas
+                        ? daftarUlasan
+                                  .map((u) => (u.rating as int))
+                                  .reduce((a, b) => a + b) /
+                              daftarUlasan.length
+                        : 0.0;
+                    return OutlinedButton.icon(
+                      onPressed: () => _bukaUlasanPesanan(pesanan),
+                      icon: Icon(
+                        sudahDiulas
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 16,
+                        color: sudahDiulas ? Colors.amber.shade700 : null,
+                      ),
+                      label: Teks(
+                        sudahDiulas
+                            ? 'Sudah Diulas (${rata.toStringAsFixed(1)})'
+                            : 'Beri Ulasan',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: sudahDiulas
+                            ? TemaWarna.aksenHarga(context)
+                            : TemaWarna.teksIsi(context),
+                        side: BorderSide(
+                          color: sudahDiulas
+                              ? TemaWarna.aksenHarga(context)
+                              : TemaWarna.garisBatas(context),
                         ),
-                      );
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    );
                   },
-                  icon: const Icon(Icons.star_outline_rounded, size: 16),
-                  label: const Teks(
-                    'Beri Ulasan',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: TemaWarna.teksIsi(context),
-                    side: BorderSide(color: TemaWarna.garisBatas(context)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
                 ),
                 const SizedBox(width: 8),
               ],

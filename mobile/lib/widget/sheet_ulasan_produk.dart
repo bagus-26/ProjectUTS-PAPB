@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
@@ -53,6 +54,33 @@ Future<void> tampilkanPratinjauFotoUlasan(
   );
 }
 
+/// Membuka video ulasan di pemutar video / browser perangkat.
+Future<void> bukaVideoUlasan(BuildContext context, String videoUrl) async {
+  final uri = Uri.tryParse(videoUrl);
+  if (uri == null) return;
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Teks('Video ulasan tidak dapat dibuka.')),
+    );
+  }
+}
+
+String _namaBerkas(String path) => path.split(Platform.pathSeparator).last;
+
+String _labelUkuranFile(String path) {
+  try {
+    final bytes = File(path).lengthSync();
+    final mb = bytes / (1024 * 1024);
+    if (mb >= 1) return '${mb.toStringAsFixed(1)} MB';
+    return '${(bytes / 1024).toStringAsFixed(0)} KB';
+  } catch (_) {
+    return '';
+  }
+}
+
 String _labelBintang(int rating) => switch (rating) {
   1 => 'Kurang memuaskan',
   2 => 'Biasa saja',
@@ -62,7 +90,7 @@ String _labelBintang(int rating) => switch (rating) {
 };
 
 /// Sheet ulasan satu menu lengkap dengan rating bintang 1-5, komentar,
-/// tombol Buka Kamera (dengan permintaan izin akses kamera), dan pilih galeri.
+/// foto (kamera/galeri), dan video (rekam kamera/galeri).
 Future<bool?> tampilkanSheetUlasanProduk({
   required BuildContext context,
   required int produkId,
@@ -71,12 +99,15 @@ Future<bool?> tampilkanSheetUlasanProduk({
   int ratingAwal = 5,
   String? komentarAwal,
   String? fotoUrlAwal,
+  String? videoUrlAwal,
 }) async {
   final layanan = LayananApi();
   final komentarController = TextEditingController(text: komentarAwal ?? '');
   int ratingDipilih = ratingAwal.clamp(1, 5);
   String? fotoLokalPath;
   bool hapusFotoLama = false;
+  String? videoLokalPath;
+  bool hapusVideoLama = false;
   bool sedangKirim = false;
   String? galatForm;
 
@@ -114,7 +145,47 @@ Future<bool?> tampilkanSheetUlasanProduk({
           } catch (_) {
             if (!ctx.mounted) return;
             perbarui(() {
-              galatForm = 'Kamera atau galeri tidak dapat diakses di perangkat ini.';
+              galatForm =
+                  'Kamera atau galeri tidak dapat diakses di perangkat ini.';
+            });
+          }
+        }
+
+        Future<void> pilihVideo(ImageSource sumber) async {
+          if (sedangKirim) return;
+          if (sumber == ImageSource.camera) {
+            final diizinkan = await LayananPerangkat.mintaIzinKamera();
+            if (!diizinkan) {
+              perbarui(() {
+                galatForm =
+                    'Izin kamera ditolak. Aktifkan izin kamera agar bisa merekam video makanan.';
+              });
+              return;
+            }
+          }
+          try {
+            final file = await ImagePicker().pickVideo(
+              source: sumber,
+              maxDuration: const Duration(seconds: 30),
+            );
+            if (file == null || !ctx.mounted) return;
+            final ukuran = await file.length();
+            if (ukuran > 10 * 1024 * 1024) {
+              perbarui(() {
+                galatForm = 'Ukuran video maksimal 10 MB (durasi disarankan ≤ 15 detik).';
+              });
+              return;
+            }
+            perbarui(() {
+              videoLokalPath = file.path;
+              hapusVideoLama = false;
+              galatForm = null;
+            });
+          } catch (_) {
+            if (!ctx.mounted) return;
+            perbarui(() {
+              galatForm =
+                  'Kamera video atau galeri tidak dapat diakses di perangkat ini.';
             });
           }
         }
@@ -124,6 +195,11 @@ Future<bool?> tampilkanSheetUlasanProduk({
             fotoLokalPath == null &&
             fotoUrlAwal != null &&
             fotoUrlAwal.isNotEmpty;
+        final tampilVideoLama =
+            !hapusVideoLama &&
+            videoLokalPath == null &&
+            videoUrlAwal != null &&
+            videoUrlAwal.isNotEmpty;
 
         return Padding(
           padding: EdgeInsets.only(
@@ -204,7 +280,7 @@ Future<bool?> tampilkanSheetUlasanProduk({
                   ),
                   const SizedBox(height: 10),
                   Teks(
-                    'Foto Makanan (Kamera / Galeri)',
+                    'Foto & Video Makanan (Maks. 5 MB / 10 MB)',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -220,17 +296,59 @@ Future<bool?> tampilkanSheetUlasanProduk({
                               ? null
                               : () => pilihFoto(ImageSource.camera),
                           icon: const Icon(Icons.camera_alt_rounded, size: 18),
-                          label: const Teks('Buka Kamera'),
+                          label: const Teks(
+                            'Foto Kamera',
+                            style: TextStyle(fontSize: 12),
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: sedangKirim
                               ? null
                               : () => pilihFoto(ImageSource.gallery),
-                          icon: const Icon(Icons.photo_library_rounded, size: 18),
-                          label: const Teks('Galeri'),
+                          icon: const Icon(
+                            Icons.photo_library_rounded,
+                            size: 18,
+                          ),
+                          label: const Teks(
+                            'Foto Galeri',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: sedangKirim
+                              ? null
+                              : () => pilihVideo(ImageSource.camera),
+                          icon: const Icon(Icons.videocam_rounded, size: 18),
+                          label: const Teks(
+                            'Rekam Video',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: sedangKirim
+                              ? null
+                              : () => pilihVideo(ImageSource.gallery),
+                          icon: const Icon(
+                            Icons.video_library_rounded,
+                            size: 18,
+                          ),
+                          label: const Teks(
+                            'Video Galeri',
+                            style: TextStyle(fontSize: 12),
+                          ),
                         ),
                       ),
                     ],
@@ -276,6 +394,76 @@ Future<bool?> tampilkanSheetUlasanProduk({
                           ),
                         ),
                       ],
+                    ),
+                  ],
+                  if (videoLokalPath != null || tampilVideoLama) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: TemaWarna.latarInput(ctx),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: TemaWarna.garisBatas(ctx)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.videocam_rounded,
+                            color: TemaWarna.aksenUtama(ctx),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Teks(
+                                  videoLokalPath != null
+                                      ? _namaBerkas(videoLokalPath!)
+                                      : 'Video ulasan tersimpan',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: TemaWarna.teksIsi(ctx),
+                                  ),
+                                ),
+                                if (videoLokalPath != null)
+                                  Teks(
+                                    _labelUkuranFile(videoLokalPath!),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: TemaWarna.teksRedup(ctx),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (tampilVideoLama)
+                            IconButton(
+                              tooltip: Bahasa.t('Putar video'),
+                              onPressed: () =>
+                                  bukaVideoUlasan(ctx, videoUrlAwal),
+                              icon: const Icon(Icons.play_circle_fill_rounded),
+                            ),
+                          IconButton(
+                            tooltip: Bahasa.t('Hapus video'),
+                            onPressed: sedangKirim
+                                ? null
+                                : () => perbarui(() {
+                                    videoLokalPath = null;
+                                    hapusVideoLama = true;
+                                  }),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: TemaWarna.merahHabis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                   if (galatForm != null) ...[
@@ -333,6 +521,8 @@ Future<bool?> tampilkanSheetUlasanProduk({
                                   pesananId: pesananId,
                                   fotoPath: fotoLokalPath,
                                   hapusFoto: hapusFotoLama,
+                                  videoPath: videoLokalPath,
+                                  hapusVideo: hapusVideoLama,
                                 );
                                 if (ctx.mounted) Navigator.of(ctx).pop(true);
                               } on GalatApi catch (g) {
@@ -372,11 +562,14 @@ class _DraftUlasanItem {
   int rating;
   String? fotoLokalPath;
   bool hapusFotoLama;
+  String? videoLokalPath;
+  bool hapusVideoLama;
 
   _DraftUlasanItem(this.item)
     : rating = (item.ulasanSaya?.rating ?? 5).clamp(1, 5),
       controller = TextEditingController(text: item.ulasanSaya?.komentar ?? ''),
-      hapusFotoLama = false;
+      hapusFotoLama = false,
+      hapusVideoLama = false;
 
   void dispose() => controller.dispose();
 }
@@ -437,6 +630,47 @@ Future<bool?> tampilkanSheetUlasanPesanan({
           }
         }
 
+        Future<void> pilihVideoDraft(
+          _DraftUlasanItem draft,
+          ImageSource sumber,
+        ) async {
+          if (sedangKirim) return;
+          if (sumber == ImageSource.camera) {
+            final izin = await LayananPerangkat.mintaIzinKamera();
+            if (!izin) {
+              perbarui(() {
+                galatForm =
+                    'Izin kamera ditolak. Berikan izin kamera agar bisa merekam video makanan.';
+              });
+              return;
+            }
+          }
+          try {
+            final file = await ImagePicker().pickVideo(
+              source: sumber,
+              maxDuration: const Duration(seconds: 30),
+            );
+            if (file == null || !ctx.mounted) return;
+            final ukuran = await file.length();
+            if (ukuran > 10 * 1024 * 1024) {
+              perbarui(() {
+                galatForm = 'Ukuran video maksimal 10 MB.';
+              });
+              return;
+            }
+            perbarui(() {
+              draft.videoLokalPath = file.path;
+              draft.hapusVideoLama = false;
+              galatForm = null;
+            });
+          } catch (_) {
+            if (!ctx.mounted) return;
+            perbarui(() {
+              galatForm = 'Kamera video atau galeri gagal dibuka.';
+            });
+          }
+        }
+
         return Padding(
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(ctx).viewInsets.bottom,
@@ -477,7 +711,7 @@ Future<bool?> tampilkanSheetUlasanPesanan({
                 ),
                 const SizedBox(height: 2),
                 Teks(
-                  'Beri bintang 1-5, ulasan, dan foto makanan yang sudah diterima.',
+                  'Beri bintang 1-5, ulasan, foto, atau video makanan yang sudah diterima.',
                   style: TextStyle(
                     fontSize: 12.5,
                     color: TemaWarna.teksRedup(ctx),
@@ -492,11 +726,17 @@ Future<bool?> tampilkanSheetUlasanPesanan({
                     itemBuilder: (_, idx) {
                       final draft = drafts[idx];
                       final urlLama = draft.item.ulasanSaya?.fotoUrl;
+                      final urlVideoLama = draft.item.ulasanSaya?.videoUrl;
                       final tampilLama =
                           !draft.hapusFotoLama &&
                           draft.fotoLokalPath == null &&
                           urlLama != null &&
                           urlLama.isNotEmpty;
+                      final tampilVideoLama =
+                          !draft.hapusVideoLama &&
+                          draft.videoLokalPath == null &&
+                          urlVideoLama != null &&
+                          urlVideoLama.isNotEmpty;
 
                       return Container(
                         padding: const EdgeInsets.all(12),
@@ -552,7 +792,9 @@ Future<bool?> tampilkanSheetUlasanPesanan({
                               ),
                             ),
                             const SizedBox(height: 6),
-                            Row(
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
                               children: [
                                 OutlinedButton.icon(
                                   onPressed: sedangKirim
@@ -566,11 +808,10 @@ Future<bool?> tampilkanSheetUlasanPesanan({
                                     size: 16,
                                   ),
                                   label: const Teks(
-                                    'Kamera',
+                                    'Foto',
                                     style: TextStyle(fontSize: 12),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
                                 OutlinedButton.icon(
                                   onPressed: sedangKirim
                                       ? null
@@ -584,6 +825,38 @@ Future<bool?> tampilkanSheetUlasanPesanan({
                                   ),
                                   label: const Teks(
                                     'Galeri',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: sedangKirim
+                                      ? null
+                                      : () => pilihVideoDraft(
+                                          draft,
+                                          ImageSource.camera,
+                                        ),
+                                  icon: const Icon(
+                                    Icons.videocam_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Teks(
+                                    'Rekam Video',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: sedangKirim
+                                      ? null
+                                      : () => pilihVideoDraft(
+                                          draft,
+                                          ImageSource.gallery,
+                                        ),
+                                  icon: const Icon(
+                                    Icons.video_library_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Teks(
+                                    'Video',
                                     style: TextStyle(fontSize: 12),
                                   ),
                                 ),
@@ -627,6 +900,73 @@ Future<bool?> tampilkanSheetUlasanPesanan({
                                     ),
                                   ),
                                 ],
+                              ),
+                            ],
+                            if (draft.videoLokalPath != null ||
+                                tampilVideoLama) ...[
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: TemaWarna.latarKartu(ctx),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: TemaWarna.garisBatas(ctx),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.videocam_rounded,
+                                      size: 18,
+                                      color: TemaWarna.aksenUtama(ctx),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Teks(
+                                        draft.videoLokalPath != null
+                                            ? '${_namaBerkas(draft.videoLokalPath!)} (${_labelUkuranFile(draft.videoLokalPath!)})'
+                                            : 'Video ulasan tersimpan',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: TemaWarna.teksIsi(ctx),
+                                        ),
+                                      ),
+                                    ),
+                                    if (tampilVideoLama)
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => bukaVideoUlasan(
+                                          ctx,
+                                          urlVideoLama,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.play_circle_fill_rounded,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: sedangKirim
+                                          ? null
+                                          : () => perbarui(() {
+                                              draft.videoLokalPath = null;
+                                              draft.hapusVideoLama = true;
+                                            }),
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 16,
+                                        color: TemaWarna.merahHabis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ],
@@ -673,6 +1013,8 @@ Future<bool?> tampilkanSheetUlasanPesanan({
                                   pesananId: pesananId,
                                   fotoPath: draft.fotoLokalPath,
                                   hapusFoto: draft.hapusFotoLama,
+                                  videoPath: draft.videoLokalPath,
+                                  hapusVideo: draft.hapusVideoLama,
                                 );
                               }
                               if (ctx.mounted) Navigator.of(ctx).pop(true);

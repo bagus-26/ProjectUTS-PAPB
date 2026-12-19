@@ -710,6 +710,8 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
                         final nama =
                             item['pelanggan_nama']?.toString() ?? 'Pelanggan';
                         final fotoUrl = item['foto_url']?.toString().trim() ?? '';
+                        final videoUrl =
+                            item['video_url']?.toString().trim() ?? '';
                         return Container(
                           width: double.infinity,
                           margin: const EdgeInsets.only(bottom: 10),
@@ -777,6 +779,21 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
                                           const SizedBox.shrink(),
                                     ),
                                   ),
+                                ),
+                              ],
+                              if (videoUrl.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                ActionChip(
+                                  avatar: const Icon(
+                                    Icons.play_circle_fill_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Teks(
+                                    'Putar Video Ulasan',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                  onPressed: () =>
+                                      bukaVideoUlasan(context, videoUrl),
                                 ),
                               ],
                             ],

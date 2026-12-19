@@ -251,4 +251,78 @@ class ProdukPesananFiturTest extends TestCase
             ->assertOk()
             ->assertJsonCount(0, 'data');
     }
+
+    public function test_ulasan_foto_dan_video_tersimpan_dan_tampil_pada_daftar_pesanan(): void
+    {
+        $pelanggan = $this->buatPelanggan();
+        $headers = ['Authorization' => 'Bearer token-fitur-1'];
+
+        $kurir = Kurir::query()->create([
+            'nama' => 'Kurir Kampus',
+            'wilayah' => 'Sukun',
+            'tarif' => 5000,
+            'aktif' => true,
+        ]);
+        $metode = MetodePembayaran::query()->create([
+            'kode' => 'xendit_qris',
+            'nama' => 'QRIS',
+            'aktif' => true,
+        ]);
+        $produk = Produk::query()->create([
+            'nama' => 'Mie Goreng Spesial',
+            'harga' => 18000,
+            'kategori' => 'Makanan',
+            'stok' => 10,
+            'tersedia' => true,
+        ]);
+        $pesanan = Pesanan::query()->create([
+            'nomor_pesanan' => 'MY-20261219-0099',
+            'kunci_idempoten' => (string) Str::uuid(),
+            'pelanggan_id' => $pelanggan->id,
+            'kurir_id' => $kurir->id,
+            'metode_pembayaran_id' => $metode->id,
+            'nama_penerima' => 'Rina',
+            'alamat_penerima' => 'Jl. Sukun No. 1',
+            'subtotal' => 18000,
+            'ongkos_kirim' => 5000,
+            'total' => 23000,
+            'status' => 'selesai',
+        ]);
+        $pesanan->detail()->create([
+            'produk_id' => $produk->id,
+            'nama_produk' => $produk->nama,
+            'harga_dasar' => 18000,
+            'tambahan_harga' => 0,
+            'harga_satuan' => 18000,
+            'jumlah' => 1,
+            'subtotal' => 18000,
+        ]);
+
+        $pngBytes = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        $mp4Bytes = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom";
+
+        $res = $this->post('/api/produk/'.$produk->id.'/ulasan', [
+            'rating' => 5,
+            'komentar' => 'Mantap banget dengan foto dan video!',
+            'pesanan_id' => $pesanan->id,
+            'foto' => UploadedFile::fake()->createWithContent('makan.png', $pngBytes),
+            'video' => UploadedFile::fake()->createWithContent('review.mp4', $mp4Bytes),
+        ], [...$headers, 'Accept' => 'application/json'])
+            ->assertCreated();
+
+        $ulasanId = (int) $res->json('data.id');
+        $this->assertNotNull($res->json('data.foto_url'));
+        $this->assertNotNull($res->json('data.video_url'));
+
+        // Public endpoints untuk foto & video tanpa Bearer token
+        $this->get('/api/ulasan/'.$ulasanId.'/foto')->assertOk();
+        $this->get('/api/ulasan/'.$ulasanId.'/video')->assertOk();
+
+        // Daftar pesanan (Riwayat Pesanan) memuat items dan ulasan_saya
+        $this->getJson('/api/pesanan?halaman=1&per_halaman=15', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.items.0.nama_produk', 'Mie Goreng Spesial')
+            ->assertJsonPath('data.0.items.0.ulasan_saya.rating', 5)
+            ->assertJsonPath('data.0.items.0.ulasan_saya.komentar', 'Mantap banget dengan foto dan video!');
+    }
 }

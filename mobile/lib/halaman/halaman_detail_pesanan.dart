@@ -937,6 +937,8 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                                                   item.ulasanSaya!.komentar,
                                               fotoUrlAwal:
                                                   item.ulasanSaya!.fotoUrl,
+                                              videoUrlAwal:
+                                                  item.ulasanSaya!.videoUrl,
                                             ),
                                             child: Teks(
                                               'Ubah Ulasan',
@@ -988,6 +990,25 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                                               height: 64,
                                               fit: BoxFit.cover,
                                             ),
+                                          ),
+                                        ),
+                                      ],
+                                      if (item.ulasanSaya!.videoUrl != null &&
+                                          item.ulasanSaya!.videoUrl!
+                                              .isNotEmpty) ...[
+                                        const SizedBox(height: 6),
+                                        ActionChip(
+                                          avatar: const Icon(
+                                            Icons.play_circle_fill_rounded,
+                                            size: 16,
+                                          ),
+                                          label: const Teks(
+                                            'Putar Video Ulasan',
+                                            style: TextStyle(fontSize: 11.5),
+                                          ),
+                                          onPressed: () => bukaVideoUlasan(
+                                            context,
+                                            item.ulasanSaya!.videoUrl!,
                                           ),
                                         ),
                                       ],
@@ -1309,6 +1330,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     int ratingAwal = 5,
     String? komentarAwal,
     String? fotoUrlAwal,
+    String? videoUrlAwal,
   }) async {
     final berhasil = await tampilkanSheetUlasanProduk(
       context: context,
@@ -1318,6 +1340,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
       ratingAwal: ratingAwal,
       komentarAwal: komentarAwal,
       fotoUrlAwal: fotoUrlAwal,
+      videoUrlAwal: videoUrlAwal,
     );
 
     if (berhasil == true && mounted) {

@@ -4,6 +4,7 @@ class UlasanItemPesanan {
   final int rating;
   final String? komentar;
   final String? fotoUrl;
+  final String? videoUrl;
   final String? createdAt;
 
   const UlasanItemPesanan({
@@ -11,6 +12,7 @@ class UlasanItemPesanan {
     required this.rating,
     this.komentar,
     this.fotoUrl,
+    this.videoUrl,
     this.createdAt,
   });
 
@@ -20,6 +22,7 @@ class UlasanItemPesanan {
       rating: _bilangan(json['rating']),
       komentar: json['komentar']?.toString(),
       fotoUrl: json['foto_url']?.toString(),
+      videoUrl: json['video_url']?.toString(),
       createdAt: json['created_at']?.toString(),
     );
   }
@@ -29,6 +32,7 @@ class UlasanItemPesanan {
     'rating': rating,
     'komentar': komentar,
     'foto_url': fotoUrl,
+    'video_url': videoUrl,
     'created_at': createdAt,
   };
 }

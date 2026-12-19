@@ -148,7 +148,7 @@
                                     <th>Menu</th>
                                     <th>Pelanggan</th>
                                     <th>Rating &amp; Komentar</th>
-                                    <th>Foto</th>
+                                    <th>Foto / Video</th>
                                     <th>Waktu</th>
                                 </tr>
                             </thead>
@@ -169,10 +169,17 @@
                                             <div class="cell-sub" style="margin-top: 4px;">{{ $ulasan->komentar ?: 'Tanpa komentar teks.' }}</div>
                                         </td>
                                         <td>
-                                            @if ($ulasan->foto_url)
-                                                <a href="{{ $ulasan->foto_url }}" target="_blank" rel="noopener" title="Buka ukuran penuh">
-                                                    <img src="{{ $ulasan->foto_url }}" alt="Foto ulasan {{ $ulasan->produk?->nama }}" style="width: 68px; height: 68px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(0,0,0,0.1);">
-                                                </a>
+                                            @if ($ulasan->foto_url || $ulasan->video_url)
+                                                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                                                    @if ($ulasan->foto_url)
+                                                        <a href="{{ $ulasan->foto_url }}" target="_blank" rel="noopener" title="Buka foto penuh">
+                                                            <img src="{{ $ulasan->foto_url }}" alt="Foto ulasan {{ $ulasan->produk?->nama }}" style="width: 68px; height: 68px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(0,0,0,0.1);">
+                                                        </a>
+                                                    @endif
+                                                    @if ($ulasan->video_url)
+                                                        <video src="{{ $ulasan->video_url }}" controls preload="metadata" style="width: 120px; height: 68px; border-radius: 10px; background: #000;"></video>
+                                                    @endif
+                                                </div>
                                             @else
                                                 <span class="cell-sub">-</span>
                                             @endif

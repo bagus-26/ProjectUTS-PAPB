@@ -41,6 +41,7 @@ class UlasanController extends Controller
                 'rating' => $item->rating,
                 'komentar' => $item->komentar,
                 'foto_url' => $item->foto_url,
+                'video_url' => $item->video_url,
                 'created_at' => $item->created_at?->toIso8601String(),
             ])->values(),
         ], 'Ulasan produk berhasil diambil');
@@ -61,12 +62,16 @@ class UlasanController extends Controller
             'foto' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'foto_base64' => ['nullable', 'string', 'max:7000000'],
             'hapus_foto' => ['nullable', 'boolean'],
+            'video' => ['nullable', 'file', 'mimes:mp4,mov,webm,mkv,3gp', 'max:10240'],
+            'hapus_video' => ['nullable', 'boolean'],
         ], [
             'rating.required' => 'Rating bintang wajib dipilih.',
             'rating.min' => 'Rating minimal 1 bintang.',
             'rating.max' => 'Rating maksimal 5 bintang.',
             'foto.mimes' => 'Format foto ulasan harus JPG, PNG, atau WebP.',
             'foto.max' => 'Ukuran foto ulasan maksimal 5 MB.',
+            'video.mimes' => 'Format video ulasan harus MP4, MOV, WebM, MKV, atau 3GP.',
+            'video.max' => 'Ukuran video ulasan maksimal 10 MB.',
         ]);
 
         $pelangganId = $this->pelangganId($request);
@@ -117,6 +122,21 @@ class UlasanController extends Controller
             $nilai['foto_mime'] = $ulasanLama->foto_mime;
         }
 
+        if ($request->hasFile('video')) {
+            $berkasVideo = $request->file('video');
+            $isiVideo = file_get_contents($berkasVideo->getRealPath());
+            if ($isiVideo !== false) {
+                $nilai['video'] = base64_encode($isiVideo);
+                $nilai['video_mime'] = $berkasVideo->getMimeType() ?: 'video/mp4';
+            }
+        } elseif ($request->boolean('hapus_video')) {
+            $nilai['video'] = null;
+            $nilai['video_mime'] = null;
+        } elseif ($ulasanLama !== null) {
+            $nilai['video'] = $ulasanLama->video;
+            $nilai['video_mime'] = $ulasanLama->video_mime;
+        }
+
         $ulasan = UlasanProduk::query()->updateOrCreate($atributCari, $nilai);
 
         $ringkasan = UlasanProduk::query()
@@ -129,6 +149,7 @@ class UlasanController extends Controller
             'rating' => $ulasan->rating,
             'komentar' => $ulasan->komentar,
             'foto_url' => $ulasan->foto_url,
+            'video_url' => $ulasan->video_url,
             'rating_rata_rata' => $ringkasan && $ringkasan->rata !== null
                 ? round((float) $ringkasan->rata, 1)
                 : (float) $ulasan->rating,
@@ -152,6 +173,28 @@ class UlasanController extends Controller
 
         return response($biner, 200, [
             'Content-Type' => $ulasan->foto_mime ?: 'image/jpeg',
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+
+    public function video(string $id): Response
+    {
+        $ulasan = UlasanProduk::query()->find($id);
+
+        if ($ulasan === null || ! is_string($ulasan->video) || $ulasan->video === '') {
+            return response('Video ulasan tidak ditemukan.', 404);
+        }
+
+        $biner = base64_decode($ulasan->video, true);
+
+        if ($biner === false) {
+            return response('Video ulasan rusak.', 404);
+        }
+
+        return response($biner, 200, [
+            'Content-Type' => $ulasan->video_mime ?: 'video/mp4',
+            'Accept-Ranges' => 'bytes',
+            'Content-Length' => (string) strlen($biner),
             'Cache-Control' => 'public, max-age=86400',
         ]);
     }

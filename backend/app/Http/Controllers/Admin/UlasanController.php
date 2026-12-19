@@ -63,7 +63,12 @@ class UlasanController extends Controller
                 'batal_pelanggan' => Pesanan::query()->where('status', StatusPesanan::DIBATALKAN)->where('dibatalkan_oleh', 'pelanggan')->count(),
                 'batal_admin' => Pesanan::query()->where('status', StatusPesanan::DIBATALKAN)->where('dibatalkan_oleh', 'admin')->count(),
                 'total_ulasan' => UlasanProduk::query()->count(),
-                'ulasan_foto' => UlasanProduk::query()->whereNotNull('foto')->where('foto', '!=', '')->count(),
+                'ulasan_foto' => UlasanProduk::query()
+                    ->where(function ($q): void {
+                        $q->where(fn ($s) => $s->whereNotNull('foto')->where('foto', '!=', ''))
+                            ->orWhere(fn ($s) => $s->whereNotNull('video')->where('video', '!=', ''));
+                    })
+                    ->count(),
             ],
         ]);
     }

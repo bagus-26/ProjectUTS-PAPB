@@ -26,7 +26,7 @@ class PesananController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Pesanan::query()
-            ->with(['kurir', 'metodePembayaran', 'voucher.promo', 'riwayatStatus'])
+            ->with(['kurir', 'metodePembayaran', 'detail', 'voucher.promo', 'riwayatStatus', 'ulasan'])
             ->where('pelanggan_id', $this->pelangganId($request))
             ->orderByDesc('created_at')
             ->orderByDesc('id');
@@ -38,14 +38,14 @@ class PesananController extends Controller
                 'halaman',
                 PaginasiApi::halaman($request),
             );
-            $items = collect($paginator->items())->map(fn (Pesanan $item): array => $this->representasi($item))->values();
+            $items = collect($paginator->items())->map(fn (Pesanan $item): array => $this->representasi($item, true))->values();
 
             return ResponsApi::sukses($items, 'Riwayat pesanan berhasil diambil', 200, PaginasiApi::meta($paginator));
         }
 
         $pesanan = $query
             ->get()
-            ->map(fn (Pesanan $item): array => $this->representasi($item));
+            ->map(fn (Pesanan $item): array => $this->representasi($item, true));
 
         return ResponsApi::sukses($pesanan, 'Riwayat pesanan berhasil diambil');
     }
@@ -268,6 +268,7 @@ class PesananController extends Controller
                         'rating' => $ulasan->rating,
                         'komentar' => $ulasan->komentar,
                         'foto_url' => $ulasan->foto_url,
+                        'video_url' => $ulasan->video_url,
                         'created_at' => $ulasan->created_at?->toIso8601String(),
                     ],
                 ];

@@ -39,6 +39,7 @@ Route::get('/menus/{id}', [ProdukController::class, 'show']);
 Route::get('/produk/{id}/ulasan', [UlasanController::class, 'index']);
 Route::post('/produk/{id}/ulasan', [UlasanController::class, 'store']);
 Route::get('/ulasan/{id}/foto', [UlasanController::class, 'foto']);
+Route::get('/ulasan/{id}/video', [UlasanController::class, 'video']);
 Route::post('/produk', [ProdukController::class, 'store']);
 Route::put('/produk/{id}', [ProdukController::class, 'update']);
 Route::delete('/produk/{id}', [ProdukController::class, 'destroy']);
