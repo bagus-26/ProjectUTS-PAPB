@@ -475,6 +475,7 @@ class Bahasa {
     'Buka Sekarang': 'Open Now',
     'Ditutup Sementara': 'Temporarily Closed',
     'Sedang Tutup': 'Currently Closed',
+    'Status Toko': 'Store Status',
     'Tersedia': 'Available',
     'STOK HABIS': 'OUT OF STOCK',
     'atau': 'or',
@@ -711,6 +712,12 @@ class Bahasa {
     (pola: RegExp('^([\\s\\S]*?) item\$'), templat: '{0} items'),
     (pola: RegExp('^([\\s\\S]*?) poin\$'), templat: '{0} points'),
   ];
+
+  /// Label ringkas status buka/tutup toko untuk indikator di top bar.
+  static String statusToko(bool buka) {
+    if (!inggris) return buka ? 'Buka' : 'Tutup';
+    return buka ? 'Open' : 'Closed';
+  }
 
   /// Menerjemahkan teks UI Indonesia ke Inggris saat locale perangkat
   /// bukan `id`. Teks yang tidak dikenali dikembalikan apa adanya.
