@@ -172,6 +172,8 @@ class CheckoutService
             $diskon = $this->hitungDiskon($voucher, $subtotal);
             $total = max(0, $subtotal + $ongkosKirim - $diskon);
 
+            $voucher?->update(['status' => 'reserved']);
+
             $pesanan = Pesanan::query()->create([
                 'nomor_pesanan' => NomorPesanan::berikutnya(),
                 'pelanggan_id' => $pelangganId,

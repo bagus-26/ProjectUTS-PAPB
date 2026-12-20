@@ -71,6 +71,14 @@ class PesananService
 
             if ($statusBaru === StatusPesanan::DIBATALKAN) {
                 $this->kembalikanStok($pesanan);
+
+                if ($pesanan->user_voucher_id !== null) {
+                    UserVoucher::query()
+                        ->whereKey($pesanan->user_voucher_id)
+                        ->where('status', 'reserved')
+                        ->lockForUpdate()
+                        ->update(['status' => 'active']);
+                }
             }
 
             $perubahan = ['status' => $statusBaru];
@@ -216,7 +224,7 @@ class PesananService
         if ($pesanan->user_voucher_id !== null) {
             UserVoucher::query()
                 ->whereKey($pesanan->user_voucher_id)
-                ->where('status', 'active')
+                ->where('status', 'reserved')
                 ->update(['status' => 'used']);
         }
     }

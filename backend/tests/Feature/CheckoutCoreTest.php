@@ -6,8 +6,12 @@ use App\Models\Keranjang;
 use App\Models\Kurir;
 use App\Models\MetodePembayaran;
 use App\Models\Pelanggan;
+use App\Models\Pesanan;
 use App\Models\Produk;
+use App\Models\Promo;
 use App\Models\Toko;
+use App\Models\UserVoucher;
+use App\Services\PesananService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -143,6 +147,108 @@ class CheckoutCoreTest extends TestCase
 
         $siap['produk']->refresh();
         $this->assertSame(8, $siap['produk']->stok);
+    }
+
+    public function test_voucher_direservasi_sampai_pesanan_selesai_dan_dilepas_jika_dibatalkan(): void
+    {
+        $siap = $this->siapkanDataDasar();
+        $pelanggan = Pelanggan::query()->firstOrFail();
+        $promo = Promo::query()->create([
+            'code' => 'HEMAT5000',
+            'title' => 'Diskon Rp5.000',
+            'description' => 'Promo uji voucher.',
+            'discount_type' => 'fixed',
+            'discount_value' => 5000,
+            'min_order' => 0,
+            'point_cost' => 0,
+            'is_active' => true,
+        ]);
+        $voucher = UserVoucher::query()->create([
+            'user_id' => $pelanggan->id,
+            'promo_id' => $promo->id,
+            'status' => 'active',
+        ]);
+
+        $headers = [...$siap['headers'], 'X-Kunci-Idempoten' => (string) Str::uuid()];
+        $payload = [
+            'nama_penerima' => 'Bagus',
+            'alamat_penerima' => 'Jl. Veteran No. 10',
+            'kurir_id' => $siap['kurir']->id,
+            'metode_pembayaran' => 'xendit_qris',
+            'user_voucher_id' => $voucher->id,
+        ];
+
+        $checkout = $this->postJson('/api/checkout', $payload, $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.discount_amount', 5000)
+            ->assertJsonPath('data.voucher.status', 'reserved');
+
+        $voucher->refresh();
+        $this->assertSame('reserved', $voucher->status);
+
+        Keranjang::query()->create([
+            'pelanggan_id' => $pelanggan->id,
+            'produk_id' => $siap['produk']->id,
+            'jumlah' => 1,
+        ]);
+
+        $this->postJson('/api/checkout', $payload, [
+            ...$siap['headers'],
+            'X-Kunci-Idempoten' => (string) Str::uuid(),
+        ])
+            ->assertStatus(409)
+            ->assertJsonPath('data.alasan', 'voucher_tidak_aktif');
+
+        $this->assertSame(1, Pesanan::query()->count());
+
+        $pesananId = (int) $checkout->json('data.id');
+        app(PesananService::class)->ubahStatus(
+            $pesananId,
+            'dibatalkan',
+            $pelanggan->id,
+            'pelanggan',
+        );
+
+        $this->assertSame('active', $voucher->refresh()->status);
+    }
+
+    public function test_voucher_menjadi_terpakai_saat_pesanan_selesai(): void
+    {
+        $siap = $this->siapkanDataDasar();
+        $pelanggan = Pelanggan::query()->firstOrFail();
+        $promo = Promo::query()->create([
+            'code' => 'HEMAT5000',
+            'title' => 'Diskon Rp5.000',
+            'description' => 'Promo uji voucher.',
+            'discount_type' => 'fixed',
+            'discount_value' => 5000,
+            'min_order' => 0,
+            'point_cost' => 0,
+            'is_active' => true,
+        ]);
+        $voucher = UserVoucher::query()->create([
+            'user_id' => $pelanggan->id,
+            'promo_id' => $promo->id,
+            'status' => 'active',
+        ]);
+
+        $checkout = $this->postJson('/api/checkout', [
+            'nama_penerima' => 'Bagus',
+            'alamat_penerima' => 'Jl. Veteran No. 10',
+            'kurir_id' => $siap['kurir']->id,
+            'metode_pembayaran' => 'xendit_qris',
+            'user_voucher_id' => $voucher->id,
+        ], [...$siap['headers'], 'X-Kunci-Idempoten' => (string) Str::uuid()])
+            ->assertCreated();
+
+        $pesananId = (int) $checkout->json('data.id');
+        $pesananService = app(PesananService::class);
+
+        foreach (['dibayar', 'diproses', 'dikirim', 'selesai'] as $status) {
+            $pesananService->ubahStatus($pesananId, $status);
+        }
+
+        $this->assertSame('used', $voucher->refresh()->status);
     }
 
     public function test_pembatalan_mengembalikan_stok_dan_transisi_tidak_sah_ditolak_409(): void
