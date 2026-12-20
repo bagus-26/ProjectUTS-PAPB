@@ -43,7 +43,8 @@ class HalamanDetailPesanan extends StatefulWidget {
   State<HalamanDetailPesanan> createState() => _HalamanDetailPesananState();
 }
 
-class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
+class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
+    with WidgetsBindingObserver {
   final LayananApi _layanan = LayananApi();
 
   // Empat keadaan layar eksplisit (PRD 7.2)
@@ -53,28 +54,55 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
 
   bool _sedangMengirim = false;
   bool _sedangMenyiapkanPembayaran = false;
+  bool _sedangMemuatSenyap = false;
   Map<String, dynamic>? _tracking;
   Timer? _timerPembaruan;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _muatRincian();
+    _mulaiPolling();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _mulaiPolling(muatSekarang: true);
+    } else {
+      _hentikanPolling();
+    }
+  }
+
+  void _mulaiPolling({bool muatSekarang = false}) {
+    _hentikanPolling();
+    if (muatSekarang) {
+      unawaited(_muatRincianSenyap());
+    }
     _timerPembaruan = Timer.periodic(
       const Duration(seconds: 3),
-      (_) => _muatRincianSenyap(),
+      (_) => unawaited(_muatRincianSenyap()),
     );
+  }
+
+  void _hentikanPolling() {
+    _timerPembaruan?.cancel();
+    _timerPembaruan = null;
   }
 
   @override
   void dispose() {
-    _timerPembaruan?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _hentikanPolling();
     super.dispose();
   }
 
   /// Pembaruan senyap tiap 3 detik: tidak mengubah keadaan memuat.
   Future<void> _muatRincianSenyap() async {
-    if (_sedangMengirim) return;
+    if (_sedangMengirim || _sedangMemuatSenyap) return;
+    _sedangMemuatSenyap = true;
+
     try {
       final hasil = await _layanan.ambilRincianPesanan(widget.pesananId);
       Map<String, dynamic>? tracking;
@@ -90,6 +118,8 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
       });
     } catch (_) {
       // Abaikan galat polling agar tidak mengganggu UI.
+    } finally {
+      _sedangMemuatSenyap = false;
     }
   }
 
@@ -1544,10 +1574,23 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                 onPressed: _keKatalog,
               )
             else
-              TombolUtama(
-                teks: _judulStatus(pesanan.status),
-                warnaLatar: TemaWarna.cokelatMuda,
-                onPressed: null,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: TemaWarna.cokelatMuda,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Center(
+                  child: Teks(
+                    _judulStatus(pesanan.status),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ),
             if (bisaBatal) ...[
               const SizedBox(height: 8),

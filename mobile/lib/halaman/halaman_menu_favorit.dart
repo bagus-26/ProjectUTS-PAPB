@@ -9,8 +9,6 @@ import '../umum/tema_warna.dart';
 import '../widget/gambar_menu.dart';
 import '../umum/bahasa.dart';
 
-//tolong dibaca dulu bagian kodenya, ini sebagian dari infrastruktur aplikasi
-
 int? _idProduk(Map<String, dynamic> produk) {
   final nilai = produk['id'];
 
@@ -86,13 +84,20 @@ class FavoritLokal {
   static bool berisi(int id) => _tersimpan.containsKey(id);
 
   static Future<void>? _sedangSinkron;
+  static int _generasi = 0;
+  static final Map<int, Object> _operasiBerjalan = <int, Object>{};
 
-  static Future<void> sinkronkanDariServer({LayananApi? api}) async {
-    if (_sedangSinkron != null) return _sedangSinkron;
+  static Future<void> sinkronkanDariServer({LayananApi? api}) {
+    final sinkronisasiBerjalan = _sedangSinkron;
+    if (sinkronisasiBerjalan != null) return sinkronisasiBerjalan;
 
-    final proses = () async {
+    final generasi = _generasi;
+    late final Future<void> proses;
+    proses = (() async {
       try {
         final daftar = await (api ?? LayananApi()).ambilFavorit();
+        if (generasi != _generasi) return;
+
         _tersimpan.clear();
         for (final item in daftar) {
           final id = _idProduk(item);
@@ -101,51 +106,90 @@ class FavoritLokal {
           }
         }
         _versi.value++;
-      } catch (_) {
-        // Biarkan daftar lokal apa adanya bila offline atau sesi belum aktif.
       } finally {
-        _sedangSinkron = null;
+        if (identical(_sedangSinkron, proses)) {
+          _sedangSinkron = null;
+        }
       }
-    }();
+    })();
 
     _sedangSinkron = proses;
     return proses;
   }
 
-  static void alihkan(Map<String, dynamic> produk) {
+  static void bersihkan() {
+    _generasi++;
+    _tersimpan.clear();
+    _operasiBerjalan.clear();
+    _sedangSinkron = null;
+    _versi.value++;
+  }
+
+  static Future<void> alihkan(
+    Map<String, dynamic> produk, {
+    LayananApi? api,
+  }) async {
     final id = _idProduk(produk);
+    if (id == null || _operasiBerjalan.containsKey(id)) return;
 
-    if (id == null) {
-      return;
-    }
+    final generasi = _generasi;
+    final operasi = Object();
+    _operasiBerjalan[id] = operasi;
+    final sebelumnya = _tersimpan[id];
+    final akanDihapus = sebelumnya != null;
 
-    if (_tersimpan.containsKey(id)) {
+    if (akanDihapus) {
       _tersimpan.remove(id);
-      _versi.value++;
-      unawaited(_hapusDiServer(id));
     } else {
       _tersimpan[id] = Map<String, dynamic>.from(produk);
-      _versi.value++;
-      unawaited(_tambahDiServer(id));
+    }
+    _versi.value++;
+
+    try {
+      if (akanDihapus) {
+        await (api ?? LayananApi()).hapusFavorit(id);
+      } else {
+        await (api ?? LayananApi()).tambahFavorit(id);
+      }
+    } catch (_) {
+      if (generasi == _generasi) {
+        if (akanDihapus) {
+          _tersimpan[id] = sebelumnya;
+        } else {
+          _tersimpan.remove(id);
+        }
+        _versi.value++;
+      }
+      rethrow;
+    } finally {
+      if (identical(_operasiBerjalan[id], operasi)) {
+        _operasiBerjalan.remove(id);
+      }
     }
   }
 
-  static void hapus(int id) {
-    _tersimpan.remove(id);
+  static Future<void> hapus(int id, {LayananApi? api}) async {
+    if (_operasiBerjalan.containsKey(id)) return;
+
+    final generasi = _generasi;
+    final operasi = Object();
+    _operasiBerjalan[id] = operasi;
+    final sebelumnya = _tersimpan.remove(id);
     _versi.value++;
-    unawaited(_hapusDiServer(id));
-  }
 
-  static Future<void> _tambahDiServer(int id) async {
     try {
-      await LayananApi().tambahFavorit(id);
-    } catch (_) {}
-  }
-
-  static Future<void> _hapusDiServer(int id) async {
-    try {
-      await LayananApi().hapusFavorit(id);
-    } catch (_) {}
+      await (api ?? LayananApi()).hapusFavorit(id);
+    } catch (_) {
+      if (generasi == _generasi && sebelumnya != null) {
+        _tersimpan[id] = sebelumnya;
+        _versi.value++;
+      }
+      rethrow;
+    } finally {
+      if (identical(_operasiBerjalan[id], operasi)) {
+        _operasiBerjalan.remove(id);
+      }
+    }
   }
 }
 
@@ -160,7 +204,23 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
   @override
   void initState() {
     super.initState();
-    unawaited(FavoritLokal.sinkronkanDariServer());
+    unawaited(_sinkronkanFavorit());
+  }
+
+  Future<void> _sinkronkanFavorit() async {
+    try {
+      await FavoritLokal.sinkronkanDariServer();
+    } catch (galat, jejak) {
+      debugPrint('Sinkronisasi menu favorit gagal: $galat\n$jejak');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Teks(
+            'Favorit tidak dapat disinkronkan. Periksa koneksi lalu coba lagi.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _bukaPemilih() async {
@@ -187,10 +247,18 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
     }
   }
 
-  void _hapusFavorit(int id) {
-    setState(() {
-      FavoritLokal.hapus(id);
-    });
+  Future<void> _hapusFavorit(int id) async {
+    try {
+      await FavoritLokal.hapus(id);
+    } catch (galat, jejak) {
+      debugPrint('Penghapusan menu favorit gagal: $galat\n$jejak');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Teks('Favorit tidak dapat dihapus. Silakan coba lagi.'),
+        ),
+      );
+    }
   }
 
   @override
@@ -475,12 +543,19 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
     }
   }
 
-  void _alihkan(Map<String, dynamic> produk) {
-    setState(() {
-      FavoritLokal.alihkan(produk);
-    });
-
-    widget.saatBerubah();
+  Future<void> _alihkan(Map<String, dynamic> produk) async {
+    try {
+      await FavoritLokal.alihkan(produk);
+      widget.saatBerubah();
+    } catch (galat, jejak) {
+      debugPrint('Pembaruan menu favorit gagal: $galat\n$jejak');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Teks('Favorit tidak dapat diperbarui. Silakan coba lagi.'),
+        ),
+      );
+    }
   }
 
   @override
@@ -621,7 +696,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
             color: TemaWarna.latarKartu(context),
             borderRadius: BorderRadius.circular(18),
             child: InkWell(
-              onTap: id == null ? null : () => _alihkan(produk),
+              onTap: id == null ? null : () => unawaited(_alihkan(produk)),
               borderRadius: BorderRadius.circular(18),
               child: Padding(
                 padding: const EdgeInsets.all(12),

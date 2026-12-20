@@ -27,6 +27,7 @@ import 'halaman_bantuan.dart';
 import 'halaman_notifikasi.dart';
 import 'halaman_promo.dart';
 import 'halaman_login.dart';
+import 'halaman_menu_favorit.dart';
 import '../umum/bahasa.dart';
 
 /// Tab Profil pelanggan, mengikuti rancangan `assets/images/profil.png`.
@@ -506,6 +507,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
     if (konfirmasi != true) return;
 
     LayananLokasi.alamatPengirimanPilihan = null;
+    FavoritLokal.bersihkan();
 
     try {
       await _api.keluarAkun();

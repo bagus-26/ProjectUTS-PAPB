@@ -184,6 +184,24 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
     }
   }
 
+  Future<void> _alihkanFavorit(Map<String, dynamic> produk) async {
+    final perubahan = FavoritLokal.alihkan(produk);
+    setState(() {});
+
+    try {
+      await perubahan;
+    } catch (galat, jejak) {
+      debugPrint('Pembaruan favorit gagal: $galat\n$jejak');
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Teks('Favorit tidak dapat diperbarui. Silakan coba lagi.'),
+        ),
+      );
+    }
+  }
+
   Future<void> _muatBerikutnya() async {
     if (_memuatLagi || !_adaBerikutnya) return;
     setState(() => _memuatLagi = true);
@@ -630,11 +648,8 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                   isFavorit: FavoritLokal.berisi(produk.id),
                   onTap: () => _bukaRincian(produk),
                   onTambah: () => _tambahLangsung(produk),
-                  onFavorit: () {
-                    setState(() {
-                      FavoritLokal.alihkan(produk.toJson());
-                    });
-                  },
+                  onFavorit: () =>
+                      unawaited(_alihkanFavorit(produk.toJson())),
                 );
               },
               childCount: daftar.length,

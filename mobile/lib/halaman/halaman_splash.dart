@@ -11,6 +11,7 @@ import '../pengelola/pengelola_auth.dart';
 import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_login.dart';
+import 'halaman_menu_favorit.dart';
 import 'halaman_onboarding.dart';
 import 'halaman_utama.dart';
 
@@ -82,11 +83,14 @@ class _HalamanSplashState extends State<HalamanSplash>
       if (galat.kodeStatus == 401) {
         if (mounted) {
           try {
+            FavoritLokal.bersihkan();
             await context.read<PengelolaAuth>().keluar();
           } on ProviderNotFoundException {
+            FavoritLokal.bersihkan();
             await SesiAuth.hapus();
           }
         } else {
+          FavoritLokal.bersihkan();
           await SesiAuth.hapus();
         }
         if (!mounted) return;

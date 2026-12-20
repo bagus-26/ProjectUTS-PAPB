@@ -20,7 +20,8 @@ class HalamanUtama extends StatefulWidget {
   State<HalamanUtama> createState() => _HalamanUtamaState();
 }
 
-class _HalamanUtamaState extends State<HalamanUtama> {
+class _HalamanUtamaState extends State<HalamanUtama>
+    with WidgetsBindingObserver {
   int _indeks = 0;
 
   /// Jejak tab yang dikunjungi agar tombol back kembali ke tab sebelumnya,
@@ -31,12 +32,30 @@ class _HalamanUtamaState extends State<HalamanUtama> {
   @override
   void initState() {
     super.initState();
-    unawaited(FavoritLokal.sinkronkanDariServer());
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_sinkronkanFavorit());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       LayananPush.prosesTertundaJikaSiap();
       unawaited(context.read<PengelolaNotifikasi>().segarkan());
     });
+    _mulaiPolling();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _mulaiPolling(muatSekarang: true);
+    } else {
+      _hentikanPolling();
+    }
+  }
+
+  void _mulaiPolling({bool muatSekarang = false}) {
+    _hentikanPolling();
+    if (muatSekarang && mounted) {
+      unawaited(context.read<PengelolaNotifikasi>().segarkan());
+    }
     _timerNotifikasi = Timer.periodic(
       const Duration(seconds: 8),
       (_) {
@@ -46,9 +65,23 @@ class _HalamanUtamaState extends State<HalamanUtama> {
     );
   }
 
+  void _hentikanPolling() {
+    _timerNotifikasi?.cancel();
+    _timerNotifikasi = null;
+  }
+
+  Future<void> _sinkronkanFavorit() async {
+    try {
+      await FavoritLokal.sinkronkanDariServer();
+    } catch (galat, jejak) {
+      debugPrint('Sinkronisasi menu favorit gagal: $galat\n$jejak');
+    }
+  }
+
   @override
   void dispose() {
-    _timerNotifikasi?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _hentikanPolling();
     super.dispose();
   }
 

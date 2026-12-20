@@ -40,7 +40,8 @@ class HalamanRiwayatPesanan extends StatefulWidget {
   State<HalamanRiwayatPesanan> createState() => _HalamanRiwayatPesananState();
 }
 
-class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
+class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan>
+    with WidgetsBindingObserver {
   final LayananApi _layanan = LayananApi();
 
   // Empat keadaan layar eksplisit (PRD 7.2)
@@ -54,27 +55,54 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
   int _halamanSekarang = 1;
   bool _adaBerikutnya = false;
   bool _memuatLagi = false;
+  bool _sedangMemuatSenyap = false;
   Timer? _timerPembaruan;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _muatRiwayat();
+    _mulaiPolling();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _mulaiPolling(muatSekarang: true);
+    } else {
+      _hentikanPolling();
+    }
+  }
+
+  void _mulaiPolling({bool muatSekarang = false}) {
+    _hentikanPolling();
+    if (muatSekarang) {
+      unawaited(_muatRiwayatSenyap());
+    }
     _timerPembaruan = Timer.periodic(
       const Duration(seconds: 3),
-      (_) => _muatRiwayatSenyap(),
+      (_) => unawaited(_muatRiwayatSenyap()),
     );
+  }
+
+  void _hentikanPolling() {
+    _timerPembaruan?.cancel();
+    _timerPembaruan = null;
   }
 
   @override
   void dispose() {
-    _timerPembaruan?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _hentikanPolling();
     super.dispose();
   }
 
   /// Pembaruan senyap tiap 3 detik.
   Future<void> _muatRiwayatSenyap() async {
-    if (_sedangPesanLagi || _memuatLagi) return;
+    if (_sedangPesanLagi || _memuatLagi || _sedangMemuatSenyap) return;
+    _sedangMemuatSenyap = true;
+
     try {
       final hasil = await _layanan.ambilDaftarPesananBerhalaman(
         halaman: 1,
@@ -90,6 +118,8 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
       });
     } catch (_) {
       // Abaikan galat polling.
+    } finally {
+      _sedangMemuatSenyap = false;
     }
   }
 

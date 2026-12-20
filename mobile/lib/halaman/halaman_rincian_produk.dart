@@ -74,6 +74,24 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
     super.dispose();
   }
 
+  Future<void> _alihkanFavorit() async {
+    final perubahan = FavoritLokal.alihkan(_produk.toJson());
+    setState(() {});
+
+    try {
+      await perubahan;
+    } catch (galat, jejak) {
+      debugPrint('Pembaruan favorit gagal: $galat\n$jejak');
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Teks('Favorit tidak dapat diperbarui. Silakan coba lagi.'),
+        ),
+      );
+    }
+  }
+
   /// `GET /api/produk/{id}` — menyegarkan atribut, varian, stok, dan status.
   /// 404 dipetakan ke keadaan `kosong`, galat lain ke `galat` + coba lagi
   /// (matriks penanganan galat PRD Bagian 7.3).
@@ -210,9 +228,9 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
             ],
           ),
           action: SnackBarAction(
-            label: 'OK',
+            label: 'Tutup',
             textColor: Colors.white,
-            onPressed: () {},
+            onPressed: () => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
           ),
         ),
       );
@@ -334,11 +352,7 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
                       isFavorit ? Icons.favorite : Icons.favorite_border,
                       color: isFavorit ? Colors.red : TemaWarna.teksIsi(context),
                     ),
-                    onPressed: () {
-                      setState(() {
-                        FavoritLokal.alihkan(_produk.toJson());
-                      });
-                    },
+                    onPressed: _alihkanFavorit,
                   ),
                 ),
               ),

@@ -23,7 +23,8 @@ class HalamanBantuan extends StatefulWidget {
   State<HalamanBantuan> createState() => _HalamanBantuanState();
 }
 
-class _HalamanBantuanState extends State<HalamanBantuan> {
+class _HalamanBantuanState extends State<HalamanBantuan>
+    with WidgetsBindingObserver {
   static const List<String> _templatCepat = [
     'Pesanan saya belum sampai',
     'Bagaimana cara memakai voucher?',
@@ -45,12 +46,35 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _muatPesan();
     unawaited(_muatInfoToko());
+    _mulaiPolling();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _mulaiPolling(muatSekarang: true);
+    } else {
+      _hentikanPolling();
+    }
+  }
+
+  void _mulaiPolling({bool muatSekarang = false}) {
+    _hentikanPolling();
+    if (muatSekarang) {
+      unawaited(_muatPesan(tampilkanMemuat: false));
+    }
     _polling = Timer.periodic(
       const Duration(seconds: 5),
-      (_) => _muatPesan(tampilkanMemuat: false),
+      (_) => unawaited(_muatPesan(tampilkanMemuat: false)),
     );
+  }
+
+  void _hentikanPolling() {
+    _polling?.cancel();
+    _polling = null;
   }
 
   Future<void> _muatInfoToko() async {
@@ -63,7 +87,8 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
 
   @override
   void dispose() {
-    _polling?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _hentikanPolling();
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
