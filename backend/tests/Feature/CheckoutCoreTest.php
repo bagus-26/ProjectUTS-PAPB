@@ -21,7 +21,7 @@ class CheckoutCoreTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function siapkanDataDasar(bool $tutupManual = false): array
+    private function siapkanDataDasar(bool $tutupManual = false, int $statusXendit = 200): array
     {
         config()->set('xendit.secret_key', 'xnd_development_uji_rahasia');
         Http::fake([
@@ -29,7 +29,7 @@ class CheckoutCoreTest extends TestCase
                 'id' => 'inv_uji_123',
                 'invoice_url' => 'https://checkout.xendit.co/web/inv_uji_123',
                 'status' => 'PENDING',
-            ], 200),
+            ], $statusXendit),
         ]);
 
         $token = 'token-checkout-1';
@@ -147,6 +147,53 @@ class CheckoutCoreTest extends TestCase
 
         $siap['produk']->refresh();
         $this->assertSame(8, $siap['produk']->stok);
+    }
+
+    public function test_checkout_tetap_sukses_jika_invoice_gagal_setelah_pesanan_disimpan(): void
+    {
+        $siap = $this->siapkanDataDasar(statusXendit: 500);
+        $uuid = (string) Str::uuid();
+        $headers = [...$siap['headers'], 'X-Kunci-Idempoten' => $uuid];
+        $payload = [
+            'nama_penerima' => 'Bagus',
+            'alamat_penerima' => 'Jl. Veteran No. 10',
+            'kurir_id' => $siap['kurir']->id,
+            'metode_pembayaran' => 'xendit_qris',
+        ];
+
+        $pertama = $this->postJson('/api/checkout', $payload, $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.peringatan_pembayaran', 'Invoice pembayaran belum tersedia. Buka kembali detail pesanan untuk mencoba lagi.');
+
+        $kedua = $this->postJson('/api/checkout', $payload, $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.id', $pertama->json('data.id'));
+
+        $this->assertSame(1, Pesanan::query()->count());
+        $this->assertSame(8, $siap['produk']->refresh()->stok);
+    }
+
+    public function test_mutasi_keranjang_tambah_ubah_dan_hapus_tetap_berhasil(): void
+    {
+        $siap = $this->siapkanDataDasar();
+
+        $item = $this->postJson('/api/keranjang', [
+            'produk_id' => $siap['produk']->id,
+            'jumlah' => 1,
+        ], $siap['headers'])
+            ->assertCreated()
+            ->assertJsonPath('data.jumlah', 3);
+
+        $itemId = (int) $item->json('data.id');
+
+        $this->putJson('/api/keranjang/'.$itemId, ['jumlah' => 4], $siap['headers'])
+            ->assertOk()
+            ->assertJsonPath('data.jumlah', 4);
+
+        $this->deleteJson('/api/keranjang/'.$itemId, [], $siap['headers'])
+            ->assertOk();
+
+        $this->assertSame(0, Keranjang::query()->count());
     }
 
     public function test_voucher_direservasi_sampai_pesanan_selesai_dan_dilepas_jika_dibatalkan(): void

@@ -672,8 +672,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         tampilkanNotifikasiAtas(
           'Pesanan Berhasil Dibuat',
-          '${pesanan.nomorPesanan} • ${formatRupiah(pesanan.total)}. '
-              'Selesaikan pembayaran untuk mulai diracik.',
+          pesanan.peringatanPembayaran ??
+              '${pesanan.nomorPesanan} • ${formatRupiah(pesanan.total)}. '
+                  'Selesaikan pembayaran untuk mulai diracik.',
         );
       });
     } on GalatApi catch (g) {

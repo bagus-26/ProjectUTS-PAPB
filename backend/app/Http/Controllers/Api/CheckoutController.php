@@ -26,6 +26,10 @@ class CheckoutController extends Controller
             $kunciIdempoten,
         );
 
-        return ResponsApi::sukses($pesanan, 'Pesanan berhasil dibuat', 201);
+        $message = $pesanan['peringatan_pembayaran'] === null
+            ? 'Pesanan berhasil dibuat'
+            : 'Pesanan berhasil dibuat. '.$pesanan['peringatan_pembayaran'];
+
+        return ResponsApi::sukses($pesanan, $message, 201);
     }
 }

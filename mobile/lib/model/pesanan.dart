@@ -55,6 +55,7 @@ class Pesanan {
   final String? dikirimAt;
   final String? selesaiAt;
   final Pembayaran? pembayaran;
+  final String? peringatanPembayaran;
   final VoucherPelanggan? voucher;
   final List<DetailPesanan> items;
 
@@ -98,6 +99,7 @@ class Pesanan {
     this.dikirimAt,
     this.selesaiAt,
     this.pembayaran,
+    this.peringatanPembayaran,
     this.voucher,
     this.items = const [],
   });
@@ -226,6 +228,7 @@ class Pesanan {
       dikirimAt: json['dikirim_at']?.toString(),
       selesaiAt: json['selesai_at']?.toString(),
       pembayaran: pembayaran,
+      peringatanPembayaran: json['peringatan_pembayaran']?.toString(),
       voucher: voucher,
       items: items,
     );
@@ -270,6 +273,7 @@ class Pesanan {
         'dikirim_at': dikirimAt,
         'selesai_at': selesaiAt,
         'pembayaran': pembayaran?.toJson(),
+        'peringatan_pembayaran': peringatanPembayaran,
         'voucher': voucher?.toJson(),
         'items': items.map((item) => item.toJson()).toList(),
       };

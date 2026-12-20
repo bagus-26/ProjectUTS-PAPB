@@ -16,6 +16,7 @@ use App\Support\JamOperasiToko;
 use App\Support\NomorPesanan;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class CheckoutService
 {
@@ -416,6 +417,23 @@ class CheckoutService
         $pesanan->loadMissing(['kurir', 'metodePembayaran', 'voucher.promo']);
 
         $voucher = $pesanan->voucher;
+        $peringatanPembayaran = null;
+
+        try {
+            $pembayaran = $this->pembayaranService->pastikanInvoice($pesanan);
+        } catch (ApiException $exception) {
+            if (! in_array($exception->getCode(), [502, 503], true)) {
+                throw $exception;
+            }
+
+            Log::warning('Pesanan berhasil dibuat, tetapi invoice pembayaran belum tersedia.', [
+                'pesanan_id' => $pesanan->id,
+                'status' => $exception->getCode(),
+            ]);
+
+            $pembayaran = null;
+            $peringatanPembayaran = 'Invoice pembayaran belum tersedia. Buka kembali detail pesanan untuk mencoba lagi.';
+        }
 
         return [
             'id' => $pesanan->id,
@@ -436,6 +454,8 @@ class CheckoutService
             'total' => $pesanan->total,
             'poin_diberikan' => $pesanan->poin_diberikan,
             'metode_pembayaran' => $pesanan->metodePembayaran?->kode,
+            'pembayaran' => $pembayaran,
+            'peringatan_pembayaran' => $peringatanPembayaran,
             'voucher' => $voucher === null ? null : [
                 'id' => $voucher->id,
                 'status' => $voucher->status,
@@ -447,7 +467,6 @@ class CheckoutService
                     'discount_value' => $voucher->promo->discount_value,
                 ],
             ],
-            'pembayaran' => $this->pembayaranService->pastikanInvoice($pesanan),
         ];
     }
 }
