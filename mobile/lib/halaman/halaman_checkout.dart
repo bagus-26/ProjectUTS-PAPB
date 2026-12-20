@@ -25,6 +25,7 @@ import '../umum/format_rupiah.dart';
 import '../umum/galat_ui.dart';
 import '../umum/notifikasi_atas.dart';
 import '../widget/popup_metode_pembayaran.dart';
+import '../widget/peta_lokasi.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
@@ -130,6 +131,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     _streetController.dispose();
     _noteController.dispose();
     _statusLokasi.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -1021,75 +1023,62 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             ),
           ),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              height: 200,
-              child: FlutterMap(
-                mapController: _mapController,
-                options: MapOptions(
-                  initialCenter: const LatLng(-7.9912, 112.6208),
-                  initialZoom: 14,
-                  onTap: (_, titik) => _saatPetaDiklik(titik),
-                  onMapReady: () {
-                    _petaSiap = true;
-                    final target = _targetPeta;
-                    if (target != null) _geserPetaKe(target);
-                  },
+          PetaLokasi(
+            tinggi: 200,
+            mapController: _mapController,
+            initialCenter: const LatLng(-7.9912, 112.6208),
+            initialZoom: 14,
+            onTap: (_, titik) => _saatPetaDiklik(titik),
+            onMapReady: () {
+              _petaSiap = true;
+              final target = _targetPeta;
+              if (target != null) _geserPetaKe(target);
+            },
+            children: [
+              if (_titikPeta != null)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: [_patokanKurirTerpilih, _titikPeta!],
+                      color: TemaWarna.cokelatUtama,
+                      strokeWidth: 3.5,
+                    ),
+                  ],
                 ),
-                children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    fallbackUrl: 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.example.makanyuk',
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: _patokanKurirTerpilih,
+                    width: 34,
+                    height: 34,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: TemaWarna.cokelatUtama,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      child: const Icon(
+                        Icons.storefront_rounded,
+                        size: 18,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                   if (_titikPeta != null)
-                    PolylineLayer(
-                      polylines: [
-                        Polyline(
-                          points: [_patokanKurirTerpilih, _titikPeta!],
-                          color: TemaWarna.cokelatUtama,
-                          strokeWidth: 3.5,
-                        ),
-                      ],
-                    ),
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: _patokanKurirTerpilih,
-                        width: 34,
-                        height: 34,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: TemaWarna.cokelatUtama,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
-                          ),
-                          child: const Icon(
-                            Icons.storefront_rounded,
-                            size: 18,
-                            color: Colors.white,
-                          ),
-                        ),
+                    Marker(
+                      point: _titikPeta!,
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.topCenter,
+                      child: Icon(
+                        Icons.location_pin,
+                        size: 44,
+                        color: Colors.red.shade700,
                       ),
-                      if (_titikPeta != null)
-                        Marker(
-                          point: _titikPeta!,
-                          width: 44,
-                          height: 44,
-                          alignment: Alignment.topCenter,
-                          child: Icon(
-                            Icons.location_pin,
-                            size: 44,
-                            color: Colors.red.shade700,
-                          ),
-                        ),
-                    ],
-                  ),
+                    ),
                 ],
               ),
-            ),
+            ],
           ),
           const SizedBox(height: 8),
           Teks(

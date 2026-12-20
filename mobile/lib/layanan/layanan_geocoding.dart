@@ -35,8 +35,14 @@ class LayananGeocoding {
 
   static const String _nominatim = 'https://nominatim.openstreetmap.org';
   static const String _photon = 'https://photon.komoot.io';
-  static const String _agen = 'projek_makanyuk/1.0 (tugas UTS PAPB)';
+  static const String _agen = 'MakanYuk/1.0 (com.kelompok1.makanyuk)';
   static const Duration _batasWaktu = Duration(seconds: 10);
+
+  /// Kebijakan Nominatim: maksimum satu permintaan per detik secara global,
+  /// termasuk bila pengguna mengetuk peta beberapa kali berturut-turut.
+  static const Duration _jedaNominatim = Duration(milliseconds: 1100);
+  static Future<void> _antreanNominatim = Future<void>.value();
+  static DateTime? _waktuNominatimTerakhir;
 
   static const Map<String, String> _header = {
     'User-Agent': _agen,
@@ -79,7 +85,7 @@ class LayananGeocoding {
       },
     );
 
-    final bodi = await _ambil(uri);
+    final bodi = await _ambil(uri, batasiNominatim: true);
     if (bodi == null) return null;
 
     try {
@@ -152,7 +158,7 @@ class LayananGeocoding {
       },
     );
 
-    final bodi = await _ambil(uri);
+    final bodi = await _ambil(uri, batasiNominatim: true);
     if (bodi == null) return null;
 
     try {
@@ -261,8 +267,24 @@ class LayananGeocoding {
   // Util
   // ---------------------------------------------------------------------------
 
+  /// Menunggu giliran agar permintaan ke Nominatim tidak melampaui batas
+  /// satu permintaan per detik, lalu mencatat waktu mulai permintaan.
+  Future<void> _tungguGiliranNominatim() {
+    final giliran = _antreanNominatim.then((_) async {
+      final terakhir = _waktuNominatimTerakhir;
+      if (terakhir != null) {
+        final sisa = _jedaNominatim - DateTime.now().difference(terakhir);
+        if (sisa > Duration.zero) await Future<void>.delayed(sisa);
+      }
+      _waktuNominatimTerakhir = DateTime.now();
+    });
+    _antreanNominatim = giliran.catchError((_) {});
+    return giliran;
+  }
+
   /// GET dengan batas waktu; `null` + log bila gagal (offline, CORS, rate-limit).
-  Future<String?> _ambil(Uri uri) async {
+  Future<String?> _ambil(Uri uri, {bool batasiNominatim = false}) async {
+    if (batasiNominatim) await _tungguGiliranNominatim();
     try {
       final klien = _klienKustom ?? _klien;
       final respons = await klien.get<String>(

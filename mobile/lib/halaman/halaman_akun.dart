@@ -22,6 +22,7 @@ import '../umum/galat_ui.dart';
 import '../umum/notifikasi_atas.dart';
 import '../umum/tema_warna.dart';
 import '../widget/dialog_metode_pembayaran.dart';
+import '../widget/peta_lokasi.dart';
 import 'halaman_bantuan.dart';
 import 'halaman_notifikasi.dart';
 import 'halaman_promo.dart';
@@ -1600,49 +1601,35 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: SizedBox(
-                        height: 200,
-                        child: FlutterMap(
-                          mapController: _mapController,
-                          options: MapOptions(
-                            initialCenter: const LatLng(-7.9912, 112.6208),
-                            initialZoom: 14,
-                            onTap: (_, titik) => _saatPetaDiklik(titik),
-                            onMapReady: () {
-                              _petaSiap = true;
-                              final target = _targetPeta;
-                              if (target != null) _geserPetaKe(target);
-                            },
-                          ),
-                          children: [
-                            TileLayer(
-                              urlTemplate:
-                                  'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                              fallbackUrl:
-                                  'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                              userAgentPackageName: 'com.example.makanyuk',
-                            ),
-                            if (_titikPeta != null)
-                              MarkerLayer(
-                                markers: [
-                                  Marker(
-                                    point: _titikPeta!,
-                                    width: 44,
-                                    height: 44,
-                                    alignment: Alignment.topCenter,
-                                    child: Icon(
-                                      Icons.location_pin,
-                                      size: 44,
-                                      color: Colors.red.shade700,
-                                    ),
-                                  ),
-                                ],
+                    PetaLokasi(
+                      tinggi: 200,
+                      mapController: _mapController,
+                      initialCenter: const LatLng(-7.9912, 112.6208),
+                      initialZoom: 14,
+                      onTap: (_, titik) => _saatPetaDiklik(titik),
+                      onMapReady: () {
+                        _petaSiap = true;
+                        final target = _targetPeta;
+                        if (target != null) _geserPetaKe(target);
+                      },
+                      children: [
+                        if (_titikPeta != null)
+                          MarkerLayer(
+                            markers: [
+                              Marker(
+                                point: _titikPeta!,
+                                width: 44,
+                                height: 44,
+                                alignment: Alignment.topCenter,
+                                child: Icon(
+                                  Icons.location_pin,
+                                  size: 44,
+                                  color: Colors.red.shade700,
+                                ),
                               ),
-                          ],
-                        ),
-                      ),
+                            ],
+                          ),
+                      ],
                     ),
                     if (_galat != null) ...[
                       const SizedBox(height: 10),

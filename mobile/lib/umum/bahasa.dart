@@ -330,6 +330,7 @@ class Bahasa {
     'Pesanan sudah diterima. Terima kasih!': 'Order has been received. Thank you!',
     'Pesanan yang kamu cari tidak ada atau sudah dihapus.': 'The order you\'re looking for doesn\'t exist or has been removed.',
     'Pesananmu akan segera\ndiantar hingga ke tujuan.': 'Your order will be\ndelivered right to your door.',
+    'Peta gagal dimuat': 'Map failed to load',
     'Peta lokasi pengiriman': 'Delivery location map',
     'Pilih Kurir Pengantaran': 'Choose a Delivery Courier',
     'Pilih Menu Favorit': 'Choose Favorite Menu',

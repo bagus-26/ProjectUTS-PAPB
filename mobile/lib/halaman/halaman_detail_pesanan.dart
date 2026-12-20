@@ -18,6 +18,7 @@ import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
 import '../widget/tombol_utama.dart';
 import '../widget/gambar_menu.dart';
+import '../widget/peta_lokasi.dart';
 import '../widget/sheet_ulasan_produk.dart';
 import 'halaman_pembayaran_xendit.dart';
 import 'halaman_riwayat_pesanan.dart';
@@ -1231,74 +1232,62 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
               pusatLat.isFinite &&
               pusatLng.isFinite) ...[
             const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                height: 165,
-                child: FlutterMap(
-                  options: MapOptions(
-                    initialCenter: LatLng(pusatLat, pusatLng),
-                    initialZoom: 14,
-                    interactionOptions: const InteractionOptions(
-                      flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
-                    ),
-                  ),
-                  children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.kelompok1.makanyuk',
-                    ),
-                    if (rutePoints.length >= 2)
-                      PolylineLayer(
-                        polylines: [
-                          Polyline(
-                            points: rutePoints,
-                            color: TemaWarna.cokelatUtama,
-                            strokeWidth: 3.5,
-                          ),
-                        ],
+            PetaLokasi(
+              tinggi: 165,
+              initialCenter: LatLng(pusatLat, pusatLng),
+              initialZoom: 14,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
+              ),
+              children: [
+                if (rutePoints.length >= 2)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: rutePoints,
+                        color: TemaWarna.cokelatUtama,
+                        strokeWidth: 3.5,
                       ),
-                    MarkerLayer(
-                      markers: [
-                        if (tokoLat != null && tokoLng != null)
-                          Marker(
-                            point: LatLng(tokoLat, tokoLng),
-                            width: 34,
-                            height: 34,
-                            child: const Icon(
-                              Icons.storefront_rounded,
-                              color: TemaWarna.cokelatPekat,
-                              size: 28,
-                            ),
-                          ),
-                        if (kurirLat != null && kurirLng != null)
-                          Marker(
-                            point: LatLng(kurirLat, kurirLng),
-                            width: 38,
-                            height: 38,
-                            child: const Icon(
-                              Icons.delivery_dining_rounded,
-                              color: TemaWarna.cokelatUtama,
-                              size: 32,
-                            ),
-                          ),
-                        if (tujuanLat != null && tujuanLng != null)
-                          Marker(
-                            point: LatLng(tujuanLat, tujuanLng),
-                            width: 34,
-                            height: 34,
-                            child: const Icon(
-                              Icons.location_on_rounded,
-                              color: TemaWarna.hijauBuka,
-                              size: 30,
-                            ),
-                          ),
-                      ],
-                    ),
+                    ],
+                  ),
+                MarkerLayer(
+                  markers: [
+                    if (tokoLat != null && tokoLng != null)
+                      Marker(
+                        point: LatLng(tokoLat, tokoLng),
+                        width: 34,
+                        height: 34,
+                        child: const Icon(
+                          Icons.storefront_rounded,
+                          color: TemaWarna.cokelatPekat,
+                          size: 28,
+                        ),
+                      ),
+                    if (kurirLat != null && kurirLng != null)
+                      Marker(
+                        point: LatLng(kurirLat, kurirLng),
+                        width: 38,
+                        height: 38,
+                        child: const Icon(
+                          Icons.delivery_dining_rounded,
+                          color: TemaWarna.cokelatUtama,
+                          size: 32,
+                        ),
+                      ),
+                    if (tujuanLat != null && tujuanLng != null)
+                      Marker(
+                        point: LatLng(tujuanLat, tujuanLng),
+                        width: 34,
+                        height: 34,
+                        child: const Icon(
+                          Icons.location_on_rounded,
+                          color: TemaWarna.hijauBuka,
+                          size: 30,
+                        ),
+                      ),
                   ],
                 ),
-              ),
+              ],
             ),
             if (kurirLat != null && kurirLng != null) ...[
               const SizedBox(height: 8),
