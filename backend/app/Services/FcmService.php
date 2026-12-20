@@ -43,7 +43,7 @@ class FcmService
             return trim($kredensial['project_id']);
         }
 
-        return 'makanyuk-11185';
+        return '';
     }
 
     public function kirimKePelanggan(

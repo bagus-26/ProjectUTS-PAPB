@@ -237,21 +237,22 @@ class AutentikasiPelangganService
             ]);
         }
 
-        $record = KodeVerifikasiPelanggan::query()
-            ->where('pelanggan_id', $pelanggan->id)
-            ->where('tipe', 'reset_password')
-            ->whereNull('used_at')
-            ->where('expires_at', '>', now())
-            ->orderByDesc('id')
-            ->first();
+        DB::transaction(function () use ($pelanggan, $kode, $passwordBaru): void {
+            $record = KodeVerifikasiPelanggan::query()
+                ->where('pelanggan_id', $pelanggan->id)
+                ->where('tipe', 'reset_password')
+                ->whereNull('used_at')
+                ->where('expires_at', '>', now())
+                ->orderByDesc('id')
+                ->lockForUpdate()
+                ->first();
 
-        if ($record === null || ! hash_equals($record->kode_hash, hash('sha256', trim($kode)))) {
-            throw new ApiException('Kode reset tidak valid atau sudah kedaluwarsa.', 422, null, [
-                'kode' => ['Kode reset tidak valid atau sudah kedaluwarsa.'],
-            ]);
-        }
+            if ($record === null || ! hash_equals($record->kode_hash, hash('sha256', trim($kode)))) {
+                throw new ApiException('Kode reset tidak valid atau sudah kedaluwarsa.', 422, null, [
+                    'kode' => ['Kode reset tidak valid atau sudah kedaluwarsa.'],
+                ]);
+            }
 
-        DB::transaction(function () use ($pelanggan, $record, $passwordBaru): void {
             $record->forceFill(['used_at' => now()])->save();
 
             $pelanggan->forceFill([
@@ -300,21 +301,22 @@ class AutentikasiPelangganService
      */
     public function konfirmasiVerifikasi(Pelanggan $pelanggan, string $saluran, string $kode): Pelanggan
     {
-        $record = KodeVerifikasiPelanggan::query()
-            ->where('pelanggan_id', $pelanggan->id)
-            ->where('tipe', 'verifikasi_'.$saluran)
-            ->whereNull('used_at')
-            ->where('expires_at', '>', now())
-            ->orderByDesc('id')
-            ->first();
+        DB::transaction(function () use ($pelanggan, $saluran, $kode): void {
+            $record = KodeVerifikasiPelanggan::query()
+                ->where('pelanggan_id', $pelanggan->id)
+                ->where('tipe', 'verifikasi_'.$saluran)
+                ->whereNull('used_at')
+                ->where('expires_at', '>', now())
+                ->orderByDesc('id')
+                ->lockForUpdate()
+                ->first();
 
-        if ($record === null || ! hash_equals($record->kode_hash, hash('sha256', trim($kode)))) {
-            throw new ApiException('Kode verifikasi tidak valid atau sudah kedaluwarsa.', 422, null, [
-                'kode' => ['Kode verifikasi tidak valid atau sudah kedaluwarsa.'],
-            ]);
-        }
+            if ($record === null || ! hash_equals($record->kode_hash, hash('sha256', trim($kode)))) {
+                throw new ApiException('Kode verifikasi tidak valid atau sudah kedaluwarsa.', 422, null, [
+                    'kode' => ['Kode verifikasi tidak valid atau sudah kedaluwarsa.'],
+                ]);
+            }
 
-        DB::transaction(function () use ($pelanggan, $record, $saluran): void {
             $record->forceFill(['used_at' => now()])->save();
 
             $kolom = $saluran === 'phone' ? 'phone_verified_at' : 'email_verified_at';
@@ -363,7 +365,7 @@ class AutentikasiPelangganService
         Notifikasi::query()->create([
             'user_id' => $pelanggan->id,
             'judul' => $subjek,
-            'pesan' => $isi,
+            'pesan' => 'Kode keamanan telah dikirim ke email terdaftar kamu dan berlaku selama 15 menit.',
             'tipe' => 'keamanan',
         ]);
 

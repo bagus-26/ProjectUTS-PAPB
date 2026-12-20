@@ -87,7 +87,7 @@ Route::post('/promos/redeem-code', [PromoController::class, 'redeemCode']);
 Route::post('/promos/redeem-point', [PromoController::class, 'redeemPoint']);
 
 Route::get('/support/messages', [SupportController::class, 'index']);
-Route::post('/support/messages', [SupportController::class, 'store']);
+Route::post('/support/messages', [SupportController::class, 'store'])->middleware('throttle:20,1');
 Route::get('/support/unread-count', [SupportController::class, 'unreadCount']);
 
 Route::get('/notifications', [NotifikasiController::class, 'index']);

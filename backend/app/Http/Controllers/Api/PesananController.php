@@ -15,7 +15,9 @@ use App\Support\ResponsApi;
 use App\Support\StatusPesanan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 
 class PesananController extends Controller
@@ -64,9 +66,12 @@ class PesananController extends Controller
         }
 
         // Sinkronkan status invoice agar pembayaran Xendit terdeteksi
-        // walau webhook belum diterima (mis. pengembangan di localhost).
-        $pesanan = $this->pembayaranService->sinkronkan($pesanan);
-        $pesanan->loadMissing(['riwayatStatus', 'ulasan']);
+        // walau webhook belum diterima, dengan throttle 15 detik per pesanan.
+        $cacheKey = 'xendit:sinkron:'.$pesanan->id;
+        if (Cache::add($cacheKey, 1, Carbon::now()->addSeconds(15))) {
+            $pesanan = $this->pembayaranService->sinkronkan($pesanan);
+            $pesanan->loadMissing(['riwayatStatus', 'ulasan']);
+        }
 
         return ResponsApi::sukses($this->representasi($pesanan, true), 'Rincian pesanan berhasil diambil');
     }
@@ -78,11 +83,11 @@ class PesananController extends Controller
             'alasan_pembatalan' => ['nullable', 'string', 'max:500'],
         ]);
 
-        // Status pembayaran (dibayar / menunggu_konfirmasi) tidak boleh dipalsukan
-        // langsung dari klien mobile (FR-PAY-04).
-        if (in_array($data['status'], [StatusPesanan::DIBAYAR, StatusPesanan::MENUNGGU_KONFIRMASI], true)) {
+        // Pelanggan hanya diizinkan membatalkan pesanan belum dibayar atau
+        // mengonfirmasi pesanan yang sudah dikirim menjadi selesai.
+        if (! in_array($data['status'], [StatusPesanan::DIBATALKAN, StatusPesanan::SELESAI], true)) {
             return ResponsApi::gagal(
-                'Status pembayaran hanya dapat diperbarui melalui webhook terverifikasi.',
+                'Status ini hanya dapat diperbarui oleh admin atau melalui webhook pembayaran terverifikasi.',
                 403,
             );
         }

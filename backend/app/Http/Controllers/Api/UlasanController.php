@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Models\UlasanProduk;
 use App\Support\ResponsApi;
+use App\Support\StatusPesanan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -76,6 +78,31 @@ class UlasanController extends Controller
 
         $pelangganId = $this->pelangganId($request);
         $pesananId = isset($data['pesanan_id']) ? (int) $data['pesanan_id'] : null;
+
+        if ($pesananId !== null) {
+            $pesanan = Pesanan::query()
+                ->with('detail:id,pesanan_id,produk_id')
+                ->whereKey($pesananId)
+                ->where('pelanggan_id', $pelangganId)
+                ->first();
+
+            if ($pesanan === null) {
+                return ResponsApi::gagal('Pesanan tidak ditemukan atau bukan milik akun ini.', 404);
+            }
+
+            if ($pesanan->status !== StatusPesanan::SELESAI) {
+                return ResponsApi::gagal('Ulasan hanya dapat dikirim setelah pesanan selesai.', 422, null, [
+                    'pesanan_id' => ['Ulasan hanya dapat dikirim setelah pesanan selesai.'],
+                ]);
+            }
+
+            $adaDiPesanan = $pesanan->detail->contains(fn ($detail): bool => (int) $detail->produk_id === (int) $produk->id);
+            if (! $adaDiPesanan) {
+                return ResponsApi::gagal('Menu ini tidak terdapat dalam pesanan tersebut.', 422, null, [
+                    'pesanan_id' => ['Menu ini tidak terdapat dalam pesanan tersebut.'],
+                ]);
+            }
+        }
 
         $atributCari = [
             'pelanggan_id' => $pelangganId,
@@ -177,7 +204,7 @@ class UlasanController extends Controller
         ]);
     }
 
-    public function video(string $id): Response
+    public function video(Request $request, string $id): Response
     {
         $ulasan = UlasanProduk::query()->find($id);
 
@@ -191,10 +218,35 @@ class UlasanController extends Controller
             return response('Video ulasan rusak.', 404);
         }
 
+        $total = strlen($biner);
+        $mime = $ulasan->video_mime ?: 'video/mp4';
+        $rangeHeader = (string) $request->header('Range', '');
+
+        if ($rangeHeader !== '' && preg_match('/bytes=(\d+)-(\d*)/', $rangeHeader, $cocok) === 1) {
+            $mulai = (int) $cocok[1];
+            $akhir = $cocok[2] !== '' ? min((int) $cocok[2], $total - 1) : ($total - 1);
+
+            if ($mulai >= $total || $mulai > $akhir) {
+                return response('', 416, [
+                    'Content-Range' => "bytes */{$total}",
+                ]);
+            }
+
+            $panjang = $akhir - $mulai + 1;
+
+            return response(substr($biner, $mulai, $panjang), 206, [
+                'Content-Type' => $mime,
+                'Accept-Ranges' => 'bytes',
+                'Content-Range' => "bytes {$mulai}-{$akhir}/{$total}",
+                'Content-Length' => (string) $panjang,
+                'Cache-Control' => 'public, max-age=86400',
+            ]);
+        }
+
         return response($biner, 200, [
-            'Content-Type' => $ulasan->video_mime ?: 'video/mp4',
+            'Content-Type' => $mime,
             'Accept-Ranges' => 'bytes',
-            'Content-Length' => (string) strlen($biner),
+            'Content-Length' => (string) $total,
             'Cache-Control' => 'public, max-age=86400',
         ]);
     }

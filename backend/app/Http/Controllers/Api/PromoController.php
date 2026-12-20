@@ -7,6 +7,7 @@ use App\Models\Pelanggan;
 use App\Models\Promo;
 use App\Models\UserVoucher;
 use App\Support\ResponsApi;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -82,11 +83,20 @@ class PromoController extends Controller
                 ]);
             }
 
-            $voucher = UserVoucher::query()->create([
-                'user_id' => $pelangganId,
-                'promo_id' => $promo->id,
-                'status' => 'active',
-            ])->load('promo');
+            try {
+                $voucher = UserVoucher::query()->create([
+                    'user_id' => $pelangganId,
+                    'promo_id' => $promo->id,
+                    'status' => 'active',
+                ])->load('promo');
+            } catch (QueryException $e) {
+                if (in_array((string) $e->getCode(), ['23000', '23505'], true)) {
+                    return ResponsApi::gagal('Kode promo sudah pernah kamu klaim.', 409, [
+                        'alasan' => 'sudah_diklaim',
+                    ]);
+                }
+                throw $e;
+            }
 
             return ResponsApi::sukses([
                 'poin' => (int) $pelanggan->poin,
@@ -145,11 +155,20 @@ class PromoController extends Controller
 
             $pelanggan->decrement('poin', $promo->point_cost);
 
-            $voucher = UserVoucher::query()->create([
-                'user_id' => $pelangganId,
-                'promo_id' => $promo->id,
-                'status' => 'active',
-            ])->load('promo');
+            try {
+                $voucher = UserVoucher::query()->create([
+                    'user_id' => $pelangganId,
+                    'promo_id' => $promo->id,
+                    'status' => 'active',
+                ])->load('promo');
+            } catch (QueryException $e) {
+                if (in_array((string) $e->getCode(), ['23000', '23505'], true)) {
+                    return ResponsApi::gagal('Kode promo sudah pernah kamu klaim.', 409, [
+                        'alasan' => 'sudah_diklaim',
+                    ]);
+                }
+                throw $e;
+            }
 
             return ResponsApi::sukses([
                 'poin' => (int) $pelanggan->refresh()->poin,

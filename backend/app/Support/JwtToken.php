@@ -99,12 +99,17 @@ class JwtToken
 
     private static function secret(): string
     {
-        $kunci = (string) config('jwt.secret', '');
+        $kunci = trim((string) config('jwt.secret', ''));
         if ($kunci !== '') {
             return $kunci;
         }
 
-        return (string) config('app.key', 'makanyuk-jwt-secret');
+        $appKey = trim((string) config('app.key', ''));
+        if ($appKey !== '') {
+            return $appKey;
+        }
+
+        throw new \RuntimeException('JWT_SECRET atau APP_KEY belum dikonfigurasi.');
     }
 
     private static function base64UrlEncode(string $data): string

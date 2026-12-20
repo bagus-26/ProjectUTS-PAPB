@@ -310,10 +310,10 @@ class CheckoutCoreTest extends TestCase
 
         $pesananId = (int) $checkout->json('data.id');
 
-        // Transisi langsung menunggu_pembayaran -> dikirim dilarang (409)
+        // Transisi operasional menunggu_pembayaran -> dikirim dilarang bagi pelanggan (403)
         $this->patchJson('/api/pesanan/'.$pesananId.'/status', [
             'status' => 'dikirim',
-        ], $siap['headers'])->assertStatus(409);
+        ], $siap['headers'])->assertStatus(403);
 
         // Pembatalan oleh pelanggan sah & mengembalikan stok
         $this->patchJson('/api/pesanan/'.$pesananId.'/status', [
