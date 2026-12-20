@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../konfigurasi/konfigurasi.dart';
+import '../model/info_toko.dart';
 import '../model/isi_keranjang.dart';
 import '../model/item_keranjang.dart';
 import '../model/katalog_promo.dart';
@@ -13,6 +14,7 @@ import '../model/metode_pembayaran.dart';
 import '../model/notifikasi.dart';
 import '../model/pembayaran.dart';
 import '../model/pengguna.dart';
+import '../umum/bahasa.dart';
 import '../model/pesanan.dart';
 import '../model/pesan_dukungan.dart';
 import '../model/produk.dart';
@@ -493,12 +495,26 @@ class LayananApi {
   // Referensi (A3)
   // -------------------------------------------------------------
 
-  /// `GET /api/kurir` — kurir internal beserta tarif sesuai jarak tujuan.
-  Future<List<Kurir>> ambilKurir({double? latitude, double? longitude}) async {
+  /// `GET /api/toko` — jam operasional dan status buka/tutup dari panel Admin.
+  Future<InfoToko> ambilInfoToko() async {
+    final data = await kirim('GET', '/toko');
+    return InfoToko.fromJson(_peta(data));
+  }
+
+  /// `GET /api/kurir` — kurir internal beserta tarif & ketersediaan sesuai jarak tujuan.
+  Future<List<Kurir>> ambilKurir({
+    double? latitude,
+    double? longitude,
+    String? tujuan,
+  }) async {
     final query = <String, dynamic>{};
     if (latitude != null && longitude != null) {
       query['latitude'] = latitude;
       query['longitude'] = longitude;
+    }
+    final tujuanBersih = tujuan?.trim();
+    if (tujuanBersih != null && tujuanBersih.isNotEmpty) {
+      query['tujuan'] = tujuanBersih;
     }
     final data = await kirim(
       'GET',
@@ -507,6 +523,50 @@ class LayananApi {
     );
 
     return _daftar(data).map(Kurir.fromJson).toList();
+  }
+
+  /// `GET /api/rute` — polyline rute jalan dari titik asal ke tujuan.
+  ///
+  /// Bila layanan rute sedang gagal, server mengembalikan polyline garis
+  /// lurus dua titik sebagai cadangan sehingga peta tetap menampilkan rute.
+  Future<List<({double lintang, double bujur})>> ambilRute({
+    required double asalLintang,
+    required double asalBujur,
+    required double tujuanLintang,
+    required double tujuanBujur,
+  }) async {
+    final data = await kirim(
+      'GET',
+      '/rute',
+      query: {
+        'asal_latitude': asalLintang,
+        'asal_longitude': asalBujur,
+        'tujuan_latitude': tujuanLintang,
+        'tujuan_longitude': tujuanBujur,
+      },
+    );
+    final mentah = _peta(data)['polyline'];
+    if (mentah is! List) return const [];
+
+    double? angka(dynamic nilai) {
+      if (nilai is num) return nilai.toDouble();
+      return double.tryParse(nilai?.toString() ?? '');
+    }
+
+    final hasil = <({double lintang, double bujur})>[];
+    for (final item in mentah) {
+      if (item is! Map) continue;
+      final lintang = angka(item['latitude'] ?? item['lat']);
+      final bujur = angka(item['longitude'] ?? item['lng'] ?? item['lon']);
+      if (lintang == null ||
+          bujur == null ||
+          !lintang.isFinite ||
+          !bujur.isFinite) {
+        continue;
+      }
+      hasil.add((lintang: lintang, bujur: bujur));
+    }
+    return hasil;
   }
 
   /// `GET /api/metode-pembayaran` — metode pembayaran aktif.
@@ -614,11 +674,16 @@ class LayananApi {
   Future<Pesanan> ubahStatusPesanan({
     required int id,
     required String status,
+    String? alasanPembatalan,
   }) async {
     final data = await kirim(
       'PATCH',
       '/pesanan/$id/status',
-      body: {'status': status},
+      body: {
+        'status': status,
+        if (alasanPembatalan != null && alasanPembatalan.trim().isNotEmpty)
+          'alasan_pembatalan': alasanPembatalan.trim(),
+      },
     );
 
     return Pesanan.fromJson(
@@ -636,7 +701,7 @@ class LayananApi {
     final data = await kirim('POST', '/pesanan/$id/pembayaran');
 
     if (data is! Map) {
-      throw GalatApi.umum('Halaman pembayaran belum tersedia.');
+      throw GalatApi.umum('Respons pembayaran tidak valid. Silakan coba lagi.');
     }
 
     return Pembayaran.fromJson(Map<String, dynamic>.from(data));
@@ -769,6 +834,11 @@ class LayananApi {
     await kirim('POST', '/notifications/read');
   }
 
+  /// `POST /api/notifications/{id}/read` - menandai satu notifikasi terbaca.
+  Future<void> tandaiSatuNotifikasiTerbaca(int id) async {
+    await kirim('POST', '/notifications/$id/read');
+  }
+
   /// `POST /api/device-tokens` - mendaftarkan token FCM perangkat ini.
   Future<void> simpanTokenPerangkat(String token) async {
     await kirim(
@@ -779,6 +849,7 @@ class LayananApi {
         'platform': defaultTargetPlatform == TargetPlatform.iOS
             ? 'ios'
             : 'android',
+        'locale': Bahasa.inggris ? 'en' : 'id',
       },
     );
   }
@@ -814,13 +885,51 @@ class LayananApi {
     return _peta(data);
   }
 
-  /// `POST /api/produk/{id}/ulasan` — mengirim rating & ulasan menu.
+  /// `POST /api/produk/{id}/ulasan` — mengirim rating, ulasan, foto, dan/atau video.
   Future<Map<String, dynamic>> kirimUlasanProduk({
     required int produkId,
     required int rating,
     String? komentar,
     int? pesananId,
+    String? fotoPath,
+    bool hapusFoto = false,
+    String? videoPath,
+    bool hapusVideo = false,
   }) async {
+    final cleanFoto = fotoPath?.trim();
+    final cleanVideo = videoPath?.trim();
+    final adaFoto = cleanFoto != null && cleanFoto.isNotEmpty;
+    final adaVideo = cleanVideo != null && cleanVideo.isNotEmpty;
+
+    if (adaFoto || adaVideo) {
+      final map = <String, dynamic>{
+        'rating': rating,
+        if (komentar != null && komentar.trim().isNotEmpty)
+          'komentar': komentar.trim(),
+        'pesanan_id': ?pesananId,
+        if (hapusFoto) 'hapus_foto': 1,
+        if (hapusVideo) 'hapus_video': 1,
+      };
+      if (adaFoto) {
+        map['foto'] = await MultipartFile.fromFile(
+          cleanFoto,
+          filename: cleanFoto.split(Platform.pathSeparator).last,
+        );
+      }
+      if (adaVideo) {
+        map['video'] = await MultipartFile.fromFile(
+          cleanVideo,
+          filename: cleanVideo.split(Platform.pathSeparator).last,
+        );
+      }
+      final data = await kirim(
+        'POST',
+        '/produk/$produkId/ulasan',
+        body: FormData.fromMap(map),
+      );
+      return _peta(data);
+    }
+
     final data = await kirim(
       'POST',
       '/produk/$produkId/ulasan',
@@ -829,6 +938,8 @@ class LayananApi {
         if (komentar != null && komentar.trim().isNotEmpty)
           'komentar': komentar.trim(),
         'pesanan_id': ?pesananId,
+        if (hapusFoto) 'hapus_foto': true,
+        if (hapusVideo) 'hapus_video': true,
       },
     );
     return _peta(data);

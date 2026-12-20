@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../umum/format_rupiah.dart';
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Widget kartu pesanan untuk riwayat pesanan
 class KartuPesanan extends StatelessWidget {
@@ -46,7 +47,7 @@ class KartuPesanan extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
+                  Teks(
                     nomorPesanan,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
@@ -62,7 +63,7 @@ class KartuPesanan extends StatelessWidget {
                           : TemaWarna.latarAksenLembut(context),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Text(
+                    child: Teks(
                       status,
                       style: TextStyle(
                         fontSize: 11,
@@ -76,12 +77,12 @@ class KartuPesanan extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              Text(
+              Teks(
                 tanggal,
                 style: TextStyle(fontSize: 11, color: TemaWarna.teksRedup(context)),
               ),
               const Divider(height: 16),
-              Text(
+              Teks(
                 namaProdukUtama,
                 style: TextStyle(
                   fontSize: 14,
@@ -93,11 +94,11 @@ class KartuPesanan extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
+                  Teks(
                     '$jumlahItem Menu',
                     style: TextStyle(fontSize: 12, color: TemaWarna.teksRedup(context)),
                   ),
-                  Text(
+                  Teks(
                     formatRupiah(totalHarga),
                     style: const TextStyle(
                       fontSize: 14,

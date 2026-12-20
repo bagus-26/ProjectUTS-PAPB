@@ -24,13 +24,28 @@ class StatusPesanan
      * @var array<string, array<int, string>>
      */
     public const TRANSISI = [
-        self::MENUNGGU_PEMBAYARAN => [self::MENUNGGU_KONFIRMASI, self::DIBATALKAN],
+        self::MENUNGGU_PEMBAYARAN => [self::DIBAYAR, self::MENUNGGU_KONFIRMASI, self::DIBATALKAN],
         self::MENUNGGU_KONFIRMASI => [self::DIBAYAR, self::DIBATALKAN],
         self::DIBAYAR => [self::DIPROSES],
         self::DIPROSES => [self::DIKIRIM],
         self::DIKIRIM => [self::SELESAI],
         self::SELESAI => [],
         self::DIBATALKAN => [],
+    ];
+
+    /**
+     * Transisi status yang boleh dilakukan pelanggan melalui API.
+     *
+     * Pelanggan hanya boleh membatalkan pesanan yang belum dibayar atau
+     * mengonfirmasi pesanan yang sudah dikirim sebagai selesai. Transisi
+     * operasional lain (diproses, dikirim, dan status pembayaran) hanya boleh
+     * dilakukan admin atau sistem/webhook pembayaran.
+     *
+     * @var array<string, array<int, string>>
+     */
+    public const TRANSISI_PELANGGAN = [
+        self::MENUNGGU_PEMBAYARAN => [self::DIBATALKAN],
+        self::DIKIRIM => [self::SELESAI],
     ];
 
     /**
@@ -52,6 +67,11 @@ class StatusPesanan
     public static function boleh(string $dari, string $ke): bool
     {
         return in_array($ke, self::transisi($dari), true);
+    }
+
+    public static function bolehPelanggan(string $dari, string $ke): bool
+    {
+        return in_array($ke, self::TRANSISI_PELANGGAN[$dari] ?? [], true);
     }
 
     /**
@@ -102,7 +122,8 @@ class StatusPesanan
     public static function aksi(string $dari, string $ke): string
     {
         return match ($dari.'>'.$ke) {
-            self::MENUNGGU_PEMBAYARAN.'>'.self::MENUNGGU_KONFIRMASI => 'Tandai Sudah Dibayar',
+            self::MENUNGGU_PEMBAYARAN.'>'.self::DIBAYAR => 'Tandai Dibayar',
+            self::MENUNGGU_PEMBAYARAN.'>'.self::MENUNGGU_KONFIRMASI => 'Tandai Menunggu Konfirmasi',
             self::MENUNGGU_PEMBAYARAN.'>'.self::DIBATALKAN => 'Batalkan Pesanan',
             self::MENUNGGU_KONFIRMASI.'>'.self::DIBAYAR => 'ACC Pembayaran',
             self::MENUNGGU_KONFIRMASI.'>'.self::DIBATALKAN => 'Tolak Pesanan',

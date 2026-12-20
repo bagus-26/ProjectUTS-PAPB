@@ -7,6 +7,7 @@ use App\Models\Pelanggan;
 use App\Models\Promo;
 use App\Models\UserVoucher;
 use App\Support\ResponsApi;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,40 +49,60 @@ class PromoController extends Controller
         $pelangganId = $this->pelangganId($request);
         $kode = strtoupper(trim($data['code']));
 
-        $promo = Promo::query()
-            ->whereRaw('UPPER(code) = ?', [$kode])
-            ->first();
+        return DB::transaction(function () use ($pelangganId, $kode): JsonResponse {
+            $pelanggan = Pelanggan::query()
+                ->whereKey($pelangganId)
+                ->lockForUpdate()
+                ->first();
 
-        if ($promo === null || ! $promo->is_active) {
-            return ResponsApi::gagal(
-                'Kode promo tidak valid atau sudah tidak aktif.',
-                422,
-                null,
-                ['code' => ['Kode promo tidak valid atau sudah tidak aktif.']],
-            );
-        }
+            if ($pelanggan === null) {
+                return ResponsApi::gagal('Pelanggan tidak ditemukan.', 404);
+            }
 
-        $sudahDiklaim = UserVoucher::query()
-            ->where('user_id', $pelangganId)
-            ->where('promo_id', $promo->id)
-            ->exists();
+            $promo = Promo::query()
+                ->whereRaw('UPPER(code) = ?', [$kode])
+                ->first();
 
-        if ($sudahDiklaim) {
-            return ResponsApi::gagal('Kode promo sudah pernah kamu klaim.', 409, [
-                'alasan' => 'sudah_diklaim',
-            ]);
-        }
+            if ($promo === null || ! $promo->is_active) {
+                return ResponsApi::gagal(
+                    'Kode promo tidak valid atau sudah tidak aktif.',
+                    422,
+                    null,
+                    ['code' => ['Kode promo tidak valid atau sudah tidak aktif.']],
+                );
+            }
 
-        $voucher = UserVoucher::query()->create([
-            'user_id' => $pelangganId,
-            'promo_id' => $promo->id,
-            'status' => 'active',
-        ])->load('promo');
+            $sudahDiklaim = UserVoucher::query()
+                ->where('user_id', $pelangganId)
+                ->where('promo_id', $promo->id)
+                ->exists();
 
-        return ResponsApi::sukses([
-            'poin' => (int) Pelanggan::query()->whereKey($pelangganId)->value('poin'),
-            'voucher' => $this->payloadVoucher($voucher),
-        ], 'Kode promo berhasil diklaim', 201);
+            if ($sudahDiklaim) {
+                return ResponsApi::gagal('Kode promo sudah pernah kamu klaim.', 409, [
+                    'alasan' => 'sudah_diklaim',
+                ]);
+            }
+
+            try {
+                $voucher = UserVoucher::query()->create([
+                    'user_id' => $pelangganId,
+                    'promo_id' => $promo->id,
+                    'status' => 'active',
+                ])->load('promo');
+            } catch (QueryException $e) {
+                if (in_array((string) $e->getCode(), ['23000', '23505'], true)) {
+                    return ResponsApi::gagal('Kode promo sudah pernah kamu klaim.', 409, [
+                        'alasan' => 'sudah_diklaim',
+                    ]);
+                }
+                throw $e;
+            }
+
+            return ResponsApi::sukses([
+                'poin' => (int) $pelanggan->poin,
+                'voucher' => $this->payloadVoucher($voucher),
+            ], 'Kode promo berhasil diklaim', 201);
+        });
     }
 
     public function redeemPoint(Request $request): JsonResponse
@@ -134,11 +155,20 @@ class PromoController extends Controller
 
             $pelanggan->decrement('poin', $promo->point_cost);
 
-            $voucher = UserVoucher::query()->create([
-                'user_id' => $pelangganId,
-                'promo_id' => $promo->id,
-                'status' => 'active',
-            ])->load('promo');
+            try {
+                $voucher = UserVoucher::query()->create([
+                    'user_id' => $pelangganId,
+                    'promo_id' => $promo->id,
+                    'status' => 'active',
+                ])->load('promo');
+            } catch (QueryException $e) {
+                if (in_array((string) $e->getCode(), ['23000', '23505'], true)) {
+                    return ResponsApi::gagal('Kode promo sudah pernah kamu klaim.', 409, [
+                        'alasan' => 'sudah_diklaim',
+                    ]);
+                }
+                throw $e;
+            }
 
             return ResponsApi::sukses([
                 'poin' => (int) $pelanggan->refresh()->poin,

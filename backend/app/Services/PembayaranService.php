@@ -133,18 +133,22 @@ class PembayaranService
 
     /**
      * @param  array<string, mixed>  $payload
+     * @return array{pesanan_id: int|null, diproses: bool, duplikat: bool, catatan: string}
      */
-    public function tanganiCallback(array $payload): void
+    public function tanganiCallback(array $payload): array
     {
+        $externalId = trim((string) ($payload['external_id'] ?? ''));
+        $invoiceId = trim((string) ($payload['id'] ?? ''));
+
         $pesanan = Pesanan::query()
             ->with('metodePembayaran')
-            ->where('nomor_pesanan', (string) ($payload['external_id'] ?? ''))
+            ->where('nomor_pesanan', $externalId)
             ->first();
 
-        if ($pesanan === null && isset($payload['id'])) {
+        if ($pesanan === null && $invoiceId !== '') {
             $pesanan = Pesanan::query()
                 ->with('metodePembayaran')
-                ->where('xendit_invoice_id', (string) $payload['id'])
+                ->where('xendit_invoice_id', $invoiceId)
                 ->first();
         }
 
@@ -153,7 +157,12 @@ class PembayaranService
                 'external_id' => $payload['external_id'] ?? null,
             ]);
 
-            return;
+            return [
+                'pesanan_id' => null,
+                'diproses' => false,
+                'duplikat' => false,
+                'catatan' => 'Pesanan tidak ditemukan untuk external_id tersebut.',
+            ];
         }
 
         if (! self::memakaiXendit($pesanan)) {
@@ -162,33 +171,74 @@ class PembayaranService
                 'external_id' => $payload['external_id'] ?? null,
             ]);
 
-            return;
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => false,
+                'duplikat' => false,
+                'catatan' => 'Pesanan memakai metode non-Xendit.',
+            ];
         }
 
-        $this->terapkanStatus($pesanan, $payload);
+        return $this->terapkanStatus($pesanan, $payload, 'webhook_xendit');
     }
 
     /**
      * @param  array<string, mixed>  $payload
+     * @return array{pesanan_id: int, diproses: bool, duplikat: bool, catatan: string}
      */
-    private function terapkanStatus(Pesanan $pesanan, array $payload): void
+    private function terapkanStatus(Pesanan $pesanan, array $payload, string $aktor = 'sinkron_xendit'): array
     {
-        $status = strtoupper((string) ($payload['status'] ?? ''));
+        $status = strtoupper(trim((string) ($payload['status'] ?? '')));
+        $invoiceId = trim((string) ($payload['id'] ?? ''));
+        $storedInvoiceId = trim((string) ($pesanan->xendit_invoice_id ?? ''));
+        $externalId = trim((string) ($payload['external_id'] ?? ''));
+
+        if ($storedInvoiceId === '') {
+            return $this->tolakCallback($pesanan, 'Invoice Xendit untuk pesanan ini belum tercatat.');
+        }
+
+        if ($invoiceId !== '' && $invoiceId !== $storedInvoiceId) {
+            return $this->tolakCallback($pesanan, 'ID invoice Xendit tidak cocok dengan pesanan.');
+        }
+
+        if ($externalId !== '' && $externalId !== $pesanan->nomor_pesanan) {
+            return $this->tolakCallback($pesanan, 'external_id Xendit tidak cocok dengan nomor pesanan.');
+        }
+
+        $statusPembayaran = in_array($status, ['PAID', 'SETTLED'], true);
+        $sudahDibayar = in_array($pesanan->status, [
+            StatusPesanan::DIBAYAR,
+            StatusPesanan::DIPROSES,
+            StatusPesanan::DIKIRIM,
+            StatusPesanan::SELESAI,
+        ], true);
+
+        if ($statusPembayaran && ! $sudahDibayar && $pesanan->status !== StatusPesanan::DIBATALKAN) {
+            $nominal = $this->nominalPembayaran($payload);
+
+            if ($nominal === null || $nominal !== (int) $pesanan->total) {
+                return $this->tolakCallback(
+                    $pesanan,
+                    'Nominal pembayaran Xendit tidak sesuai dengan total pesanan.',
+                );
+            }
+        }
+
         $perubahan = [];
 
         if ($status !== '') {
             $perubahan['xendit_status'] = $status;
         }
 
-        if (isset($payload['id'])) {
-            $perubahan['xendit_invoice_id'] = (string) $payload['id'];
+        if ($invoiceId !== '') {
+            $perubahan['xendit_invoice_id'] = $invoiceId;
         }
 
-        if (in_array($status, ['PAID', 'SETTLED'], true)) {
+        if ($statusPembayaran) {
             if ($pesanan->status === StatusPesanan::DIBATALKAN) {
                 Log::warning('Pembayaran Xendit diterima untuk pesanan yang sudah dibatalkan.', [
                     'pesanan_id' => $pesanan->id,
-                    'invoice_id' => $payload['id'] ?? $pesanan->xendit_invoice_id,
+                    'invoice_id' => $invoiceId !== '' ? $invoiceId : $pesanan->xendit_invoice_id,
                 ]);
             } else {
                 $perubahan['dibayar_pada'] = $pesanan->dibayar_pada ?? now();
@@ -199,23 +249,115 @@ class PembayaranService
             $pesanan->forceFill($perubahan)->save();
         }
 
-        if (! in_array($status, ['PAID', 'SETTLED'], true)) {
-            return;
+        if (! $statusPembayaran) {
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => false,
+                'duplikat' => false,
+                'catatan' => 'Status Xendit masih '.$status.'.',
+            ];
         }
 
-        if ($pesanan->status !== StatusPesanan::MENUNGGU_PEMBAYARAN) {
-            return;
+        if ($sudahDibayar) {
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => false,
+                'duplikat' => true,
+                'catatan' => 'Notifikasi duplikat — status pesanan sudah '.$pesanan->status.'.',
+            ];
+        }
+
+        if (! in_array($pesanan->status, [
+            StatusPesanan::MENUNGGU_PEMBAYARAN,
+            StatusPesanan::MENUNGGU_KONFIRMASI,
+        ], true)) {
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => false,
+                'duplikat' => false,
+                'catatan' => 'Transisi dilewati karena status sekarang '.$pesanan->status.'.',
+            ];
         }
 
         try {
-            $this->pesananService->ubahStatus($pesanan->id, StatusPesanan::MENUNGGU_KONFIRMASI);
+            $this->pesananService->ubahStatus(
+                $pesanan->id,
+                StatusPesanan::DIBAYAR,
+                aktor: $aktor,
+                catatan: 'Pembayaran terverifikasi otomatis via '.$aktor.' ('.$status.').',
+            );
+
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => true,
+                'duplikat' => false,
+                'catatan' => 'Status pesanan diperbarui otomatis menjadi dibayar.',
+            ];
         } catch (ApiException $exception) {
             // Callback ganda atau admin sudah memproses pesanan: abaikan.
             Log::info('Transisi status setelah pembayaran Xendit dilewati.', [
                 'pesanan_id' => $pesanan->id,
                 'pesan' => $exception->getMessage(),
             ]);
+
+            return [
+                'pesanan_id' => $pesanan->id,
+                'diproses' => false,
+                'duplikat' => true,
+                'catatan' => $exception->getMessage(),
+            ];
         }
+    }
+
+    /**
+     * @return array{pesanan_id: int, diproses: bool, duplikat: bool, catatan: string}
+     */
+    private function tolakCallback(Pesanan $pesanan, string $catatan): array
+    {
+        Log::warning('Callback Xendit ditolak: '.$catatan, [
+            'pesanan_id' => $pesanan->id,
+            'nomor_pesanan' => $pesanan->nomor_pesanan,
+        ]);
+
+        return [
+            'pesanan_id' => $pesanan->id,
+            'diproses' => false,
+            'duplikat' => false,
+            'catatan' => $catatan,
+        ];
+    }
+
+    /**
+     * Mengambil nominal aktual yang dibayarkan dari payload Xendit
+     * (`paid_amount`, dengan cadangan `amount`) dalam satuan rupiah bulat.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function nominalPembayaran(array $payload): ?int
+    {
+        $mentah = null;
+
+        foreach (['paid_amount', 'amount'] as $kunci) {
+            if (! array_key_exists($kunci, $payload) || $payload[$kunci] === null || $payload[$kunci] === '') {
+                continue;
+            }
+
+            $mentah = $payload[$kunci];
+
+            break;
+        }
+
+        if ($mentah === null || is_bool($mentah) || ! is_numeric($mentah)) {
+            return null;
+        }
+
+        $angka = (float) $mentah;
+
+        if (! is_finite($angka) || $angka < 0 || floor($angka) !== $angka) {
+            return null;
+        }
+
+        return (int) $angka;
     }
 
     /**

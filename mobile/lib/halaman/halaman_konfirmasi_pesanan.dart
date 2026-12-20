@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../umum/format_rupiah.dart';
 import '../umum/tema_warna.dart';
 import '../widget/tombol_utama.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Konfirmasi Pesanan Selesai
 class HalamanKonfirmasiPesanan extends StatelessWidget {
@@ -36,7 +37,7 @@ class HalamanKonfirmasiPesanan extends StatelessWidget {
                 child: const Icon(Icons.check_rounded, color: Colors.white, size: 48),
               ),
               const SizedBox(height: 24),
-              Text(
+              Teks(
                 'Pesanan Diterima!',
                 style: TextStyle(
                   fontSize: 22,
@@ -45,7 +46,7 @@ class HalamanKonfirmasiPesanan extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
+              Teks(
                 'Nomor Pesanan: $nomorPesanan\nTotal: ${formatRupiah(totalBayar)}',
                 textAlign: TextAlign.center,
                 style: TextStyle(

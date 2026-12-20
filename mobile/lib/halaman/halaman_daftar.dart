@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_google.dart';
 import '../layanan/sesi_auth.dart';
+import '../pengelola/pengelola_auth.dart';
 import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_utama.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Daftar Akun MakanYuk! (Screen 5).
 class HalamanDaftar extends StatefulWidget {
@@ -95,10 +98,24 @@ class _HalamanDaftarState extends State<HalamanDaftar> {
         phone: phone,
         password: password,
       );
-      await SesiAuth.simpan(
-        tokenBaru: hasil.token,
-        penggunaBaru: hasil.pengguna,
-      );
+      if (mounted) {
+        try {
+          await context.read<PengelolaAuth>().simpanSesi(
+            tokenBaru: hasil.token,
+            penggunaBaru: hasil.pengguna,
+          );
+        } on ProviderNotFoundException {
+          await SesiAuth.simpan(
+            tokenBaru: hasil.token,
+            penggunaBaru: hasil.pengguna,
+          );
+        }
+      } else {
+        await SesiAuth.simpan(
+          tokenBaru: hasil.token,
+          penggunaBaru: hasil.pengguna,
+        );
+      }
 
       if (!mounted) return;
       _bukaBeranda();
@@ -142,12 +159,17 @@ class _HalamanDaftarState extends State<HalamanDaftar> {
 
     final galat = await LayananGoogle.masukDanSimpanSesi(
       _api,
-      labelAksi: 'Daftar',
+      labelAksi: Bahasa.t('Daftar'),
     );
     if (!mounted) return;
 
     setState(() => _sedangGoogle = false);
     if (galat == null) {
+      try {
+        context.read<PengelolaAuth>().sinkronDariSesi();
+      } on ProviderNotFoundException {
+        // Opsional saat pengujian widget terisolasi tanpa MultiProvider.
+      }
       _bukaBeranda();
     } else {
       setState(() => _galatUmum = galat);
@@ -184,7 +206,7 @@ class _HalamanDaftarState extends State<HalamanDaftar> {
                         children: [
                           LogoMakanYuk(lebar: lebarLogo),
                           const SizedBox(height: 10),
-                          Text(
+                          Teks(
                             'Daftar Akun',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -195,7 +217,7 @@ class _HalamanDaftarState extends State<HalamanDaftar> {
                             ),
                           ),
                           const SizedBox(height: 5),
-                          Text(
+                          Teks(
                             'Yuk, buat akun untuk mulai\npesan makanan favoritmu!',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -286,7 +308,7 @@ class _HalamanDaftarState extends State<HalamanDaftar> {
                           ),
                           if (_galatUmum != null) ...[
                             const SizedBox(height: 10),
-                            Text(
+                            Teks(
                               _galatUmum!,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
@@ -308,9 +330,9 @@ class _HalamanDaftarState extends State<HalamanDaftar> {
                           const SizedBox(height: 6),
                           Semantics(
                             button: true,
-                            label: 'Daftar dengan Google',
+                            label: Bahasa.t('Daftar dengan Google'),
                             child: Tooltip(
-                              message: 'Daftar dengan Google',
+                              message: Bahasa.t('Daftar dengan Google'),
                               child: InkWell(
                                 onTap: _sedangProses ? null : _daftarDenganGoogle,
                                 borderRadius: BorderRadius.circular(24),

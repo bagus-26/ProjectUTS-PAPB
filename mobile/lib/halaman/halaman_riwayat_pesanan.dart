@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../model/pesanan.dart';
+import '../pengelola/pengelola_keranjang.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
@@ -12,8 +14,10 @@ import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
 import '../widget/gambar_menu.dart';
+import '../widget/sheet_ulasan_produk.dart';
 import 'halaman_detail_pesanan.dart';
 import 'halaman_utama.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Riwayat Pesanan (MakanYuk! - Kelompok 1)
 ///
@@ -36,7 +40,8 @@ class HalamanRiwayatPesanan extends StatefulWidget {
   State<HalamanRiwayatPesanan> createState() => _HalamanRiwayatPesananState();
 }
 
-class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
+class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan>
+    with WidgetsBindingObserver {
   final LayananApi _layanan = LayananApi();
 
   // Empat keadaan layar eksplisit (PRD 7.2)
@@ -50,27 +55,54 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
   int _halamanSekarang = 1;
   bool _adaBerikutnya = false;
   bool _memuatLagi = false;
+  bool _sedangMemuatSenyap = false;
   Timer? _timerPembaruan;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _muatRiwayat();
+    _mulaiPolling();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _mulaiPolling(muatSekarang: true);
+    } else {
+      _hentikanPolling();
+    }
+  }
+
+  void _mulaiPolling({bool muatSekarang = false}) {
+    _hentikanPolling();
+    if (muatSekarang) {
+      unawaited(_muatRiwayatSenyap());
+    }
     _timerPembaruan = Timer.periodic(
       const Duration(seconds: 3),
-      (_) => _muatRiwayatSenyap(),
+      (_) => unawaited(_muatRiwayatSenyap()),
     );
+  }
+
+  void _hentikanPolling() {
+    _timerPembaruan?.cancel();
+    _timerPembaruan = null;
   }
 
   @override
   void dispose() {
-    _timerPembaruan?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _hentikanPolling();
     super.dispose();
   }
 
   /// Pembaruan senyap tiap 3 detik.
   Future<void> _muatRiwayatSenyap() async {
-    if (_sedangPesanLagi || _memuatLagi) return;
+    if (_sedangPesanLagi || _memuatLagi || _sedangMemuatSenyap) return;
+    _sedangMemuatSenyap = true;
+
     try {
       final hasil = await _layanan.ambilDaftarPesananBerhalaman(
         halaman: 1,
@@ -86,6 +118,8 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
       });
     } catch (_) {
       // Abaikan galat polling.
+    } finally {
+      _sedangMemuatSenyap = false;
     }
   }
 
@@ -148,6 +182,47 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
     }
   }
 
+  Future<void> _bukaUlasanPesanan(Pesanan pesanan) async {
+    Pesanan target = pesanan;
+    if (target.items.isEmpty) {
+      try {
+        target = await _layanan.ambilRincianPesanan(pesanan.id);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Teks('Gagal memuat rincian menu untuk diulas.'),
+          ),
+        );
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    if (!target.items.any((i) => i.produkId != null)) {
+      _bukaDetailPesanan(target);
+      return;
+    }
+
+    final berhasil = await tampilkanSheetUlasanPesanan(
+      context: context,
+      pesananId: target.id,
+      items: target.items,
+    );
+
+    if (berhasil == true && mounted) {
+      await _muatRiwayatSenyap();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Teks('Terima kasih! Ulasan, foto/video berhasil disimpan.'),
+          ),
+        );
+    }
+  }
+
   void _bukaDetailPesanan(Pesanan pesanan) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -182,7 +257,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
       }
 
       try {
-        await _layanan.tambahKeKeranjang(
+        await context.read<PengelolaKeranjang>().tambahItem(
           produkId: item.produkId!,
           jumlah: item.jumlah,
           tingkatPedas: item.tingkatPedas,
@@ -214,7 +289,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
           backgroundColor: berhasil > 0
               ? TemaWarna.hitamTombol
               : TemaWarna.merahHabis,
-          content: Text(pesan.trim()),
+          content: Teks(pesan.trim()),
         ),
       );
   }
@@ -242,7 +317,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             }
           },
         ),
-        title: Text(
+        title: Teks(
           'Riwayat Pesanan',
           style: TextStyle(
             fontSize: 20,
@@ -309,7 +384,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
-                  label: Text(f),
+                  label: Teks(f),
                   selected: aktif,
                   onSelected: (val) {
                     if (val) setState(() => _filterTerpilih = f);
@@ -340,8 +415,8 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             Padding(
               padding: const EdgeInsets.all(32),
               child: Center(
-                child: Text(
-                  'Tidak ada pesanan berstatus $_filterTerpilih.',
+                child: Teks(
+                  'Tidak ada pesanan berstatus ${Bahasa.t(_filterTerpilih)}.',
                   style: TextStyle(color: TemaWarna.teksRedup(context)),
                 ),
               ),
@@ -355,7 +430,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                   width: double.infinity,
                   child: OutlinedButton(
                     onPressed: _memuatLagi ? null : _muatBerikutnya,
-                    child: Text(
+                    child: Teks(
                       _memuatLagi ? 'Memuat...' : 'Muat lebih banyak',
                     ),
                   ),
@@ -394,7 +469,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                Teks(
                   'Pesanan Berhasil Diselesaikan!',
                   style: TextStyle(
                     fontSize: 13,
@@ -403,7 +478,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                Teks(
                   'Terima kasih telah menikmati sajian MakanYuk!.',
                   style: TextStyle(
                     fontSize: 11,
@@ -414,7 +489,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             ),
           ),
           IconButton(
-            tooltip: 'Tutup',
+            tooltip: Bahasa.t('Tutup'),
             icon: const Icon(Icons.close_rounded, size: 18),
             color: TemaWarna.teksRedup(context),
             onPressed: () => setState(() => _bannerTampil = false),
@@ -449,7 +524,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(
+                child: Teks(
                   '${_formatWaktu(pesanan.dibuatPada)}\n${pesanan.nomorPesanan}',
                   style: TextStyle(
                     fontSize: 12,
@@ -485,7 +560,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      Teks(
                         _ringkasanMenu(pesanan),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -496,7 +571,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
+                      Teks(
                         _subItem(pesanan),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -506,7 +581,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
+                      Teks(
                         '${formatRupiah(pesanan.total)} • ${pesanan.items.length} Menu',
                         style: TextStyle(
                           fontSize: 12,
@@ -529,28 +604,47 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (selesai) ...[
-                OutlinedButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context)
-                      ..clearSnackBars()
-                      ..showSnackBar(
-                        const SnackBar(
-                          content: Text('Terima kasih atas ulasanmu!'),
+                Builder(
+                  builder: (_) {
+                    final daftarRating = pesanan.items
+                        .map((i) => i.ulasanSaya?.rating)
+                        .whereType<int>()
+                        .toList();
+                    final sudahDiulas = daftarRating.isNotEmpty;
+                    final rata = sudahDiulas
+                        ? daftarRating.reduce((a, b) => a + b) /
+                              daftarRating.length
+                        : 0.0;
+                    return OutlinedButton.icon(
+                      onPressed: () => _bukaUlasanPesanan(pesanan),
+                      icon: Icon(
+                        sudahDiulas
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 16,
+                        color: sudahDiulas ? Colors.amber.shade700 : null,
+                      ),
+                      label: Teks(
+                        sudahDiulas
+                            ? 'Sudah Diulas (${rata.toStringAsFixed(1)})'
+                            : 'Beri Ulasan',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: sudahDiulas
+                            ? TemaWarna.aksenHarga(context)
+                            : TemaWarna.teksIsi(context),
+                        side: BorderSide(
+                          color: sudahDiulas
+                              ? TemaWarna.aksenHarga(context)
+                              : TemaWarna.garisBatas(context),
                         ),
-                      );
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    );
                   },
-                  icon: const Icon(Icons.star_outline_rounded, size: 16),
-                  label: const Text(
-                    'Beri Ulasan',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: TemaWarna.teksIsi(context),
-                    side: BorderSide(color: TemaWarna.garisBatas(context)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
                 ),
                 const SizedBox(width: 8),
               ],
@@ -558,7 +652,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
                 onPressed:
                     _sedangPesanLagi ? null : () => _pesanLagi(pesanan),
                 icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text(
+                label: const Teks(
                   'Pesan Lagi',
                   style: TextStyle(fontSize: 12),
                 ),
@@ -594,7 +688,7 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan> {
         color: warnaLatar,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Text(
+      child: Teks(
         '● ${pesanan.labelStatus}',
         style: TextStyle(
           fontSize: 11,

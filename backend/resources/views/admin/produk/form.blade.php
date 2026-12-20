@@ -18,11 +18,12 @@
                 <a class="btn btn-sm btn-outline" href="{{ route('admin.produk.index') }}">← Kembali</a>
             </div>
             <h1>{{ $isUbah ? 'Ubah Produk' : 'Tambah Produk Baru' }}</h1>
-            <p>{{ $isUbah ? 'Perubahan langsung terlihat di katalog Flutter.' : 'Lengkapi data menu sesuai kontrak API v1.' }}</p>
+            <p>{{ $isUbah ? 'Perubahan langsung terlihat di katalog & Box Penawaran Spesial Flutter.' : 'Lengkapi data menu sesuai kontrak API v1.' }}</p>
         </div>
     </div>
 
     <form method="POST"
+          enctype="multipart/form-data"
           action="{{ $isUbah ? route('admin.produk.update', $produk) : route('admin.produk.store') }}">
         @csrf
         @if ($isUbah)
@@ -80,6 +81,22 @@
                         <textarea id="deskripsi" name="deskripsi" placeholder="Ceritakan menu ini secara singkat">{{ old('deskripsi', $produk->deskripsi) }}</textarea>
                         @error('deskripsi') <span class="error">{{ $message }}</span> @enderror
                     </div>
+
+                    <div class="field full @error('gambar') has-error @enderror">
+                        <label for="gambar">Foto Menu (opsional)</label>
+                        @if ($isUbah && $produk->gambar_url)
+                            <div style="margin-bottom: 10px; display: flex; align-items: center; gap: 12px;">
+                                <img src="{{ $produk->gambar_url }}" alt="{{ $produk->nama }}" style="width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid #e5d8cc;">
+                                <label class="check" style="margin: 0;">
+                                    <input type="checkbox" name="hapus_gambar" value="1">
+                                    <span>Hapus foto unggahan</span>
+                                </label>
+                            </div>
+                        @endif
+                        <input id="gambar" type="file" name="gambar" accept="image/png,image/jpeg,image/webp">
+                        <span class="help">Format JPG/PNG/WebP maks. 2 MB. Jika kosong, aplikasi memakai foto aset bawaan.</span>
+                        @error('gambar') <span class="error">{{ $message }}</span> @enderror
+                    </div>
                 </div>
 
                 <div class="form-actions">
@@ -121,6 +138,54 @@
 
                     @error('tersedia') <span class="error">{{ $message }}</span> @enderror
                     @error('bisa_pedas') <span class="error">{{ $message }}</span> @enderror
+                </section>
+
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Box Penawaran Spesial (Pelanggan)</h2>
+                            <p class="card-sub">Sinkron langsung dengan banner Penawaran Spesial di halaman Home pelanggan.</p>
+                        </div>
+                    </div>
+
+                    <div class="stack">
+                        <input type="hidden" name="penawaran_spesial" value="0">
+                        <label class="check">
+                            <input type="checkbox" name="penawaran_spesial" value="1"
+                                   @checked((bool) old('penawaran_spesial', $produk->penawaran_spesial ?? false))>
+                            <span>
+                                Tampilkan di Box Penawaran Spesial
+                                <small>Menu ini akan tampil di kartu Penawaran Spesial halaman utama aplikasi pelanggan.</small>
+                            </span>
+                        </label>
+
+                        <div class="field @error('label_penawaran') has-error @enderror">
+                            <label for="label_penawaran">Judul / Badge Banner (opsional)</label>
+                            <input id="label_penawaran" type="text" name="label_penawaran"
+                                   value="{{ old('label_penawaran', $produk->label_penawaran) }}"
+                                   maxlength="60" placeholder="Contoh: DISKON 40% atau MENU BARU">
+                            <span class="help">Kosongkan untuk menampilkan diskon % atau nama menu otomatis.</span>
+                            @error('label_penawaran') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div class="field @error('diskon_persen') has-error @enderror">
+                            <label for="diskon_persen">Persentase Diskon (opsional)</label>
+                            <input id="diskon_persen" type="number" name="diskon_persen"
+                                   value="{{ old('diskon_persen', $produk->diskon_persen) }}"
+                                   min="0" max="99" placeholder="Contoh: 40">
+                            @error('diskon_persen') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div class="field @error('teks_penawaran') has-error @enderror">
+                            <label for="teks_penawaran">Subteks Penawaran (opsional)</label>
+                            <input id="teks_penawaran" type="text" name="teks_penawaran"
+                                   value="{{ old('teks_penawaran', $produk->teks_penawaran) }}"
+                                   maxlength="140" placeholder="Contoh: Menu spesial baru hangat dari dapur">
+                            @error('teks_penawaran') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                    </div>
+
+                    @error('penawaran_spesial') <span class="error">{{ $message }}</span> @enderror
                 </section>
 
                 @if ($isUbah)

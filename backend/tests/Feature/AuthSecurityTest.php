@@ -71,6 +71,9 @@ class AuthSecurityTest extends TestCase
 
     public function test_lupa_password_dan_reset_mengganti_sandi_serta_mencabut_token_lama(): void
     {
+        config(['mail.default' => 'array']);
+        $transport = app('mailer')->getSymfonyTransport();
+
         $pelanggan = Pelanggan::query()->create([
             'nama' => 'Bima',
             'email' => 'bima@makanyuk.test',
@@ -90,7 +93,11 @@ class AuthSecurityTest extends TestCase
             ->latest('id')
             ->value('pesan');
 
-        preg_match('/(\d{6})/', $pesanOtp, $cocok);
+        $this->assertDoesNotMatchRegularExpression('/\b\d{6}\b/', $pesanOtp);
+
+        $emailTerakhir = $transport->messages()->last();
+        $this->assertNotNull($emailTerakhir);
+        preg_match('/(\d{6})/', (string) $emailTerakhir->getOriginalMessage()->getTextBody(), $cocok);
         $kode = $cocok[1] ?? '';
 
         $this->assertSame(6, strlen($kode));
@@ -118,6 +125,9 @@ class AuthSecurityTest extends TestCase
 
     public function test_verifikasi_email_dan_phone_memakai_otp(): void
     {
+        config(['mail.default' => 'array']);
+        $transport = app('mailer')->getSymfonyTransport();
+
         $token = 'token-verif-123';
         $pelanggan = Pelanggan::query()->create([
             'nama' => 'Nadia',
@@ -138,7 +148,11 @@ class AuthSecurityTest extends TestCase
             ->where('tipe', 'keamanan')
             ->latest('id')
             ->value('pesan');
-        preg_match('/(\d{6})/', $pesanEmail, $cocokEmail);
+        $this->assertDoesNotMatchRegularExpression('/\b\d{6}\b/', $pesanEmail);
+
+        $emailPertama = $transport->messages()->last();
+        $this->assertNotNull($emailPertama);
+        preg_match('/(\d{6})/', (string) $emailPertama->getOriginalMessage()->getTextBody(), $cocokEmail);
         $kodeEmail = $cocokEmail[1] ?? '';
 
         $this->postJson('/api/auth/verify/confirm', [
@@ -154,7 +168,11 @@ class AuthSecurityTest extends TestCase
             ->where('tipe', 'keamanan')
             ->latest('id')
             ->value('pesan');
-        preg_match('/(\d{6})/', $pesanPhone, $cocokPhone);
+        $this->assertDoesNotMatchRegularExpression('/\b\d{6}\b/', $pesanPhone);
+
+        $emailKedua = $transport->messages()->last();
+        $this->assertNotNull($emailKedua);
+        preg_match('/(\d{6})/', (string) $emailKedua->getOriginalMessage()->getTextBody(), $cocokPhone);
         $kodePhone = $cocokPhone[1] ?? '';
 
         $this->postJson('/api/auth/verify/confirm', [

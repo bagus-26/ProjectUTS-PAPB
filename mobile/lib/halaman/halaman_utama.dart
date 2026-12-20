@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../layanan/layanan_push.dart';
+import '../pengelola/pengelola_notifikasi.dart';
 import '../umum/tema_warna.dart';
 import '../widget/navigasi_bawah.dart';
 import 'halaman_katalog.dart';
@@ -17,17 +20,69 @@ class HalamanUtama extends StatefulWidget {
   State<HalamanUtama> createState() => _HalamanUtamaState();
 }
 
-class _HalamanUtamaState extends State<HalamanUtama> {
+class _HalamanUtamaState extends State<HalamanUtama>
+    with WidgetsBindingObserver {
   int _indeks = 0;
 
   /// Jejak tab yang dikunjungi agar tombol back kembali ke tab sebelumnya,
   /// bukan langsung menutup aplikasi.
   final List<int> _jejakTab = <int>[];
+  Timer? _timerNotifikasi;
 
   @override
   void initState() {
     super.initState();
-    unawaited(FavoritLokal.sinkronkanDariServer());
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_sinkronkanFavorit());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      LayananPush.prosesTertundaJikaSiap();
+      unawaited(context.read<PengelolaNotifikasi>().segarkan());
+    });
+    _mulaiPolling();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _mulaiPolling(muatSekarang: true);
+    } else {
+      _hentikanPolling();
+    }
+  }
+
+  void _mulaiPolling({bool muatSekarang = false}) {
+    _hentikanPolling();
+    if (muatSekarang && mounted) {
+      unawaited(context.read<PengelolaNotifikasi>().segarkan());
+    }
+    _timerNotifikasi = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) {
+        if (!mounted) return;
+        unawaited(context.read<PengelolaNotifikasi>().segarkan());
+      },
+    );
+  }
+
+  void _hentikanPolling() {
+    _timerNotifikasi?.cancel();
+    _timerNotifikasi = null;
+  }
+
+  Future<void> _sinkronkanFavorit() async {
+    try {
+      await FavoritLokal.sinkronkanDariServer();
+    } catch (galat, jejak) {
+      debugPrint('Sinkronisasi menu favorit gagal: $galat\n$jejak');
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _hentikanPolling();
+    super.dispose();
   }
 
   void _pindahKeTab(int indeks) {

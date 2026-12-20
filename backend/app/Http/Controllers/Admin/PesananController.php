@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\Pesanan;
+use App\Services\OngkirJarakService;
+use App\Services\PembayaranService;
 use App\Services\PesananService;
 use App\Support\StatusPesanan;
 use App\Support\Uang;
@@ -115,13 +117,40 @@ class PesananController extends Controller
         ]);
     }
 
-    public function show(Pesanan $pesanan): View
+    public function show(Pesanan $pesanan, OngkirJarakService $ongkirJarak): View
     {
-        $pesanan->load(['pelanggan', 'kurir', 'metodePembayaran', 'detail', 'voucher.promo']);
+        $pesanan->load(['pelanggan', 'kurir', 'metodePembayaran', 'detail', 'voucher.promo', 'riwayatStatus', 'ulasan']);
+
+        $transisi = StatusPesanan::transisi($pesanan->status);
+        // FR-PAY-04: pesanan Xendit wajib dibayar melalui webhook terverifikasi,
+        // admin tidak bisa menandai dibayar secara manual di panel.
+        if (PembayaranService::memakaiXendit($pesanan) && $pesanan->status === StatusPesanan::MENUNGGU_PEMBAYARAN) {
+            $transisi = array_values(array_filter(
+                $transisi,
+                fn (string $tujuan): bool => $tujuan === StatusPesanan::DIBATALKAN,
+            ));
+        }
+
+        $patokan = $ongkirJarak->koordinatPatokan($pesanan->kurir);
+        $jarakTokoKeTujuan = $ongkirJarak->jarakAntarTitikKm(
+            $patokan['latitude'],
+            $patokan['longitude'],
+            $pesanan->latitude,
+            $pesanan->longitude,
+        );
+        $jarakKurirKeTujuan = $ongkirJarak->jarakAntarTitikKm(
+            $pesanan->kurir_latitude,
+            $pesanan->kurir_longitude,
+            $pesanan->latitude,
+            $pesanan->longitude,
+        );
 
         return view('admin.pesanan.show', [
             'pesanan' => $pesanan,
-            'transisi' => StatusPesanan::transisi($pesanan->status),
+            'transisi' => $transisi,
+            'patokan' => $patokan,
+            'jarakTokoKeTujuan' => $jarakTokoKeTujuan,
+            'jarakKurirKeTujuan' => $jarakKurirKeTujuan,
         ]);
     }
 
@@ -129,10 +158,29 @@ class PesananController extends Controller
     {
         $data = $request->validate([
             'status' => ['required', 'string', Rule::in(StatusPesanan::semua())],
+            'alasan_pembatalan' => ['nullable', 'string', 'max:500'],
         ]);
 
+        if (
+            PembayaranService::memakaiXendit($pesanan)
+            && $pesanan->status === StatusPesanan::MENUNGGU_PEMBAYARAN
+            && in_array($data['status'], [StatusPesanan::DIBAYAR, StatusPesanan::MENUNGGU_KONFIRMASI], true)
+        ) {
+            return redirect()->back()->with(
+                'galat',
+                'Pembayaran Xendit hanya dapat dikonfirmasi otomatis melalui webhook terverifikasi.',
+            );
+        }
+
         try {
-            $pesananService->ubahStatus($pesanan->id, $data['status']);
+            $pesananService->ubahStatus(
+                $pesanan->id,
+                $data['status'],
+                null,
+                'admin',
+                null,
+                $data['alasan_pembatalan'] ?? null,
+            );
         } catch (ApiException $exception) {
             if (
                 is_array($exception->data)
@@ -161,7 +209,7 @@ class PesananController extends Controller
         );
     }
 
-    public function perbaruiTracking(Request $request, Pesanan $pesanan): RedirectResponse
+    public function perbaruiTracking(Request $request, Pesanan $pesanan, OngkirJarakService $ongkirJarak): RedirectResponse
     {
         $data = $request->validate([
             'kurir_nama_petugas' => ['nullable', 'string', 'max:80'],
@@ -170,6 +218,23 @@ class PesananController extends Controller
             'kurir_latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'kurir_longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
+
+        if (
+            empty($data['estimasi_tiba_menit'])
+            && isset($data['kurir_latitude'], $data['kurir_longitude'])
+            && $pesanan->latitude !== null
+            && $pesanan->longitude !== null
+        ) {
+            $jarakSisa = $ongkirJarak->jarakAntarTitikKm(
+                (float) $data['kurir_latitude'],
+                (float) $data['kurir_longitude'],
+                $pesanan->latitude,
+                $pesanan->longitude,
+            );
+            if ($jarakSisa !== null) {
+                $data['estimasi_tiba_menit'] = max(3, (int) round($jarakSisa * 3.5 + 3));
+            }
+        }
 
         $pesanan->update($data);
 

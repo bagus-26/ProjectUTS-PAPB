@@ -9,12 +9,14 @@ use App\Models\MetodePembayaran;
 use App\Models\Pelanggan;
 use App\Models\Pesanan;
 use App\Models\Produk;
+use App\Models\RiwayatStatusPesanan;
 use App\Models\UserVoucher;
 use App\Models\VarianProduk;
 use App\Support\JamOperasiToko;
 use App\Support\NomorPesanan;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class CheckoutService
 {
@@ -150,13 +152,28 @@ class CheckoutService
                 ? (float) $data['longitude']
                 : null;
 
-            $ongkosKirim = $this->ongkirJarak->ongkosKirim($latTujuan, $lngTujuan)
+            $evaluasiKurir = $this->ongkirJarak->evaluasiKurir($kurir, $latTujuan, $lngTujuan, $tujuan);
+            if (! $evaluasiKurir['tersedia']) {
+                $pesanKurir = $evaluasiKurir['alasan_tidak_tersedia']
+                    ?? 'Kurir tidak tersedia untuk lokasi pengiriman ini.';
+
+                throw new ApiException(
+                    $pesanKurir,
+                    422,
+                    ['alasan' => 'kurir_tidak_tersedia'],
+                    ['kurir_id' => [$pesanKurir]],
+                );
+            }
+
+            $ongkosKirim = $this->ongkirJarak->ongkosKirimUntukKurir($kurir, $latTujuan, $lngTujuan)
                 ?? $this->rajaOngkir->ongkosKirim($tujuan)
                 ?? $kurir->tarif;
 
             $voucher = $this->ambilVoucher($pelangganId, $data['user_voucher_id'] ?? null, $subtotal);
             $diskon = $this->hitungDiskon($voucher, $subtotal);
             $total = max(0, $subtotal + $ongkosKirim - $diskon);
+
+            $voucher?->update(['status' => 'reserved']);
 
             $pesanan = Pesanan::query()->create([
                 'nomor_pesanan' => NomorPesanan::berikutnya(),
@@ -182,6 +199,15 @@ class CheckoutService
             ]);
 
             $pesanan->detail()->createMany($detail);
+
+            RiwayatStatusPesanan::query()->create([
+                'pesanan_id' => $pesanan->id,
+                'status_lama' => null,
+                'status_baru' => 'menunggu_pembayaran',
+                'aktor' => 'pelanggan',
+                'catatan' => 'Pesanan dibuat melalui checkout',
+                'created_at' => now(),
+            ]);
 
             foreach ($items->groupBy('produk_id') as $produkId => $itemsProduk) {
                 $produkItem = $produk->get((int) $produkId);
@@ -391,6 +417,23 @@ class CheckoutService
         $pesanan->loadMissing(['kurir', 'metodePembayaran', 'voucher.promo']);
 
         $voucher = $pesanan->voucher;
+        $peringatanPembayaran = null;
+
+        try {
+            $pembayaran = $this->pembayaranService->pastikanInvoice($pesanan);
+        } catch (ApiException $exception) {
+            if (! in_array($exception->getCode(), [502, 503], true)) {
+                throw $exception;
+            }
+
+            Log::warning('Pesanan berhasil dibuat, tetapi invoice pembayaran belum tersedia.', [
+                'pesanan_id' => $pesanan->id,
+                'status' => $exception->getCode(),
+            ]);
+
+            $pembayaran = null;
+            $peringatanPembayaran = 'Invoice pembayaran belum tersedia. Buka kembali detail pesanan untuk mencoba lagi.';
+        }
 
         return [
             'id' => $pesanan->id,
@@ -411,6 +454,8 @@ class CheckoutService
             'total' => $pesanan->total,
             'poin_diberikan' => $pesanan->poin_diberikan,
             'metode_pembayaran' => $pesanan->metodePembayaran?->kode,
+            'pembayaran' => $pembayaran,
+            'peringatan_pembayaran' => $peringatanPembayaran,
             'voucher' => $voucher === null ? null : [
                 'id' => $voucher->id,
                 'status' => $voucher->status,
@@ -422,7 +467,6 @@ class CheckoutService
                     'discount_value' => $voucher->promo->discount_value,
                 ],
             ],
-            'pembayaran' => $this->pembayaranService->pastikanInvoice($pesanan),
         ];
     }
 }

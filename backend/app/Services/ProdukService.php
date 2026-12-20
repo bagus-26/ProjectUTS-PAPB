@@ -17,7 +17,7 @@ class ProdukService
      *
      * @return Builder<Produk>
      */
-    public function queryDaftar(?string $kategori = null, ?string $cari = null): Builder
+    public function queryDaftar(?string $kategori = null, ?string $cari = null, ?bool $penawaranSpesial = null): Builder
     {
         return Produk::query()
             ->with(['varian' => fn ($query) => $query->where('aktif', true)->orderBy('id')])
@@ -25,6 +25,7 @@ class ProdukService
             ->withCount('ulasan as jumlah_ulasan')
             ->when($kategori !== null && $kategori !== '', fn ($query) => $query->where('kategori', $kategori))
             ->when($cari !== null && $cari !== '', fn ($query) => $query->where('nama', 'like', '%'.$cari.'%'))
+            ->when($penawaranSpesial !== null, fn ($query) => $query->where('penawaran_spesial', $penawaranSpesial))
             ->orderBy('id');
     }
 
@@ -33,9 +34,9 @@ class ProdukService
      *
      * @return Builder<Produk>
      */
-    public function queryDaftarPelanggan(?string $kategori = null, ?string $cari = null): Builder
+    public function queryDaftarPelanggan(?string $kategori = null, ?string $cari = null, ?bool $penawaranSpesial = null): Builder
     {
-        return $this->queryDaftar($kategori, $cari)
+        return $this->queryDaftar($kategori, $cari, $penawaranSpesial)
             ->where('tersedia', true)
             ->where('stok', '>', 0);
     }
@@ -45,6 +46,9 @@ class ProdukService
      */
     public function buat(array $data): Produk
     {
+        unset($data['hapus_gambar']);
+        $data['penawaran_spesial'] = (bool) ($data['penawaran_spesial'] ?? false);
+
         return Produk::query()->create($data)->load([
             'varian' => fn ($query) => $query->where('aktif', true)->orderBy('id'),
         ]);
@@ -55,6 +59,11 @@ class ProdukService
      */
     public function ubah(Produk $produk, array $data): Produk
     {
+        unset($data['hapus_gambar']);
+        if (array_key_exists('penawaran_spesial', $data)) {
+            $data['penawaran_spesial'] = (bool) $data['penawaran_spesial'];
+        }
+
         $produk->update($data);
 
         return $produk->load([

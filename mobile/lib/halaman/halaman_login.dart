@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/layanan_google.dart';
 import '../layanan/sesi_auth.dart';
+import '../pengelola/pengelola_auth.dart';
 import '../umum/tema_warna.dart';
 import '../widget/dekorasi_autentikasi.dart';
 import 'halaman_daftar.dart';
 import 'halaman_lupa_password.dart';
 import 'halaman_onboarding.dart';
 import 'halaman_utama.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Login MakanYuk! (Screen 4): Username/Email + Password dan Google Sign-In.
 class HalamanLogin extends StatefulWidget {
@@ -86,10 +89,24 @@ class _HalamanLoginState extends State<HalamanLogin> {
         identitas: identitas,
         password: password,
       );
-      await SesiAuth.simpan(
-        tokenBaru: hasil.token,
-        penggunaBaru: hasil.pengguna,
-      );
+      if (mounted) {
+        try {
+          await context.read<PengelolaAuth>().simpanSesi(
+            tokenBaru: hasil.token,
+            penggunaBaru: hasil.pengguna,
+          );
+        } on ProviderNotFoundException {
+          await SesiAuth.simpan(
+            tokenBaru: hasil.token,
+            penggunaBaru: hasil.pengguna,
+          );
+        }
+      } else {
+        await SesiAuth.simpan(
+          tokenBaru: hasil.token,
+          penggunaBaru: hasil.pengguna,
+        );
+      }
 
       if (!mounted) return;
       _bukaBeranda();
@@ -127,12 +144,17 @@ class _HalamanLoginState extends State<HalamanLogin> {
 
     final galat = await LayananGoogle.masukDanSimpanSesi(
       _api,
-      labelAksi: 'Login',
+      labelAksi: Bahasa.t('Login'),
     );
     if (!mounted) return;
 
     setState(() => _sedangGoogle = false);
     if (galat == null) {
+      try {
+        context.read<PengelolaAuth>().sinkronDariSesi();
+      } on ProviderNotFoundException {
+        // Opsional saat pengujian widget terisolasi tanpa MultiProvider.
+      }
       _bukaBeranda();
     } else {
       setState(() => _galatUmum = galat);
@@ -237,7 +259,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
                                 minimumSize: Size.zero,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
-                              child: Text(
+                              child: Teks(
                                 'Lupa password?',
                                 style: TextStyle(
                                   fontFamily: TemaAutentikasi.fontFamily,
@@ -250,7 +272,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
                           ),
                           if (_galatUmum != null) ...[
                             const SizedBox(height: 12),
-                            Text(
+                            Teks(
                               _galatUmum!,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
@@ -301,7 +323,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
     final gelap = TemaWarna.isGelap(context);
     return Semantics(
       button: true,
-      label: 'Login dengan Google',
+      label: Bahasa.t('Login dengan Google'),
       excludeSemantics: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
@@ -337,7 +359,7 @@ class _HalamanLoginState extends State<HalamanLogin> {
                 children: [
                   const IkonGoogle(ukuran: 20),
                   const SizedBox(width: 10),
-                  Text(
+                  Teks(
                     'Login dengan Google',
                     style: TextStyle(
                       fontFamily: TemaAutentikasi.fontFamily,

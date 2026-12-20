@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../layanan/galat_api.dart';
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Widget tampilan keadaan galat (Error State)
 /// Sesuai Kriteria 6: Menangani 5 jenis galat dengan tampilan dan pesan berbeda
@@ -73,7 +74,7 @@ class TampilanGalat extends StatelessWidget {
               child: Icon(ikon, size: 46, color: TemaWarna.merahHabis),
             ),
             const SizedBox(height: 24),
-            Text(
+            Teks(
               judul,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -83,7 +84,7 @@ class TampilanGalat extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Text(
+            Teks(
               deskripsi,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -111,7 +112,7 @@ class TampilanGalat extends StatelessWidget {
                   ),
                 ),
                 icon: const Icon(Icons.refresh_rounded, size: 20),
-                label: const Text(
+                label: const Teks(
                   'Coba Lagi',
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                 ),

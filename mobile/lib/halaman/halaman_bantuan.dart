@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
+import '../model/info_toko.dart';
 import '../model/pesan_dukungan.dart';
 import '../umum/tema_warna.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_muat.dart';
+import '../umum/bahasa.dart';
 
 /// Pusat Bantuan: percakapan dua arah dengan CS MakanYuk!.
 ///
@@ -21,7 +23,8 @@ class HalamanBantuan extends StatefulWidget {
   State<HalamanBantuan> createState() => _HalamanBantuanState();
 }
 
-class _HalamanBantuanState extends State<HalamanBantuan> {
+class _HalamanBantuanState extends State<HalamanBantuan>
+    with WidgetsBindingObserver {
   static const List<String> _templatCepat = [
     'Pesanan saya belum sampai',
     'Bagaimana cara memakai voucher?',
@@ -34,6 +37,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
 
   Timer? _polling;
   List<PesanDukungan> _pesan = [];
+  InfoToko? _infoToko;
   String? _galat;
   bool _memuat = true;
   bool _mengirim = false;
@@ -42,16 +46,49 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _muatPesan();
+    unawaited(_muatInfoToko());
+    _mulaiPolling();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _mulaiPolling(muatSekarang: true);
+    } else {
+      _hentikanPolling();
+    }
+  }
+
+  void _mulaiPolling({bool muatSekarang = false}) {
+    _hentikanPolling();
+    if (muatSekarang) {
+      unawaited(_muatPesan(tampilkanMemuat: false));
+    }
     _polling = Timer.periodic(
       const Duration(seconds: 5),
-      (_) => _muatPesan(tampilkanMemuat: false),
+      (_) => unawaited(_muatPesan(tampilkanMemuat: false)),
     );
+  }
+
+  void _hentikanPolling() {
+    _polling?.cancel();
+    _polling = null;
+  }
+
+  Future<void> _muatInfoToko() async {
+    try {
+      final info = await _api.ambilInfoToko();
+      if (!mounted) return;
+      setState(() => _infoToko = info);
+    } catch (_) {}
   }
 
   @override
   void dispose() {
-    _polling?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _hentikanPolling();
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
@@ -134,7 +171,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(pesan)));
+      ..showSnackBar(SnackBar(content: Teks(pesan)));
   }
 
   @override
@@ -148,11 +185,11 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            Teks(
               'Pusat Bantuan',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
-            Text(
+            Teks(
               'CS MakanYuk! • Online',
               style: TextStyle(
                 fontSize: 11.5,
@@ -198,8 +235,10 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  'Tim CS membalas pada jam operasional. Balasan masuk ke lonceng notifikasi.',
+                child: Teks(
+                  _infoToko != null
+                      ? 'Tim CS membalas pukul ${_infoToko!.rentangJam} (${Bahasa.t(_infoToko!.labelStatus)}). Balasan masuk ke lonceng notifikasi.'
+                      : 'Tim CS membalas pada jam operasional toko. Balasan masuk ke lonceng notifikasi.',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: TemaWarna.teksJudul(context),
@@ -247,7 +286,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               ),
             ),
             const SizedBox(height: 16),
-            Text(
+            Teks(
               'Ada yang bisa kami bantu?',
               style: TextStyle(
                 fontSize: 16,
@@ -256,7 +295,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               ),
             ),
             const SizedBox(height: 6),
-            Text(
+            Teks(
               'Tulis pesanmu di bawah. Tim CS MakanYuk! akan segera membalas.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12.5, color: TemaWarna.teksRedup(context)),
@@ -280,7 +319,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
           return ActionChip(
             backgroundColor: TemaWarna.latarKartu(context),
             side: BorderSide(color: TemaWarna.garisBatas(context)),
-            label: Text(
+            label: Teks(
               teks,
               style: TextStyle(
                 fontSize: 11.5,
@@ -325,7 +364,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (dariAdmin)
-              Text(
+              Teks(
                 'CS MakanYuk!',
                 style: TextStyle(
                   fontSize: 10.5,
@@ -333,7 +372,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
                   color: TemaWarna.aksenHarga(context),
                 ),
               ),
-            Text(
+            Teks(
               pesan.pesan,
               style: TextStyle(
                 fontSize: 13,
@@ -342,7 +381,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
               ),
             ),
             const SizedBox(height: 3),
-            Text(
+            Teks(
               pesan.waktu,
               style: TextStyle(
                 fontSize: 9.5,
@@ -376,7 +415,7 @@ class _HalamanBantuanState extends State<HalamanBantuan> {
                 maxLength: 1000,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
-                  hintText: 'Tulis pesan untuk CS...',
+                  hintText: Bahasa.t('Tulis pesan untuk CS...'),
                   counterText: '',
                   isDense: true,
                   filled: true,

@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Exceptions\ApiException;
 use App\Models\Keranjang;
 use App\Models\Kurir;
+use App\Models\Pelanggan;
 use App\Models\Produk;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class KeranjangService
 {
@@ -31,6 +33,7 @@ class KeranjangService
         $total = null;
         $hitungJarak = $this->ongkirJarak->hitung($latitude, $longitude);
         $jarakKm = $hitungJarak['jarak_km'] ?? null;
+        $patokan = $this->ongkirJarak->koordinatPatokan();
 
         if ($kurirId !== null) {
             $kurir = Kurir::query()
@@ -44,7 +47,9 @@ class KeranjangService
                 ]);
             }
 
-            $ongkosKirim = $hitungJarak['ongkos_kirim']
+            $patokan = $this->ongkirJarak->koordinatPatokan($kurir);
+            $jarakKm = $this->ongkirJarak->jarakKurirKm($kurir, $latitude, $longitude) ?? $jarakKm;
+            $ongkosKirim = $this->ongkirJarak->ongkosKirimUntukKurir($kurir, $latitude, $longitude)
                 ?? $this->rajaOngkir->ongkosKirim((string) $tujuan)
                 ?? $kurir->tarif;
             $total = $subtotal + $ongkosKirim;
@@ -58,6 +63,9 @@ class KeranjangService
                 'ongkos_kirim' => $ongkosKirim,
                 'total' => $total,
                 'jarak_km' => $jarakKm,
+                'toko_latitude' => $patokan['latitude'],
+                'toko_longitude' => $patokan['longitude'],
+                'patokan_nama' => $patokan['nama'],
             ],
         ];
     }
@@ -68,70 +76,74 @@ class KeranjangService
      */
     public function tambah(int $pelangganId, array $data): array
     {
-        // Lock baris produk agar pemeriksaan stok + tulisan keranjang atomic
-        // dan dua request concurrent tidak melebihi stok (check-then-write).
-        $produk = Produk::query()
-            ->whereKey((int) $data['produk_id'])
-            ->lockForUpdate()
-            ->first();
+        return DB::transaction(function () use ($pelangganId, $data): array {
+            $this->kunciPelanggan($pelangganId);
 
-        if ($produk === null) {
-            throw new ApiException('Produk tidak ditemukan.', 422, null, [
-                'produk_id' => ['Produk tidak ditemukan.'],
-            ]);
-        }
+            // Lock baris produk agar pemeriksaan stok + tulisan keranjang atomic
+            // dan dua request concurrent tidak melebihi stok (check-then-write).
+            $produk = Produk::query()
+                ->whereKey((int) $data['produk_id'])
+                ->lockForUpdate()
+                ->first();
 
-        $this->pastikanProdukTersedia($produk);
+            if ($produk === null) {
+                throw new ApiException('Produk tidak ditemukan.', 422, null, [
+                    'produk_id' => ['Produk tidak ditemukan.'],
+                ]);
+            }
 
-        $varianId = $data['varian_id'] ?? null;
-        $tingkatPedas = $data['tingkat_pedas'] ?? null;
-        $catatan = $data['catatan'] ?? null;
+            $this->pastikanProdukTersedia($produk);
 
-        $jumlahDiKeranjang = (int) Keranjang::query()
-            ->where('pelanggan_id', $pelangganId)
-            ->where('produk_id', $produk->id)
-            ->sum('jumlah');
+            $varianId = $data['varian_id'] ?? null;
+            $tingkatPedas = $data['tingkat_pedas'] ?? null;
+            $catatan = $data['catatan'] ?? null;
 
-        $diminta = $jumlahDiKeranjang + (int) $data['jumlah'];
+            $jumlahDiKeranjang = (int) Keranjang::query()
+                ->where('pelanggan_id', $pelangganId)
+                ->where('produk_id', $produk->id)
+                ->sum('jumlah');
 
-        if ($diminta > $produk->stok) {
-            $this->lemparStokKurang($produk, $diminta);
-        }
+            $diminta = $jumlahDiKeranjang + (int) $data['jumlah'];
 
-        // D-07: gabung baris bila kombinasi produk, varian, tingkat pedas, dan catatan identik.
-        $item = Keranjang::query()
-            ->where('pelanggan_id', $pelangganId)
-            ->where('produk_id', $produk->id)
-            ->where('varian_id', $varianId)
-            ->where('tingkat_pedas', $tingkatPedas)
-            ->where('catatan', $catatan)
-            ->first();
+            if ($diminta > $produk->stok) {
+                $this->lemparStokKurang($produk, $diminta);
+            }
 
-        $jumlahBaru = ($item?->jumlah ?? 0) + (int) $data['jumlah'];
+            // D-07: gabung baris bila kombinasi produk, varian, tingkat pedas, dan catatan identik.
+            $item = Keranjang::query()
+                ->where('pelanggan_id', $pelangganId)
+                ->where('produk_id', $produk->id)
+                ->where('varian_id', $varianId)
+                ->where('tingkat_pedas', $tingkatPedas)
+                ->where('catatan', $catatan)
+                ->first();
 
-        if ($jumlahBaru > 65535) {
-            throw new ApiException('Jumlah item pada satu baris keranjang melebihi batas.', 409, [
-                'alasan' => 'batas_jumlah_item',
-                'maksimum' => 65535,
-            ]);
-        }
+            $jumlahBaru = ($item?->jumlah ?? 0) + (int) $data['jumlah'];
 
-        if ($item === null) {
-            $item = Keranjang::query()->create([
-                'pelanggan_id' => $pelangganId,
-                'produk_id' => $produk->id,
-                'varian_id' => $varianId,
-                'jumlah' => (int) $data['jumlah'],
-                'tingkat_pedas' => $tingkatPedas,
-                'catatan' => $catatan,
-            ]);
-        } else {
-            $item->update(['jumlah' => $jumlahBaru]);
-        }
+            if ($jumlahBaru > 65535) {
+                throw new ApiException('Jumlah item pada satu baris keranjang melebihi batas.', 409, [
+                    'alasan' => 'batas_jumlah_item',
+                    'maksimum' => 65535,
+                ]);
+            }
 
-        $item->load(['produk', 'varian']);
+            if ($item === null) {
+                $item = Keranjang::query()->create([
+                    'pelanggan_id' => $pelangganId,
+                    'produk_id' => $produk->id,
+                    'varian_id' => $varianId,
+                    'jumlah' => (int) $data['jumlah'],
+                    'tingkat_pedas' => $tingkatPedas,
+                    'catatan' => $catatan,
+                ]);
+            } else {
+                $item->update(['jumlah' => $jumlahBaru]);
+            }
 
-        return $this->payloadItem($item);
+            $item->load(['produk', 'varian']);
+
+            return $this->payloadItem($item);
+        });
     }
 
     /**
@@ -139,61 +151,83 @@ class KeranjangService
      */
     public function ubah(int $pelangganId, int $id, int $jumlah): array
     {
-        $item = Keranjang::query()
-            ->where('pelanggan_id', $pelangganId)
-            ->whereKey($id)
-            ->first();
+        return DB::transaction(function () use ($pelangganId, $id, $jumlah): array {
+            $this->kunciPelanggan($pelangganId);
 
-        if ($item === null) {
-            throw new ApiException('Item keranjang tidak ditemukan.', 404);
-        }
+            $item = Keranjang::query()
+                ->where('pelanggan_id', $pelangganId)
+                ->whereKey($id)
+                ->lockForUpdate()
+                ->first();
 
-        // Lock baris produk agar perubahan jumlah tidak melebihi stok saat
-        // ada request concurrent pada produk yang sama.
-        $produk = Produk::query()
-            ->whereKey($item->produk_id)
-            ->lockForUpdate()
-            ->first();
+            if ($item === null) {
+                throw new ApiException('Item keranjang tidak ditemukan.', 404);
+            }
 
-        if ($produk === null) {
-            throw new ApiException('Produk pada keranjang sudah tidak tersedia.', 409, [
-                'alasan' => 'produk_tidak_tersedia',
-                'produk_id' => $item->produk_id,
-            ]);
-        }
+            // Lock baris produk agar perubahan jumlah tidak melebihi stok saat
+            // ada request concurrent pada produk yang sama.
+            $produk = Produk::query()
+                ->whereKey($item->produk_id)
+                ->lockForUpdate()
+                ->first();
 
-        $this->pastikanProdukTersedia($produk);
+            if ($produk === null) {
+                throw new ApiException('Produk pada keranjang sudah tidak tersedia.', 409, [
+                    'alasan' => 'produk_tidak_tersedia',
+                    'produk_id' => $item->produk_id,
+                ]);
+            }
 
-        $jumlahLain = (int) Keranjang::query()
-            ->where('pelanggan_id', $pelangganId)
-            ->where('produk_id', $produk->id)
-            ->whereKeyNot($id)
-            ->sum('jumlah');
+            $this->pastikanProdukTersedia($produk);
 
-        $diminta = $jumlahLain + $jumlah;
+            $jumlahLain = (int) Keranjang::query()
+                ->where('pelanggan_id', $pelangganId)
+                ->where('produk_id', $produk->id)
+                ->whereKeyNot($id)
+                ->sum('jumlah');
 
-        if ($diminta > $produk->stok) {
-            $this->lemparStokKurang($produk, $diminta);
-        }
+            $diminta = $jumlahLain + $jumlah;
 
-        $item->update(['jumlah' => $jumlah]);
-        $item->load(['produk', 'varian']);
+            if ($diminta > $produk->stok) {
+                $this->lemparStokKurang($produk, $diminta);
+            }
 
-        return $this->payloadItem($item);
+            $item->update(['jumlah' => $jumlah]);
+            $item->load(['produk', 'varian']);
+
+            return $this->payloadItem($item);
+        });
     }
 
     public function hapus(int $pelangganId, int $id): void
     {
-        $item = Keranjang::query()
-            ->where('pelanggan_id', $pelangganId)
-            ->whereKey($id)
+        DB::transaction(function () use ($pelangganId, $id): void {
+            $this->kunciPelanggan($pelangganId);
+
+            $item = Keranjang::query()
+                ->where('pelanggan_id', $pelangganId)
+                ->whereKey($id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($item === null) {
+                throw new ApiException('Item keranjang tidak ditemukan.', 404);
+            }
+
+            $item->delete();
+        });
+    }
+
+    private function kunciPelanggan(int $pelangganId): void
+    {
+        $pelanggan = Pelanggan::query()
+            ->whereKey($pelangganId)
+            ->lockForUpdate()
             ->first();
 
-        if ($item === null) {
-            throw new ApiException('Item keranjang tidak ditemukan.', 404);
+        if ($pelanggan === null) {
+            throw new ApiException('Pelanggan tidak ditemukan.', 404);
         }
-
-        $item->delete();
     }
 
     /**

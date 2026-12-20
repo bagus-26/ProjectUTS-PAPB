@@ -6,12 +6,16 @@ import 'package:provider/provider.dart';
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../layanan/sesi_auth.dart';
+import '../model/info_toko.dart';
 import '../model/produk.dart';
+import '../pengelola/pengelola_auth.dart';
+import '../pengelola/pengelola_keranjang.dart';
 import '../pengelola/pengelola_notifikasi.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
 import '../widget/bilah_pencarian.dart';
+import '../widget/gambar_menu.dart';
 import '../widget/kartu_produk.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
@@ -21,6 +25,7 @@ import 'halaman_menu_favorit.dart';
 import 'halaman_notifikasi.dart';
 import 'halaman_rincian_produk.dart';
 import 'halaman_semua_menu.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Home / Katalog Produk (Kelompok 1: Makanan & Minuman).
 ///
@@ -45,7 +50,8 @@ class HalamanKatalog extends StatefulWidget {
   State<HalamanKatalog> createState() => _HalamanKatalogState();
 }
 
-class _HalamanKatalogState extends State<HalamanKatalog> {
+class _HalamanKatalogState extends State<HalamanKatalog>
+    with WidgetsBindingObserver {
   static const List<({String nama, IconData ikon})> _kategoriHome = [
     (nama: 'Semua', ikon: Icons.local_cafe_outlined),
     (nama: 'Minuman', ikon: Icons.local_drink_outlined),
@@ -63,33 +69,114 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   String _kataKunciCari = '';
   Timer? _debounceCari;
+  final PageController _bannerSpesialController = PageController();
+  int _indeksBannerSpesial = 0;
 
   // Data ringkas pengguna untuk top bar personal
   String _namaPengguna = 'Pelanggan';
 
-  // Status Keranjang Ringkas untuk lencana & floating bar
-  int _totalItemKeranjang = 0;
-  int _subtotalKeranjang = 0;
+  // Status operasional toko dari panel Admin (`GET /api/toko`).
+  InfoToko? _infoToko;
+  Timer? _timerStatusToko;
+  bool _sedangMemuatStatusToko = false;
+
+  /// Floating bar keranjang hanya tampil sementara setelah item ditambahkan,
+  /// lalu hilang otomatis setelah 7 detik.
+  bool _tampilkanBarKeranjang = false;
+  Timer? _timerBarKeranjang;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _muatDataProduk();
-    _muatStatusKeranjang();
     _muatProfilRingkas();
-    context.read<PengelolaNotifikasi>().segarkan();
+    _mulaiPemantauanStatusToko();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _muatStatusKeranjang();
+      context.read<PengelolaNotifikasi>().segarkan();
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timerStatusToko?.cancel();
     _debounceCari?.cancel();
+    _timerBarKeranjang?.cancel();
+    _bannerSpesialController.dispose();
     super.dispose();
   }
 
-  /// Nama yang tampil di top bar: nama akun dari sesi login, lalu nama
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _mulaiPemantauanStatusToko();
+    } else {
+      _timerStatusToko?.cancel();
+      _timerStatusToko = null;
+    }
+  }
+
+  /// Memantau buka/tutup toko secara berkala agar lencana di top bar tetap
+  /// selaras dengan jam operasional dan penutupan manual dari panel Admin.
+  void _mulaiPemantauanStatusToko() {
+    _timerStatusToko?.cancel();
+    unawaited(_muatStatusToko());
+    _timerStatusToko = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted) return;
+      unawaited(_muatStatusToko());
+    });
+  }
+
+  Future<void> _muatStatusToko() async {
+    if (_sedangMemuatStatusToko) return;
+    _sedangMemuatStatusToko = true;
+
+    try {
+      final info = await _layanan.ambilInfoToko();
+      if (!mounted) return;
+
+      final lama = _infoToko;
+      if (lama == null ||
+          lama.buka != info.buka ||
+          lama.tutupManual != info.tutupManual ||
+          lama.jamBuka != info.jamBuka ||
+          lama.jamTutup != info.jamTutup ||
+          lama.pesan != info.pesan) {
+        setState(() => _infoToko = info);
+      }
+    } catch (_) {
+      // Pertahankan status terakhir agar lencana tidak berkedip saat offline.
+    } finally {
+      _sedangMemuatStatusToko = false;
+    }
+  }
+
+  /// Menampilkan floating cart bar selama 7 detik sejak item ditambahkan.
+  void _tampilkanBarKeranjangSementara() {
+    _timerBarKeranjang?.cancel();
+    if (!mounted) return;
+
+    setState(() => _tampilkanBarKeranjang = true);
+    _timerBarKeranjang = Timer(const Duration(seconds: 7), () {
+      if (!mounted) return;
+      setState(() => _tampilkanBarKeranjang = false);
+    });
+  }
+
+  void _sembunyikanBarKeranjang() {
+    _timerBarKeranjang?.cancel();
+    if (!mounted || !_tampilkanBarKeranjang) return;
+    setState(() => _tampilkanBarKeranjang = false);
+  }
+
+  /// Nama yang tampil di top bar: nama akun dari Provider auth, lalu nama
   /// penerima pesanan terakhir, dan terakhir sapaan default.
-  String get _namaTampilan {
-    final namaSesi = SesiAuth.pengguna?.nama.trim() ?? '';
+  String _namaTampilanDari(PengelolaAuth auth) {
+    final namaSesi =
+        auth.pengguna?.nama.trim() ?? SesiAuth.pengguna?.nama.trim() ?? '';
     if (namaSesi.isNotEmpty) return namaSesi;
 
     final namaLokal = _namaPengguna.trim();
@@ -144,6 +231,16 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     return daftar.take(4).toList(growable: false);
   }
 
+  /// Menu penawaran spesial yang ditambahkan admin, terbaru di paling depan.
+  List<Produk> get _produkPenawaranSpesial {
+    final daftar = _produkTersedia
+        .where((p) => p.penawaranSpesial)
+        .toList(growable: false);
+    final hasil = List<Produk>.of(daftar);
+    hasil.sort((a, b) => b.id.compareTo(a.id));
+    return hasil;
+  }
+
   /// `GET /api/produk?cari=` — pencarian tetap dikerjakan server.
   /// Hasil disaring lagi di klien agar menu stok habis tidak pernah dirender.
   Future<void> _muatDataProduk({bool tampilkanMemuat = true}) async {
@@ -185,21 +282,13 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     }
   }
 
-  /// Mengambil data keranjang dari server untuk lencana dan floating bar.
+  /// Menyegarkan status keranjang dari server melalui `PengelolaKeranjang`.
   Future<void> _muatStatusKeranjang() async {
-    try {
-      final keranjang = await _layanan.ambilKeranjang();
-      if (!mounted) return;
-      setState(() {
-        _totalItemKeranjang = keranjang.jumlahItem;
-        _subtotalKeranjang = keranjang.ringkasan.subtotal;
-      });
-    } on GalatApi {
-      if (!mounted) return;
-      setState(() {
-        _totalItemKeranjang = 0;
-        _subtotalKeranjang = 0;
-      });
+    final keranjang = context.read<PengelolaKeranjang>();
+    await keranjang.segarkan();
+    if (!mounted) return;
+    if (keranjang.jumlahItem <= 0) {
+      _sembunyikanBarKeranjang();
     }
   }
 
@@ -224,6 +313,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
     if (hasil == true) {
       _muatStatusKeranjang();
+      _tampilkanBarKeranjangSementara();
     }
     if (mounted) setState(() {});
   }
@@ -232,7 +322,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     if (!produk.dapatDipesan) return;
 
     try {
-      await _layanan.tambahKeKeranjang(
+      await context.read<PengelolaKeranjang>().tambahItem(
         produkId: produk.id,
         jumlah: 1,
         varianId: produk.varianPorsi.isNotEmpty
@@ -241,7 +331,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
         tingkatPedas: produk.bisaPedas ? 'tidak_pedas' : null,
       );
 
-      _muatStatusKeranjang();
+      _tampilkanBarKeranjangSementara();
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -249,7 +339,8 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
           backgroundColor: TemaWarna.cokelatPekat,
-          content: Text('${produk.nama} ditambahkan ke keranjang'),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+          content: Teks('${produk.nama} ditambahkan ke keranjang'),
         ),
       );
     } on GalatApi catch (galat) {
@@ -257,13 +348,14 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: TemaWarna.merahHabis,
-          content: Text(galat.pesan),
+          content: Teks(galat.pesan),
         ),
       );
     }
   }
 
   Future<void> _navigasiKeKeranjang() async {
+    _sembunyikanBarKeranjang();
     if (widget.saatBukaKeranjang != null) {
       await widget.saatBukaKeranjang!();
     } else {
@@ -277,6 +369,8 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   /// Membuka halaman Semua Menu dengan tab kategori yang langsung terpilih.
   Future<void> _bukaSemuaMenu({String kategori = 'Semua'}) async {
+    final keranjang = context.read<PengelolaKeranjang>();
+    final jumlahSebelum = keranjang.jumlahItem;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => HalamanSemuaMenu(
@@ -288,11 +382,17 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
     if (!mounted) return;
     await _muatStatusKeranjang();
+    if (!mounted) return;
+    if (keranjang.jumlahItem > jumlahSebelum) {
+      _tampilkanBarKeranjangSementara();
+    }
     if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
+    final totalItemKeranjang = context.watch<PengelolaKeranjang>().jumlahItem;
+
     return Scaffold(
       backgroundColor: TemaWarna.latarHalaman(context),
       body: Stack(
@@ -306,6 +406,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   _muatDataProduk(tampilkanMemuat: false),
                   _muatStatusKeranjang(),
                   _muatProfilRingkas(),
+                  _muatStatusToko(),
                   context.read<PengelolaNotifikasi>().segarkan(),
                 ]);
               },
@@ -317,15 +418,15 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   SliverToBoxAdapter(child: _bangunJudulSeksi()),
                   _bangunAreaKonten(),
                   SliverToBoxAdapter(
-                    child: SizedBox(height: _totalItemKeranjang > 0 ? 120 : 28),
+                    child: SizedBox(height: totalItemKeranjang > 0 ? 120 : 28),
                   ),
                 ],
               ),
             ),
           ),
 
-          // Floating cart bar tetap dipertahankan agar alur keranjang utuh.
-          if (_totalItemKeranjang > 0)
+          // Floating cart bar tampil sementara setelah item ditambahkan.
+          if (totalItemKeranjang > 0 && _tampilkanBarKeranjang)
             Positioned(
               left: 16,
               right: 16,
@@ -360,11 +461,14 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   }
 
   Widget _bangunTopBar() {
+    final auth = context.watch<PengelolaAuth>();
+    final namaTampilan = _namaTampilanDari(auth);
+
     return Row(
       children: [
-        _bangunAvatarPengguna(),
+        _bangunAvatarPengguna(auth, namaTampilan),
         const SizedBox(width: 10),
-        // Label nama pengguna bersifat statis: tidak bisa diketuk.
+        // Identitas pengguna dengan status buka/tutup toko di sisi kanan.
         Expanded(
           child: Container(
             height: 42,
@@ -374,18 +478,31 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: TemaWarna.garisBatas(context)),
             ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                _namaTampilan,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: TemaWarna.teksIsi(context),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Teks(
+                    namaTampilan,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: TemaWarna.teksIsi(context),
+                    ),
+                  ),
                 ),
-              ),
+                if (_infoToko != null) ...[
+                  const SizedBox(width: 10),
+                  Container(
+                    width: 1,
+                    height: 14,
+                    color: TemaWarna.garisBatas(context),
+                  ),
+                  const SizedBox(width: 10),
+                  _bangunStatusToko(_infoToko!),
+                ],
+              ],
             ),
           ),
         ),
@@ -397,10 +514,40 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     );
   }
 
-  Widget _bangunAvatarPengguna() {
-    final nama = _namaTampilan;
+  Widget _bangunStatusToko(InfoToko info) {
+    final gelap = TemaWarna.isGelap(context);
+    final warna = info.buka
+        ? (gelap ? const Color(0xFF81C784) : TemaWarna.hijauBuka)
+        : (gelap ? const Color(0xFFEF9A9A) : TemaWarna.merahHabis);
+
+    return Semantics(
+      label: '${Bahasa.t('Status Toko')}: ${Bahasa.t(info.labelStatus)}',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Teks(
+            Bahasa.statusToko(info.buka),
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1,
+              fontWeight: FontWeight.w600,
+              color: warna,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bangunAvatarPengguna(PengelolaAuth auth, String nama) {
     final inisial = nama.characters.first.toUpperCase();
-    final avatar = SesiAuth.pengguna?.avatar;
+    final avatar = auth.pengguna?.avatar ?? SesiAuth.pengguna?.avatar;
 
     return GestureDetector(
       onTap: widget.saatBukaAkun,
@@ -412,7 +559,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
             : null,
         child: avatar?.isNotEmpty == true
             ? null
-            : Text(
+            : Teks(
                 inisial,
                 style: TextStyle(
                   fontSize: 18,
@@ -467,7 +614,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(color: Colors.white, width: 1),
                     ),
-                    child: Text(
+                    child: Teks(
                       jumlahNotifikasi > 9 ? '9+' : '$jumlahNotifikasi',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
@@ -487,6 +634,8 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   /// Tombol keranjang bulat berbingkai tipis dengan titik indikator.
   Widget _bangunTombolKeranjang() {
+    final totalItemKeranjang = context.watch<PengelolaKeranjang>().jumlahItem;
+
     return Material(
       color: TemaWarna.latarKartu(context),
       shape: const CircleBorder(),
@@ -508,7 +657,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                 size: 22,
                 color: TemaWarna.teksJudul(context),
               ),
-              if (_totalItemKeranjang > 0)
+              if (totalItemKeranjang > 0)
                 Positioned(
                   top: 10,
                   right: 10,
@@ -540,7 +689,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        Teks(
           'Klik, Pesan, Masuk,',
           style: gaya.copyWith(color: TemaWarna.teksIsi(context)),
         ),
@@ -548,11 +697,11 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
           TextSpan(
             children: [
               TextSpan(
-                text: 'Saatnya ',
+                text: Bahasa.t('Saatnya '),
                 style: gaya.copyWith(color: TemaWarna.teksIsi(context)),
               ),
               TextSpan(
-                text: 'Makan Yuk!',
+                text: Bahasa.t('Makan Yuk!'),
                 style: gaya.copyWith(color: TemaWarna.aksenHarga(context)),
               ),
             ],
@@ -575,9 +724,91 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
   }
 
   Widget _bangunBannerPromo() {
+    final daftarSpesial = _produkPenawaranSpesial;
+    if (daftarSpesial.isEmpty) {
+      return _bangunKartuBannerPromo(
+        judulUtama: 'DISKON 40%',
+        subteks: 'Untuk pesanan pertamamu',
+        onPesan: () => _bukaSemuaMenu(),
+      );
+    }
+
+    if (daftarSpesial.length == 1) {
+      return _bangunKartuProdukSpesial(daftarSpesial.first);
+    }
+
+    final indeksAktif = _indeksBannerSpesial.clamp(0, daftarSpesial.length - 1);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 172,
+          child: PageView.builder(
+            controller: _bannerSpesialController,
+            itemCount: daftarSpesial.length,
+            onPageChanged: (indeks) {
+              setState(() => _indeksBannerSpesial = indeks);
+            },
+            itemBuilder: (context, indeks) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: _bangunKartuProdukSpesial(daftarSpesial[indeks]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < daftarSpesial.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == indeksAktif ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  color: i == indeksAktif
+                      ? TemaWarna.aksenHarga(context)
+                      : TemaWarna.teksRedup(context).withAlpha(90),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _bangunKartuProdukSpesial(Produk produk) {
+    final label = produk.labelPenawaran?.trim();
+    final judulUtama = (label != null && label.isNotEmpty)
+        ? label
+        : (produk.diskonPersen != null && produk.diskonPersen! > 0
+              ? 'DISKON ${produk.diskonPersen}%'
+              : produk.nama);
+
+    final teksTambahan = produk.teksPenawaran?.trim();
+    final subteks = (teksTambahan != null && teksTambahan.isNotEmpty)
+        ? '${produk.nama} • ${formatRupiah(produk.harga)}\n$teksTambahan'
+        : '${produk.nama} • ${formatRupiah(produk.harga)}';
+
+    return _bangunKartuBannerPromo(
+      judulUtama: judulUtama,
+      subteks: subteks,
+      onPesan: () => _bukaRincian(produk),
+      produk: produk,
+    );
+  }
+
+  Widget _bangunKartuBannerPromo({
+    required String judulUtama,
+    required String subteks,
+    required VoidCallback onPesan,
+    Produk? produk,
+  }) {
     final gelap = TemaWarna.isGelap(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
+      padding: const EdgeInsets.fromLTRB(18, 14, 12, 14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.centerLeft,
@@ -603,7 +834,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                Teks(
                   'PENAWARAN SPESIAL',
                   style: TextStyle(
                     fontSize: 10,
@@ -616,12 +847,12 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(
-                    'DISKON 40%',
+                  child: Teks(
+                    judulUtama,
                     maxLines: 1,
                     style: TextStyle(
-                      fontSize: 26,
-                      height: 1,
+                      fontSize: 24,
+                      height: 1.05,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.3,
                       color: TemaWarna.teksJudul(context),
@@ -629,8 +860,10 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  'Untuk pesanan pertamamu',
+                Teks(
+                  subteks,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w500,
@@ -639,9 +872,9 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                         : const Color(0xFF7A5A40),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 FilledButton(
-                  onPressed: () => _bukaSemuaMenu(),
+                  onPressed: onPesan,
                   style: FilledButton.styleFrom(
                     backgroundColor: TemaWarna.cokelatPekat,
                     foregroundColor: Colors.white,
@@ -654,7 +887,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  child: const Text('Pesan Sekarang'),
+                  child: const Teks('Pesan Sekarang'),
                 ),
               ],
             ),
@@ -667,19 +900,25 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               child: SizedBox(
                 height: 124,
                 width: double.infinity,
-                child: Image.asset(
-                  'assets/images/menu/Nasi Goreng Spesial.jpg',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    color: const Color(0xFFF3D9C0),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.restaurant_rounded,
-                      size: 40,
-                      color: TemaWarna.cokelatKaramel,
-                    ),
-                  ),
-                ),
+                child: produk != null
+                    ? GambarMenu(
+                        nama: produk.nama,
+                        kategori: produk.kategori,
+                        gambarUrl: produk.gambarUrl,
+                      )
+                    : Image.asset(
+                        'assets/images/menu/Nasi Goreng Spesial.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          color: const Color(0xFFF3D9C0),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.restaurant_rounded,
+                            size: 40,
+                            color: TemaWarna.cokelatKaramel,
+                          ),
+                        ),
+                      ),
               ),
             ),
           ),
@@ -720,7 +959,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(
+                      Teks(
                         kategori.nama,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -751,7 +990,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: Teks(
               judul,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -774,7 +1013,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                Teks(
                   'Lihat Semua',
                   style: TextStyle(
                     fontSize: 13,
@@ -857,6 +1096,8 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
 
   /// Floating Cart Bar sesuai rancangan UI MakanYuk!.
   Widget _bangunFloatingCartBar() {
+    final keranjang = context.watch<PengelolaKeranjang>();
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -890,16 +1131,16 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  '$_totalItemKeranjang item di keranjang',
+                Teks(
+                  '${keranjang.jumlahItem} item di keranjang',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(
-                  formatRupiah(_subtotalKeranjang),
+                Teks(
+                  formatRupiah(keranjang.subtotal),
                   style: TextStyle(
                     color: Colors.white.withAlpha(210),
                     fontSize: 12,
@@ -921,7 +1162,7 @@ class _HalamanKatalogState extends State<HalamanKatalog> {
             ),
             iconAlignment: IconAlignment.end,
             icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-            label: const Text(
+            label: const Teks(
               'Checkout',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
             ),

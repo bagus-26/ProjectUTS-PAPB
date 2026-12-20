@@ -3,7 +3,9 @@ import 'varian_produk.dart';
 /// Model Produk sesuai kontrak API v1 (PRD Bagian 6.4).
 ///
 /// Kolom: `id`, `nama`, `harga`, `kategori`, `stok`, `tersedia`,
-/// `deskripsi` (boleh null), `bisa_pedas`, `waktu_persiapan_menit`, `varian`.
+/// `deskripsi` (boleh null), `bisa_pedas`, `waktu_persiapan_menit`,
+/// `penawaran_spesial`, `label_penawaran`, `diskon_persen`, `teks_penawaran`,
+/// `gambar_url`, `varian`.
 class Produk {
   final int id;
   final String nama;
@@ -14,6 +16,11 @@ class Produk {
   final String? deskripsi;
   final bool bisaPedas;
   final int waktuPersiapanMenit;
+  final bool penawaranSpesial;
+  final String? labelPenawaran;
+  final int? diskonPersen;
+  final String? teksPenawaran;
+  final String? gambarUrl;
   final double ratingRataRata;
   final int jumlahUlasan;
   final List<VarianProduk> varian;
@@ -28,6 +35,11 @@ class Produk {
     this.deskripsi,
     this.bisaPedas = false,
     this.waktuPersiapanMenit = 0,
+    this.penawaranSpesial = false,
+    this.labelPenawaran,
+    this.diskonPersen,
+    this.teksPenawaran,
+    this.gambarUrl,
     this.ratingRataRata = 0.0,
     this.jumlahUlasan = 0,
     this.varian = const [],
@@ -62,10 +74,16 @@ class Produk {
     final varian = varianRaw is List
         ? varianRaw
               .whereType<Map>()
-              .map((item) =>
-                  VarianProduk.fromJson(Map<String, dynamic>.from(item)))
+              .map(
+                (item) => VarianProduk.fromJson(Map<String, dynamic>.from(item)),
+              )
               .toList()
         : <VarianProduk>[];
+
+    final diskonRaw = json['diskon_persen'];
+    final labelRaw = json['label_penawaran']?.toString().trim();
+    final teksRaw = json['teks_penawaran']?.toString().trim();
+    final gambarRaw = json['gambar_url']?.toString().trim();
 
     return Produk(
       id: _bilangan(json['id']),
@@ -77,6 +95,11 @@ class Produk {
       deskripsi: json['deskripsi']?.toString(),
       bisaPedas: _boole(json['bisa_pedas'], nilaiAwal: false),
       waktuPersiapanMenit: _bilangan(json['waktu_persiapan_menit']),
+      penawaranSpesial: _boole(json['penawaran_spesial'], nilaiAwal: false),
+      labelPenawaran: (labelRaw == null || labelRaw.isEmpty) ? null : labelRaw,
+      diskonPersen: diskonRaw == null ? null : _bilangan(diskonRaw),
+      teksPenawaran: (teksRaw == null || teksRaw.isEmpty) ? null : teksRaw,
+      gambarUrl: (gambarRaw == null || gambarRaw.isEmpty) ? null : gambarRaw,
       ratingRataRata: _pecahan(json['rating_rata_rata']),
       jumlahUlasan: _bilangan(json['jumlah_ulasan']),
       varian: varian,
@@ -84,19 +107,24 @@ class Produk {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'nama': nama,
-        'harga': harga,
-        'kategori': kategori,
-        'stok': stok,
-        'tersedia': tersedia,
-        'deskripsi': deskripsi,
-        'bisa_pedas': bisaPedas,
-        'waktu_persiapan_menit': waktuPersiapanMenit,
-        'rating_rata_rata': ratingRataRata,
-        'jumlah_ulasan': jumlahUlasan,
-        'varian': varian.map((item) => item.toJson()).toList(),
-      };
+    'id': id,
+    'nama': nama,
+    'harga': harga,
+    'kategori': kategori,
+    'stok': stok,
+    'tersedia': tersedia,
+    'deskripsi': deskripsi,
+    'bisa_pedas': bisaPedas,
+    'waktu_persiapan_menit': waktuPersiapanMenit,
+    'penawaran_spesial': penawaranSpesial,
+    'label_penawaran': labelPenawaran,
+    'diskon_persen': diskonPersen,
+    'teks_penawaran': teksPenawaran,
+    'gambar_url': gambarUrl,
+    'rating_rata_rata': ratingRataRata,
+    'jumlah_ulasan': jumlahUlasan,
+    'varian': varian.map((item) => item.toJson()).toList(),
+  };
 
   Produk copyWith({
     int? id,
@@ -108,6 +136,11 @@ class Produk {
     String? deskripsi,
     bool? bisaPedas,
     int? waktuPersiapanMenit,
+    bool? penawaranSpesial,
+    String? labelPenawaran,
+    int? diskonPersen,
+    String? teksPenawaran,
+    String? gambarUrl,
     double? ratingRataRata,
     int? jumlahUlasan,
     List<VarianProduk>? varian,
@@ -122,6 +155,11 @@ class Produk {
       deskripsi: deskripsi ?? this.deskripsi,
       bisaPedas: bisaPedas ?? this.bisaPedas,
       waktuPersiapanMenit: waktuPersiapanMenit ?? this.waktuPersiapanMenit,
+      penawaranSpesial: penawaranSpesial ?? this.penawaranSpesial,
+      labelPenawaran: labelPenawaran ?? this.labelPenawaran,
+      diskonPersen: diskonPersen ?? this.diskonPersen,
+      teksPenawaran: teksPenawaran ?? this.teksPenawaran,
+      gambarUrl: gambarUrl ?? this.gambarUrl,
       ratingRataRata: ratingRataRata ?? this.ratingRataRata,
       jumlahUlasan: jumlahUlasan ?? this.jumlahUlasan,
       varian: varian ?? this.varian,

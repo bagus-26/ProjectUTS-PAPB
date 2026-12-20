@@ -14,6 +14,8 @@ class Notifikasi extends Model
         'judul',
         'pesan',
         'tipe',
+        'pesanan_id',
+        'data',
         'is_read',
     ];
 
@@ -23,6 +25,8 @@ class Notifikasi extends Model
     protected function casts(): array
     {
         return [
+            'pesanan_id' => 'integer',
+            'data' => 'array',
             'is_read' => 'boolean',
         ];
     }

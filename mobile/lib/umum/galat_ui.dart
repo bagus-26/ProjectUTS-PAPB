@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../layanan/galat_api.dart';
 import '../umum/tema_warna.dart';
+import 'bahasa.dart';
 
 /// Pesan galat yang ditampilkan pengguna: validasi 422 dipecah per kolom,
 /// 409 `toko_tutup` menampilkan jam operasional dari server (PRD Bagian 7.3).
@@ -34,7 +35,7 @@ void tampilkanGalat(BuildContext context, GalatApi g) {
         behavior: SnackBarBehavior.floating,
         backgroundColor: TemaWarna.merahHabis,
         duration: const Duration(seconds: 4),
-        content: Text(pesanGalat(g)),
+        content: Teks(pesanGalat(g)),
       ),
     );
 }

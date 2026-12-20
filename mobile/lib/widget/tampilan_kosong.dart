@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Widget tampilan keadaan kosong (Empty State)
 /// Sesuai Kriteria 7: Keadaan kosong dipisahkan secara eksplisit dari galat
@@ -42,7 +43,7 @@ class TampilanKosong extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            Text(
+            Teks(
               judul,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -52,7 +53,7 @@ class TampilanKosong extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Text(
+            Teks(
               pesan,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -77,7 +78,7 @@ class TampilanKosong extends StatelessWidget {
                   ),
                 ),
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: Text(
+                label: Teks(
                   teksAksi!,
                   style: const TextStyle(
                     fontSize: 14,

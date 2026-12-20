@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -15,7 +16,13 @@ class UlasanProduk extends Model
         'pesanan_id',
         'rating',
         'komentar',
+        'foto',
+        'foto_mime',
+        'video',
+        'video_mime',
     ];
+
+    protected $hidden = ['foto', 'video'];
 
     /**
      * @return array<string, string>
@@ -25,6 +32,30 @@ class UlasanProduk extends Model
         return [
             'rating' => 'integer',
         ];
+    }
+
+    /**
+     * URL penuh foto ulasan bila pelanggan melampirkan foto.
+     */
+    protected function fotoUrl(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): ?string => ($this->foto === null || $this->foto === '')
+                ? null
+                : url('/api/ulasan/'.$this->id.'/foto').'?v='.($this->updated_at?->timestamp ?? 1),
+        );
+    }
+
+    /**
+     * URL penuh video ulasan bila pelanggan melampirkan video.
+     */
+    protected function videoUrl(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): ?string => ($this->video === null || $this->video === '')
+                ? null
+                : url('/api/ulasan/'.$this->id.'/video').'?v='.($this->updated_at?->timestamp ?? 1),
+        );
     }
 
     /**

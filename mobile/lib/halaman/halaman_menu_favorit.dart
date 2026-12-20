@@ -7,8 +7,7 @@ import '../layanan/layanan_api.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../widget/gambar_menu.dart';
-
-//tolong dibaca dulu bagian kodenya, ini sebagian dari infrastruktur aplikasi
+import '../umum/bahasa.dart';
 
 int? _idProduk(Map<String, dynamic> produk) {
   final nilai = produk['id'];
@@ -85,13 +84,20 @@ class FavoritLokal {
   static bool berisi(int id) => _tersimpan.containsKey(id);
 
   static Future<void>? _sedangSinkron;
+  static int _generasi = 0;
+  static final Map<int, Object> _operasiBerjalan = <int, Object>{};
 
-  static Future<void> sinkronkanDariServer({LayananApi? api}) async {
-    if (_sedangSinkron != null) return _sedangSinkron;
+  static Future<void> sinkronkanDariServer({LayananApi? api}) {
+    final sinkronisasiBerjalan = _sedangSinkron;
+    if (sinkronisasiBerjalan != null) return sinkronisasiBerjalan;
 
-    final proses = () async {
+    final generasi = _generasi;
+    late final Future<void> proses;
+    proses = (() async {
       try {
         final daftar = await (api ?? LayananApi()).ambilFavorit();
+        if (generasi != _generasi) return;
+
         _tersimpan.clear();
         for (final item in daftar) {
           final id = _idProduk(item);
@@ -100,51 +106,90 @@ class FavoritLokal {
           }
         }
         _versi.value++;
-      } catch (_) {
-        // Biarkan daftar lokal apa adanya bila offline atau sesi belum aktif.
       } finally {
-        _sedangSinkron = null;
+        if (identical(_sedangSinkron, proses)) {
+          _sedangSinkron = null;
+        }
       }
-    }();
+    })();
 
     _sedangSinkron = proses;
     return proses;
   }
 
-  static void alihkan(Map<String, dynamic> produk) {
+  static void bersihkan() {
+    _generasi++;
+    _tersimpan.clear();
+    _operasiBerjalan.clear();
+    _sedangSinkron = null;
+    _versi.value++;
+  }
+
+  static Future<void> alihkan(
+    Map<String, dynamic> produk, {
+    LayananApi? api,
+  }) async {
     final id = _idProduk(produk);
+    if (id == null || _operasiBerjalan.containsKey(id)) return;
 
-    if (id == null) {
-      return;
-    }
+    final generasi = _generasi;
+    final operasi = Object();
+    _operasiBerjalan[id] = operasi;
+    final sebelumnya = _tersimpan[id];
+    final akanDihapus = sebelumnya != null;
 
-    if (_tersimpan.containsKey(id)) {
+    if (akanDihapus) {
       _tersimpan.remove(id);
-      _versi.value++;
-      unawaited(_hapusDiServer(id));
     } else {
       _tersimpan[id] = Map<String, dynamic>.from(produk);
-      _versi.value++;
-      unawaited(_tambahDiServer(id));
+    }
+    _versi.value++;
+
+    try {
+      if (akanDihapus) {
+        await (api ?? LayananApi()).hapusFavorit(id);
+      } else {
+        await (api ?? LayananApi()).tambahFavorit(id);
+      }
+    } catch (_) {
+      if (generasi == _generasi) {
+        if (akanDihapus) {
+          _tersimpan[id] = sebelumnya;
+        } else {
+          _tersimpan.remove(id);
+        }
+        _versi.value++;
+      }
+      rethrow;
+    } finally {
+      if (identical(_operasiBerjalan[id], operasi)) {
+        _operasiBerjalan.remove(id);
+      }
     }
   }
 
-  static void hapus(int id) {
-    _tersimpan.remove(id);
+  static Future<void> hapus(int id, {LayananApi? api}) async {
+    if (_operasiBerjalan.containsKey(id)) return;
+
+    final generasi = _generasi;
+    final operasi = Object();
+    _operasiBerjalan[id] = operasi;
+    final sebelumnya = _tersimpan.remove(id);
     _versi.value++;
-    unawaited(_hapusDiServer(id));
-  }
 
-  static Future<void> _tambahDiServer(int id) async {
     try {
-      await LayananApi().tambahFavorit(id);
-    } catch (_) {}
-  }
-
-  static Future<void> _hapusDiServer(int id) async {
-    try {
-      await LayananApi().hapusFavorit(id);
-    } catch (_) {}
+      await (api ?? LayananApi()).hapusFavorit(id);
+    } catch (_) {
+      if (generasi == _generasi && sebelumnya != null) {
+        _tersimpan[id] = sebelumnya;
+        _versi.value++;
+      }
+      rethrow;
+    } finally {
+      if (identical(_operasiBerjalan[id], operasi)) {
+        _operasiBerjalan.remove(id);
+      }
+    }
   }
 }
 
@@ -159,7 +204,23 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
   @override
   void initState() {
     super.initState();
-    unawaited(FavoritLokal.sinkronkanDariServer());
+    unawaited(_sinkronkanFavorit());
+  }
+
+  Future<void> _sinkronkanFavorit() async {
+    try {
+      await FavoritLokal.sinkronkanDariServer();
+    } catch (galat, jejak) {
+      debugPrint('Sinkronisasi menu favorit gagal: $galat\n$jejak');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Teks(
+            'Favorit tidak dapat disinkronkan. Periksa koneksi lalu coba lagi.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _bukaPemilih() async {
@@ -186,10 +247,18 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
     }
   }
 
-  void _hapusFavorit(int id) {
-    setState(() {
-      FavoritLokal.hapus(id);
-    });
+  Future<void> _hapusFavorit(int id) async {
+    try {
+      await FavoritLokal.hapus(id);
+    } catch (galat, jejak) {
+      debugPrint('Penghapusan menu favorit gagal: $galat\n$jejak');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Teks('Favorit tidak dapat dihapus. Silakan coba lagi.'),
+        ),
+      );
+    }
   }
 
   @override
@@ -202,7 +271,7 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
         return Scaffold(
           backgroundColor: TemaWarna.latarHalaman(context),
           appBar: AppBar(
-            title: const Text('Menu Favorit'),
+            title: const Teks('Menu Favorit'),
             backgroundColor: TemaWarna.latarHalaman(context),
             foregroundColor: TemaWarna.teksJudul(context),
             surfaceTintColor: Colors.transparent,
@@ -234,7 +303,7 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
                   backgroundColor: TemaWarna.cokelatUtama,
                   foregroundColor: Colors.white,
                   icon: const Icon(Icons.add),
-                  label: const Text('Tambah Favorit'),
+                  label: const Teks('Tambah Favorit'),
                 ),
         );
       },
@@ -262,7 +331,7 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
               ),
             ),
             const SizedBox(height: 24),
-            Text(
+            Teks(
               'Belum ada menu favorit',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -272,7 +341,7 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
+            Teks(
               'Tandai menu kesukaanmu supaya lebih mudah ditemukan lagi.',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -293,7 +362,7 @@ class _HalamanMenuFavoritState extends State<HalamanMenuFavorit> {
                 ),
               ),
               icon: const Icon(Icons.add),
-              label: const Text('Pilih Menu Favorit'),
+              label: const Teks('Pilih Menu Favorit'),
             ),
           ],
         ),
@@ -312,6 +381,7 @@ class _KartuFavorit extends StatelessWidget {
   Widget build(BuildContext context) {
     final nama = _teks(produk['nama'], 'Produk');
     final kategori = _teks(produk['kategori'], 'Menu');
+    final gambarUrl = produk['gambar_url']?.toString();
     final harga = _angka(produk['harga']);
     final stok = _angka(produk['stok']);
     final tersedia = produk['tersedia'] != false && stok > 0;
@@ -340,6 +410,7 @@ class _KartuFavorit extends StatelessWidget {
               child: GambarMenu(
                 nama: nama,
                 kategori: kategori,
+                gambarUrl: gambarUrl,
               ),
             ),
           ),
@@ -348,7 +419,7 @@ class _KartuFavorit extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
+                Teks(
                   nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -359,7 +430,7 @@ class _KartuFavorit extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                Teks(
                   kategori,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -371,7 +442,7 @@ class _KartuFavorit extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: <Widget>[
-                    Text(
+                    Teks(
                       _formatRupiah(harga),
                       style: TextStyle(
                         fontSize: 14,
@@ -390,7 +461,7 @@ class _KartuFavorit extends StatelessWidget {
                           color: TemaWarna.latarBadgeMerah(context),
                           borderRadius: BorderRadius.circular(999),
                         ),
-                        child: const Text(
+                        child: const Teks(
                           'Habis',
                           style: TextStyle(
                             fontSize: 10,
@@ -407,7 +478,7 @@ class _KartuFavorit extends StatelessWidget {
           ),
           IconButton(
             onPressed: saatDihapus,
-            tooltip: 'Hapus dari favorit',
+            tooltip: Bahasa.t('Hapus dari favorit'),
             icon: const Icon(Icons.favorite, color: Colors.red),
           ),
         ],
@@ -472,12 +543,19 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
     }
   }
 
-  void _alihkan(Map<String, dynamic> produk) {
-    setState(() {
-      FavoritLokal.alihkan(produk);
-    });
-
-    widget.saatBerubah();
+  Future<void> _alihkan(Map<String, dynamic> produk) async {
+    try {
+      await FavoritLokal.alihkan(produk);
+      widget.saatBerubah();
+    } catch (galat, jejak) {
+      debugPrint('Pembaruan menu favorit gagal: $galat\n$jejak');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Teks('Favorit tidak dapat diperbarui. Silakan coba lagi.'),
+        ),
+      );
+    }
   }
 
   @override
@@ -505,7 +583,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: Text(
+                    child: Teks(
                       'Pilih Menu Favorit',
                       style: TextStyle(
                         fontSize: 18,
@@ -516,7 +594,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    tooltip: 'Tutup',
+                    tooltip: Bahasa.t('Tutup'),
                     icon: const Icon(Icons.close),
                   ),
                 ],
@@ -551,7 +629,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
           children: <Widget>[
             Icon(Icons.cloud_off, size: 44, color: TemaWarna.aksenUtama(context)),
             const SizedBox(height: 12),
-            Text(
+            Teks(
               _pesanGalat.isEmpty ? 'Menu belum bisa dimuat.' : _pesanGalat,
               textAlign: TextAlign.center,
               style: TextStyle(color: TemaWarna.teksJudul(context)),
@@ -560,7 +638,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
             OutlinedButton.icon(
               onPressed: _muatProduk,
               icon: const Icon(Icons.refresh),
-              label: const Text('Coba lagi'),
+              label: const Teks('Coba lagi'),
             ),
           ],
         ),
@@ -581,7 +659,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
               color: TemaWarna.aksenUtama(context),
             ),
             const SizedBox(height: 12),
-            Text(
+            Teks(
               'Belum ada produk yang bisa dipilih.',
               textAlign: TextAlign.center,
               style: TextStyle(color: TemaWarna.teksJudul(context)),
@@ -590,7 +668,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
             OutlinedButton.icon(
               onPressed: _muatProduk,
               icon: const Icon(Icons.refresh),
-              label: const Text('Muat ulang'),
+              label: const Teks('Muat ulang'),
             ),
           ],
         ),
@@ -618,7 +696,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
             color: TemaWarna.latarKartu(context),
             borderRadius: BorderRadius.circular(18),
             child: InkWell(
-              onTap: id == null ? null : () => _alihkan(produk),
+              onTap: id == null ? null : () => unawaited(_alihkan(produk)),
               borderRadius: BorderRadius.circular(18),
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -643,7 +721,7 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(
+                          Teks(
                             nama,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -653,9 +731,9 @@ class _LembarPilihFavoritState extends State<_LembarPilihFavorit> {
                             ),
                           ),
                           const SizedBox(height: 3),
-                          Text(
+                          Teks(
                             '${_formatRupiah(harga)} • '
-                            '${tersedia ? 'Tersedia' : 'Habis'}',
+                            '${tersedia ? Bahasa.t('Tersedia') : Bahasa.t('Habis')}',
                             style: TextStyle(
                               fontSize: 12,
                               color: TemaWarna.teksRedup(context),

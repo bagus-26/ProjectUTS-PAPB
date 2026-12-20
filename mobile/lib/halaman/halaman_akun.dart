@@ -14,15 +14,21 @@ import '../layanan/layanan_lokasi.dart';
 import '../layanan/sesi_auth.dart';
 import '../model/pengguna.dart';
 import '../model/profil_pelanggan.dart';
+import '../pengelola/pengelola_auth.dart';
+import '../pengelola/pengelola_keranjang.dart';
 import '../pengelola/pengelola_notifikasi.dart';
 import '../pengelola/pengelola_tema.dart';
 import '../umum/galat_ui.dart';
 import '../umum/notifikasi_atas.dart';
 import '../umum/tema_warna.dart';
+import '../widget/dialog_metode_pembayaran.dart';
+import '../widget/peta_lokasi.dart';
 import 'halaman_bantuan.dart';
 import 'halaman_notifikasi.dart';
 import 'halaman_promo.dart';
 import 'halaman_login.dart';
+import 'halaman_menu_favorit.dart';
+import '../umum/bahasa.dart';
 
 /// Tab Profil pelanggan, mengikuti rancangan `assets/images/profil.png`.
 ///
@@ -46,6 +52,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
   String? _galat;
   bool _memuat = true;
   bool _mengunggahFoto = false;
+  String? _nomorKartuTersimpan;
 
   @override
   void initState() {
@@ -128,9 +135,9 @@ class _HalamanAkunState extends State<HalamanAkun> {
       final baru = await _api.unggahAvatar(gambar.path);
       if (!mounted) return;
 
-      final pengguna = SesiAuth.pengguna;
+      final pengguna = context.read<PengelolaAuth>().pengguna ?? SesiAuth.pengguna;
       if (pengguna != null) {
-        await SesiAuth.perbaruiPengguna(
+        await context.read<PengelolaAuth>().perbaruiPengguna(
           Pengguna(
             id: pengguna.id,
             nama: pengguna.nama,
@@ -144,7 +151,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
 
       setState(() {
         _profil = baru;
-        _pengguna = SesiAuth.pengguna;
+        _pengguna = context.read<PengelolaAuth>().pengguna ?? SesiAuth.pengguna;
       });
       tampilkanNotifikasiAtas(
         'Foto Profil Diperbarui',
@@ -184,7 +191,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
         },
         child: StatefulBuilder(
           builder: (context, ubahDialog) => AlertDialog(
-            title: const Text('Ubah Profil'),
+            title: const Teks('Ubah Profil'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -192,34 +199,34 @@ class _HalamanAkunState extends State<HalamanAkun> {
                   TextField(
                     controller: namaController,
                     textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama lengkap',
-                      hintText: 'Contoh: Budi Santoso',
+                    decoration: InputDecoration(
+                      labelText: Bahasa.t('Nama lengkap'),
+                      hintText: Bahasa.t('Contoh: Budi Santoso'),
                     ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: phoneController,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Nomor WhatsApp',
-                      hintText: 'Contoh: 081234567890',
+                    decoration: InputDecoration(
+                      labelText: Bahasa.t('Nomor WhatsApp'),
+                      hintText: Bahasa.t('Contoh: 081234567890'),
                     ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      hintText: 'nama@email.com',
+                    decoration: InputDecoration(
+                      labelText: Bahasa.t('Email'),
+                      hintText: Bahasa.t('nama@email.com'),
                     ),
                   ),
                   if (galat != null) ...[
                     const SizedBox(height: 10),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Text(
+                      child: Teks(
                         galat!,
                         style: const TextStyle(
                           color: TemaWarna.merahHabis,
@@ -239,7 +246,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                         dialogAktif = false;
                         Navigator.of(dialogContext).pop(false);
                       },
-                child: const Text('Batal'),
+                child: const Teks('Batal'),
               ),
               FilledButton(
                 onPressed: menyimpan
@@ -290,7 +297,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Simpan'),
+                    : const Teks('Simpan'),
               ),
             ],
           ),
@@ -329,38 +336,15 @@ class _HalamanAkunState extends State<HalamanAkun> {
     try {
       final metode = await _api.ambilMetodePembayaran();
       if (!mounted) return;
-      await showDialog<void>(
+      await tampilkanDialogMetodePembayaran(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Metode pembayaran'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final item in metode.where((item) => item.aktif))
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        size: 17,
-                        color: TemaWarna.hijauBuka,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(item.nama)),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Tutup'),
-            ),
-          ],
-        ),
+        daftarMetode: metode,
+        nomorKartuTersimpan: _nomorKartuTersimpan,
+        onKartuDisimpan: (empatDigit) {
+          if (mounted) {
+            setState(() => _nomorKartuTersimpan = empatDigit);
+          }
+        },
       );
     } on GalatApi catch (galat) {
       _tampilkanPesan(galat.pesan);
@@ -369,22 +353,20 @@ class _HalamanAkunState extends State<HalamanAkun> {
     }
   }
 
-  Future<void> _bukaVerifikasi(String saluran) async {
+  Future<void> _bukaVerifikasiEmail() async {
     final profil = _profil;
     if (profil == null) return;
 
-    final target = saluran == 'email' ? profil.email : profil.phone;
+    final target = profil.email;
     if (target == null || target.trim().isEmpty) {
       _tampilkanPesan(
-        saluran == 'email'
-            ? 'Isi alamat email melalui tombol Ubah Profil terlebih dahulu.'
-            : 'Isi nomor WhatsApp melalui tombol Ubah Profil terlebih dahulu.',
+        'Isi alamat email melalui tombol Ubah Profil terlebih dahulu.',
       );
       return;
     }
 
     try {
-      await _api.mintaKodeVerifikasi(saluran);
+      await _api.mintaKodeVerifikasi('email');
     } on GalatApi catch (g) {
       _tampilkanPesan(g.pesan);
       return;
@@ -402,17 +384,14 @@ class _HalamanAkunState extends State<HalamanAkun> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, perbarui) => AlertDialog(
-          title: Text(
-            saluran == 'email' ? 'Verifikasi Email' : 'Verifikasi Nomor HP',
-          ),
+          title: const Teks('Verifikasi Email'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              Teks(
                 'Masukkan kode OTP 6 digit yang dikirim ke '
-                '${saluran == 'email' ? 'email & ' : ''}kotak notifikasi akun '
-                'untuk ${target.trim()}.',
+                'email & kotak notifikasi akun untuk ${target.trim()}.',
                 style: const TextStyle(fontSize: 13),
               ),
               const SizedBox(height: 12),
@@ -421,8 +400,8 @@ class _HalamanAkunState extends State<HalamanAkun> {
                 keyboardType: TextInputType.number,
                 maxLength: 6,
                 decoration: InputDecoration(
-                  labelText: 'Kode OTP (6 digit)',
-                  errorText: galatKode,
+                  labelText: Bahasa.t('Kode OTP (6 digit)'),
+                  errorText: galatKode == null ? null : Bahasa.t(galatKode!),
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -433,7 +412,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
               onPressed: sedangKonfirmasi
                   ? null
                   : () => Navigator.of(ctx).pop(false),
-              child: const Text('Batal'),
+              child: const Teks('Batal'),
             ),
             FilledButton(
               onPressed: sedangKonfirmasi
@@ -450,7 +429,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                       });
                       try {
                         await _api.konfirmasiVerifikasi(
-                          saluran: saluran,
+                          saluran: 'email',
                           kode: kode,
                         );
                         if (ctx.mounted) Navigator.of(ctx).pop(true);
@@ -466,7 +445,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                         });
                       }
                     },
-              child: Text(sedangKonfirmasi ? 'Memproses...' : 'Verifikasi'),
+              child: Teks(sedangKonfirmasi ? 'Memproses...' : 'Verifikasi'),
             ),
           ],
         ),
@@ -476,11 +455,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
 
     if (berhasil == true && mounted) {
       await _muatProfil(tampilkanMemuat: false);
-      _tampilkanPesan(
-        saluran == 'email'
-            ? 'Email berhasil diverifikasi.'
-            : 'Nomor HP berhasil diverifikasi.',
-      );
+      _tampilkanPesan('Email berhasil diverifikasi.');
     }
   }
 
@@ -507,23 +482,23 @@ class _HalamanAkunState extends State<HalamanAkun> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(pesan)));
+      ..showSnackBar(SnackBar(content: Teks(pesan)));
   }
 
   Future<void> _keluar() async {
     final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Keluar dari akun?'),
-        content: const Text('Anda perlu masuk kembali untuk memesan.'),
+        title: const Teks('Keluar dari akun?'),
+        content: const Teks('Anda perlu masuk kembali untuk memesan.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal'),
+            child: const Teks('Batal'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Keluar'),
+            child: const Teks('Keluar'),
           ),
         ],
       ),
@@ -532,6 +507,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
     if (konfirmasi != true) return;
 
     LayananLokasi.alamatPengirimanPilihan = null;
+    FavoritLokal.bersihkan();
 
     try {
       await _api.keluarAkun();
@@ -539,10 +515,13 @@ class _HalamanAkunState extends State<HalamanAkun> {
       // Token lokal tetap dihapus walau server tidak terjangkau.
     }
 
-    await SesiAuth.hapus();
-
     if (mounted) {
+      await context.read<PengelolaAuth>().keluar();
+      if (!mounted) return;
+      context.read<PengelolaKeranjang>().kosongkan();
       context.read<PengelolaNotifikasi>().tandaiTerbaca();
+    } else {
+      await SesiAuth.hapus();
     }
 
     try {
@@ -572,7 +551,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
+                    child: Teks(
                       'Profil Saya',
                       style: TextStyle(
                         fontSize: 27,
@@ -625,7 +604,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                       color: TemaWarna.merahHabis,
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text(
+                    child: Teks(
                       jumlah > 9 ? '9+' : '$jumlah',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
@@ -655,7 +634,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              Teks(
                 _galat ?? 'Profil tidak tersedia.',
                 textAlign: TextAlign.center,
               ),
@@ -665,7 +644,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                   backgroundColor: TemaWarna.cokelatPekat,
                 ),
                 onPressed: _muatProfil,
-                child: const Text('Coba lagi'),
+                child: const Teks('Coba lagi'),
               ),
             ],
           ),
@@ -762,7 +741,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    Teks(
                       profil.nama,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -773,7 +752,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                       ),
                     ),
                     const SizedBox(height: 5),
-                    Text(
+                    Teks(
                       profil.phone?.trim().isNotEmpty == true
                           ? '${profil.phone} • ${profil.email ?? ''}'
                           : (profil.email ?? 'Nomor WhatsApp belum diisi'),
@@ -797,16 +776,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                           terverifikasi: profil.emailTerverifikasi,
                           onTap: profil.emailTerverifikasi
                               ? null
-                              : () => _bukaVerifikasi('email'),
-                        ),
-                        _chipVerifikasi(
-                          label: profil.phoneTerverifikasi
-                              ? 'HP Terverifikasi'
-                              : 'Verifikasi HP',
-                          terverifikasi: profil.phoneTerverifikasi,
-                          onTap: profil.phoneTerverifikasi
-                              ? null
-                              : () => _bukaVerifikasi('phone'),
+                              : _bukaVerifikasiEmail,
                         ),
                       ],
                     ),
@@ -863,14 +833,14 @@ class _HalamanAkunState extends State<HalamanAkun> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            Teks(
                               'Voucher Saya',
                               style: TextStyle(
                                 fontSize: 10.5,
                                 color: TemaWarna.teksRedup(context),
                               ),
                             ),
-                            Text(
+                            Teks(
                               '${profil.voucherAktif} Voucher',
                               style: TextStyle(
                                 fontSize: 14,
@@ -911,14 +881,14 @@ class _HalamanAkunState extends State<HalamanAkun> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            Teks(
                               'Poin Reward',
                               style: TextStyle(
                                 fontSize: 10.5,
                                 color: TemaWarna.teksRedup(context),
                               ),
                             ),
-                            Text(
+                            Teks(
                               '${_formatAngka(profil.poin)} Pts',
                               style: TextStyle(
                                 fontSize: 14,
@@ -948,7 +918,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                 ),
               ),
               onPressed: _bukaPromo,
-              child: const Text(
+              child: const Teks(
                 'Tukar Poin & Lihat Promo',
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
               ),
@@ -980,7 +950,9 @@ class _HalamanAkunState extends State<HalamanAkun> {
           _barisMenu(
             ikon: Icons.credit_card_rounded,
             judul: 'Metode Pembayaran',
-            keterangan: 'QRIS, GoPay, DANA, OVO, Transfer Bank',
+            keterangan: _nomorKartuTersimpan != null
+                ? 'QRIS, E-Wallet, Virtual Account, Kartu •••• $_nomorKartuTersimpan'
+                : 'QRIS, E-Wallet, Virtual Account, Kartu Kredit',
             saatDitekan: _tampilkanMetodePembayaran,
           ),
           _garis(),
@@ -1014,58 +986,197 @@ class _HalamanAkunState extends State<HalamanAkun> {
           ),
           _garis(),
           Consumer<PengelolaTema>(
-            builder: (context, pengelolaTema, _) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: TemaWarna.latarAksenLembut(context),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      pengelolaTema.isGelap
-                          ? Icons.dark_mode_rounded
-                          : Icons.light_mode_rounded,
-                      size: 20,
-                      color: TemaWarna.aksenUtama(context),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Mode Gelap',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: TemaWarna.teksJudul(context),
-                          ),
-                        ),
-                        Text(
-                          'Sesuaikan tampilan aplikasi',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: TemaWarna.teksRedup(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch.adaptive(
-                    value: pengelolaTema.isGelap,
-                    activeTrackColor: TemaWarna.cokelatUtama,
-                    onChanged: pengelolaTema.aturModeGelap,
-                  ),
-                ],
-              ),
-            ),
+            builder: (context, pengelolaTema, _) {
+              final mode = pengelolaTema.mode;
+              final ikon = switch (mode) {
+                ThemeMode.system => Icons.brightness_auto_rounded,
+                ThemeMode.dark => Icons.dark_mode_rounded,
+                ThemeMode.light => Icons.light_mode_rounded,
+              };
+              final keterangan = switch (mode) {
+                ThemeMode.system =>
+                  'Mengikuti tema HP (${pengelolaTema.isGelap ? 'Gelap' : 'Terang'})',
+                ThemeMode.dark => 'Gelap',
+                ThemeMode.light => 'Terang',
+              };
+              return _barisMenu(
+                ikon: ikon,
+                judul: 'Tema Aplikasi',
+                keterangan: keterangan,
+                saatDitekan: _pilihTema,
+              );
+            },
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _pilihTema() async {
+    final pengelolaTema = context.read<PengelolaTema>();
+    final modeSekarang = pengelolaTema.mode;
+    final modeTerpilih = await showModalBottomSheet<ThemeMode>(
+      context: context,
+      backgroundColor: TemaWarna.latarKartu(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: TemaWarna.garisBatas(sheetContext),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Teks(
+                    'Tema Aplikasi',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: TemaWarna.teksJudul(sheetContext),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Teks(
+                    'Pilih tampilan atau ikuti tema bawaan HP',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: TemaWarna.teksRedup(sheetContext),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _opsiTema(
+                  sheetContext,
+                  mode: ThemeMode.system,
+                  terpilih: modeSekarang == ThemeMode.system,
+                  ikon: Icons.brightness_auto_rounded,
+                  judul: 'Ikuti Sistem',
+                  keterangan: 'Otomatis mengikuti tema HP',
+                ),
+                _opsiTema(
+                  sheetContext,
+                  mode: ThemeMode.light,
+                  terpilih: modeSekarang == ThemeMode.light,
+                  ikon: Icons.light_mode_rounded,
+                  judul: 'Terang',
+                  keterangan: 'Selalu tampilan terang',
+                ),
+                _opsiTema(
+                  sheetContext,
+                  mode: ThemeMode.dark,
+                  terpilih: modeSekarang == ThemeMode.dark,
+                  ikon: Icons.dark_mode_rounded,
+                  judul: 'Gelap',
+                  keterangan: 'Selalu tampilan gelap',
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (modeTerpilih == null) return;
+    await pengelolaTema.aturMode(modeTerpilih);
+  }
+
+  Widget _opsiTema(
+    BuildContext context, {
+    required ThemeMode mode,
+    required bool terpilih,
+    required IconData ikon,
+    required String judul,
+    required String keterangan,
+  }) {
+    final aksen = TemaWarna.aksenUtama(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: terpilih
+            ? TemaWarna.latarAksenLembut(context)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.of(context).pop(mode),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: terpilih ? aksen : TemaWarna.garisBatas(context),
+                width: terpilih ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: terpilih
+                        ? aksen.withAlpha(28)
+                        : TemaWarna.latarInput(context),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    ikon,
+                    size: 20,
+                    color: terpilih ? aksen : TemaWarna.teksRedup(context),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Teks(
+                        judul,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: TemaWarna.teksJudul(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Teks(
+                        keterangan,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: TemaWarna.teksRedup(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  terpilih
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 22,
+                  color: terpilih ? aksen : TemaWarna.teksRedup(context),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1097,7 +1208,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
               color: warna,
             ),
             const SizedBox(width: 4),
-            Text(
+            Teks(
               label,
               style: TextStyle(
                 fontSize: 10.5,
@@ -1149,7 +1260,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  Teks(
                     judul,
                     style: TextStyle(
                       fontSize: 14,
@@ -1158,7 +1269,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
+                  Teks(
                     keterangan,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1180,7 +1291,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
                   color: TemaWarna.cokelatPekat,
                   shape: BoxShape.circle,
                 ),
-                child: Text(
+                child: Teks(
                   lencana,
                   style: const TextStyle(
                     fontSize: 11,
@@ -1219,7 +1330,7 @@ class _HalamanAkunState extends State<HalamanAkun> {
         ),
         onPressed: _keluar,
         icon: const Icon(Icons.logout_rounded, size: 19),
-        label: const Text(
+        label: const Teks(
           'Keluar dari Akun',
           style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
         ),
@@ -1425,7 +1536,7 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
+                    child: Teks(
                       'Alamat Pengiriman',
                       style: TextStyle(
                         fontSize: 16,
@@ -1437,7 +1548,7 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded, size: 20),
-                    tooltip: 'Tutup',
+                    tooltip: Bahasa.t('Tutup'),
                     visualDensity: VisualDensity.compact,
                   ),
                 ],
@@ -1455,9 +1566,9 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
                       maxLines: 4,
                       textCapitalization: TextCapitalization.sentences,
                       onChanged: _saatAlamatDiubah,
-                      decoration: const InputDecoration(
-                        labelText: 'Alamat pengiriman',
-                        hintText: 'Lengkapi jalan, nomor rumah, dan patokan',
+                      decoration: InputDecoration(
+                        labelText: Bahasa.t('Alamat pengiriman'),
+                        hintText: Bahasa.t('Lengkapi jalan, nomor rumah, dan patokan'),
                         alignLabelWithHint: true,
                       ),
                     ),
@@ -1473,7 +1584,7 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.my_location_rounded),
-                      label: Text(
+                      label: Teks(
                         _sedangAmbilLokasi
                             ? 'Mengambil lokasi...'
                             : 'Ambil lokasi otomatis',
@@ -1482,7 +1593,7 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
                     const SizedBox(height: 10),
                     ValueListenableBuilder<String>(
                       valueListenable: _statusPeta,
-                      builder: (context, teks, _) => Text(
+                      builder: (context, teks, _) => Teks(
                         teks,
                         style: TextStyle(
                           fontSize: 12,
@@ -1492,53 +1603,39 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: SizedBox(
-                        height: 200,
-                        child: FlutterMap(
-                          mapController: _mapController,
-                          options: MapOptions(
-                            initialCenter: const LatLng(-7.9666, 112.6326),
-                            initialZoom: 14,
-                            onTap: (_, titik) => _saatPetaDiklik(titik),
-                            onMapReady: () {
-                              _petaSiap = true;
-                              final target = _targetPeta;
-                              if (target != null) _geserPetaKe(target);
-                            },
-                          ),
-                          children: [
-                            TileLayer(
-                              urlTemplate:
-                                  'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                              fallbackUrl:
-                                  'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                              userAgentPackageName: 'com.example.makanyuk',
-                            ),
-                            if (_titikPeta != null)
-                              MarkerLayer(
-                                markers: [
-                                  Marker(
-                                    point: _titikPeta!,
-                                    width: 44,
-                                    height: 44,
-                                    alignment: Alignment.topCenter,
-                                    child: Icon(
-                                      Icons.location_pin,
-                                      size: 44,
-                                      color: Colors.red.shade700,
-                                    ),
-                                  ),
-                                ],
+                    PetaLokasi(
+                      tinggi: 200,
+                      mapController: _mapController,
+                      initialCenter: const LatLng(-7.9912, 112.6208),
+                      initialZoom: 14,
+                      onTap: (_, titik) => _saatPetaDiklik(titik),
+                      onMapReady: () {
+                        _petaSiap = true;
+                        final target = _targetPeta;
+                        if (target != null) _geserPetaKe(target);
+                      },
+                      children: [
+                        if (_titikPeta != null)
+                          MarkerLayer(
+                            markers: [
+                              Marker(
+                                point: _titikPeta!,
+                                width: 44,
+                                height: 44,
+                                alignment: Alignment.topCenter,
+                                child: Icon(
+                                  Icons.location_pin,
+                                  size: 44,
+                                  color: Colors.red.shade700,
+                                ),
                               ),
-                          ],
-                        ),
-                      ),
+                            ],
+                          ),
+                      ],
                     ),
                     if (_galat != null) ...[
                       const SizedBox(height: 10),
-                      Text(
+                      Teks(
                         _galat!,
                         style: const TextStyle(
                           fontSize: 12,
@@ -1562,14 +1659,14 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Batal'),
+                    child: const Teks('Batal'),
                   ),
                   FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: TemaWarna.cokelatPekat,
                     ),
                     onPressed: _simpan,
-                    child: const Text('Gunakan alamat'),
+                    child: const Teks('Gunakan alamat'),
                   ),
                 ],
               ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../umum/tema_warna.dart';
+import '../umum/bahasa.dart';
 
 /// Widget bilah navigasi bawah (Bottom Navigation Bar)
 /// Menampilkan 4 tab utama sesuai `home.png`:
@@ -98,7 +99,7 @@ class NavigasiBawah extends StatelessWidget {
                 size: 23,
               ),
               const SizedBox(height: 4),
-              Text(
+              Teks(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

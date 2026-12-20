@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../model/produk.dart';
+import '../pengelola/pengelola_keranjang.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../widget/bilah_pencarian.dart';
@@ -14,6 +16,7 @@ import '../widget/tampilan_muat.dart';
 import 'halaman_keranjang.dart';
 import 'halaman_menu_favorit.dart';
 import 'halaman_rincian_produk.dart';
+import '../umum/bahasa.dart';
 
 /// Halaman Semua Menu — padanan `all_menu_screen.dart` pada struktur proyek
 /// yang memakai penamaan Bahasa Indonesia.
@@ -181,6 +184,24 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
     }
   }
 
+  Future<void> _alihkanFavorit(Map<String, dynamic> produk) async {
+    final perubahan = FavoritLokal.alihkan(produk);
+    setState(() {});
+
+    try {
+      await perubahan;
+    } catch (galat, jejak) {
+      debugPrint('Pembaruan favorit gagal: $galat\n$jejak');
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Teks('Favorit tidak dapat diperbarui. Silakan coba lagi.'),
+        ),
+      );
+    }
+  }
+
   Future<void> _muatBerikutnya() async {
     if (_memuatLagi || !_adaBerikutnya) return;
     setState(() => _memuatLagi = true);
@@ -270,7 +291,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(
+                Teks(
                   'Filter Menu',
                   style: TextStyle(
                     fontSize: 18,
@@ -282,7 +303,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                 for (final opsi in _pilihanUrutan)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(
+                    title: Teks(
                       opsi,
                       style: TextStyle(
                         fontSize: 14,
@@ -335,7 +356,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
     if (!produk.dapatDipesan) return;
 
     try {
-      await _layanan.tambahKeKeranjang(
+      await context.read<PengelolaKeranjang>().tambahItem(
         produkId: produk.id,
         jumlah: 1,
         varianId: produk.varianPorsi.isNotEmpty
@@ -352,7 +373,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
           backgroundColor: TemaWarna.cokelatPekat,
-          content: Text('${produk.nama} ditambahkan ke keranjang'),
+          content: Teks('${produk.nama} ditambahkan ke keranjang'),
         ),
       );
     } on GalatApi catch (galat) {
@@ -360,7 +381,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: TemaWarna.merahHabis,
-          content: Text(galat.pesan),
+          content: Teks(galat.pesan),
         ),
       );
     }
@@ -405,14 +426,14 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
         centerTitle: true,
         leadingWidth: 64,
         leading: IconButton(
-          tooltip: 'Kembali',
+          tooltip: Bahasa.t('Kembali'),
           icon: Icon(
             Icons.arrow_back_rounded,
             color: TemaWarna.teksJudul(context),
           ),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
+        title: Teks(
           'Semua Menu',
           style: TextStyle(
             fontSize: 20,
@@ -457,7 +478,7 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                   child: OutlinedButton(
                     onPressed: _memuatLagi ? null : _muatBerikutnya,
-                    child: Text(
+                    child: Teks(
                       _memuatLagi ? 'Memuat...' : 'Muat lebih banyak',
                     ),
                   ),
@@ -555,8 +576,8 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                       ]
                     : null,
               ),
-              child: Text(
-                '$kategori ($jumlah)',
+              child: Teks(
+                '${Bahasa.t(kategori)} ($jumlah)',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: terpilih ? FontWeight.w700 : FontWeight.w500,
@@ -596,10 +617,10 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
           child: TampilanKosong(
             judul: 'Menu Tidak Ditemukan',
             pesan: sedangMencari
-                ? 'Tidak ada menu tersedia dengan nama "$_kataKunciCari" pada kategori $_kategoriTerpilih.'
+                ? 'Tidak ada menu tersedia dengan nama "$_kataKunciCari" pada kategori ${Bahasa.t(_kategoriTerpilih)}.'
                 : _kategoriTerpilih == 'Semua'
                     ? 'Belum ada menu yang tersedia saat ini. Silakan cek kembali nanti.'
-                    : 'Belum ada menu $_kategoriTerpilih yang tersedia saat ini.',
+                    : 'Belum ada menu ${Bahasa.t(_kategoriTerpilih)} yang tersedia saat ini.',
             teksAksi: 'Reset Filter',
             saatAksiDitekan: _resetFilter,
           ),
@@ -627,11 +648,8 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
                   isFavorit: FavoritLokal.berisi(produk.id),
                   onTap: () => _bukaRincian(produk),
                   onTambah: () => _tambahLangsung(produk),
-                  onFavorit: () {
-                    setState(() {
-                      FavoritLokal.alihkan(produk.toJson());
-                    });
-                  },
+                  onFavorit: () =>
+                      unawaited(_alihkanFavorit(produk.toJson())),
                 );
               },
               childCount: daftar.length,

@@ -3,14 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Notifikasi;
 use App\Models\Pelanggan;
 use App\Models\SupportMessage;
+use App\Services\NotifikasiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Throwable;
 
 class SupportController extends Controller
 {
@@ -49,7 +50,7 @@ class SupportController extends Controller
         ]);
     }
 
-    public function store(Request $request, Pelanggan $pelanggan): RedirectResponse|JsonResponse
+    public function store(Request $request, Pelanggan $pelanggan, NotifikasiService $notifikasiService): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'message' => ['required', 'string', 'max:1000'],
@@ -62,12 +63,16 @@ class SupportController extends Controller
             'is_read' => false,
         ]);
 
-        Notifikasi::query()->create([
-            'user_id' => $pelanggan->id,
-            'judul' => 'Balasan dari CS MakanYuk!',
-            'pesan' => Str::limit(trim($data['message']), 140),
-            'tipe' => 'support',
-        ]);
+        try {
+            $notifikasiService->catat(
+                $pelanggan->id,
+                'Balasan dari CS MakanYuk!',
+                Str::limit(trim($data['message']), 140),
+                'support',
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         if ($request->expectsJson()) {
             return response()->json([
