@@ -16,6 +16,13 @@ class PelangganStatis
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // Route pengelolaan produk di API hanya untuk admin panel web.
+        // Admin yang sudah terautentikasi lewat guard web dilewatkan ke
+        // middleware `admin` pada route; pelanggan tetap ditolak 403.
+        if ($this->ruteAdminProduk($request) && $request->user()?->is_admin) {
+            return $next($request);
+        }
+
         // Endpoint publik: webhook payment gateway, autentikasi, dan foto ulasan produk.
         if ($request->is('api/xendit/callback')
             || $request->is('api/webhooks/payment')
@@ -70,5 +77,19 @@ class PelangganStatis
         $request->attributes->set('pelanggan', $pelanggan);
 
         return $next($request);
+    }
+
+    private function ruteAdminProduk(Request $request): bool
+    {
+        if ($request->is('api/admin/menus') || $request->is('api/admin/menus/*/stock')) {
+            return true;
+        }
+
+        if ($request->is('api/produk') && $request->isMethod('post')) {
+            return true;
+        }
+
+        return $request->is('api/produk/*')
+            && in_array($request->method(), ['PUT', 'PATCH', 'DELETE'], true);
     }
 }

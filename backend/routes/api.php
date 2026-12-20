@@ -34,17 +34,23 @@ Route::post('/auth/logout', [AuthController::class, 'keluar']);
 // Katalog menu: endpoint utama dan alias /menus untuk klien baru.
 Route::get('/produk', [ProdukController::class, 'index']);
 Route::get('/menus', [ProdukController::class, 'index']);
-Route::get('/admin/menus', [ProdukController::class, 'adminIndex']);
-Route::patch('/admin/menus/{id}/stock', [ProdukController::class, 'ubahStok']);
 Route::get('/produk/{id}', [ProdukController::class, 'show']);
 Route::get('/menus/{id}', [ProdukController::class, 'show']);
 Route::get('/produk/{id}/ulasan', [UlasanController::class, 'index']);
 Route::post('/produk/{id}/ulasan', [UlasanController::class, 'store']);
 Route::get('/ulasan/{id}/foto', [UlasanController::class, 'foto']);
 Route::get('/ulasan/{id}/video', [UlasanController::class, 'video']);
-Route::post('/produk', [ProdukController::class, 'store']);
-Route::put('/produk/{id}', [ProdukController::class, 'update']);
-Route::delete('/produk/{id}', [ProdukController::class, 'destroy']);
+
+// Pengelolaan katalog hanya untuk admin panel web (guard `auth` + `admin`).
+// Route admin yang sama di API tetap dijaga oleh middleware `admin` agar
+// token pelanggan biasa tidak dapat mengakses atau mengubah data produk.
+Route::middleware('admin')->group(function (): void {
+    Route::get('/admin/menus', [ProdukController::class, 'adminIndex']);
+    Route::patch('/admin/menus/{id}/stock', [ProdukController::class, 'ubahStok']);
+    Route::post('/produk', [ProdukController::class, 'store']);
+    Route::put('/produk/{id}', [ProdukController::class, 'update']);
+    Route::delete('/produk/{id}', [ProdukController::class, 'destroy']);
+});
 
 Route::get('/kategori', [KategoriController::class, 'index']);
 

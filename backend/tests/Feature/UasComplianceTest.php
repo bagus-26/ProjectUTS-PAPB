@@ -202,6 +202,7 @@ class UasComplianceTest extends TestCase
             'id' => 'inv_uas_001',
             'external_id' => $siap['pesanan']->nomor_pesanan,
             'status' => 'PAID',
+            'paid_amount' => 55000,
         ], ['x-callback-token' => 'cb-token-uas-2026'])->assertOk();
 
         $admin = User::query()->create([
@@ -226,5 +227,100 @@ class UasComplianceTest extends TestCase
 
         $this->get('/api-docs')->assertOk();
         $this->get('/api')->assertOk();
+    }
+
+    public function test_webhook_nominal_tidak_cocok_atau_hilang_ditolak_tanpa_mengubah_status(): void
+    {
+        $siap = $this->siapkanPesananXendit();
+
+        // Nominal salah ditolak dan status tetap menunggu pembayaran
+        $this->postJson('/api/webhooks/payment', [
+            'id' => 'inv_uas_001',
+            'external_id' => $siap['pesanan']->nomor_pesanan,
+            'status' => 'PAID',
+            'paid_amount' => 1000,
+        ], ['x-callback-token' => 'cb-token-uas-2026'])
+            ->assertOk()
+            ->assertJsonPath('duplikat', false);
+
+        $siap['pesanan']->refresh();
+        $this->assertSame('menunggu_pembayaran', $siap['pesanan']->status);
+        $log = WebhookLog::query()->latest('id')->firstOrFail();
+        $this->assertFalse($log->diproses);
+        $this->assertStringContainsString('Nominal', (string) $log->catatan);
+
+        // Nominal yang hilang juga ditolak untuk status pembayaran
+        $this->postJson('/api/webhooks/payment', [
+            'id' => 'inv_uas_001',
+            'external_id' => $siap['pesanan']->nomor_pesanan,
+            'status' => 'PAID',
+        ], ['x-callback-token' => 'cb-token-uas-2026'])->assertOk();
+
+        $siap['pesanan']->refresh();
+        $this->assertSame('menunggu_pembayaran', $siap['pesanan']->status);
+        $log = WebhookLog::query()->latest('id')->firstOrFail();
+        $this->assertFalse($log->diproses);
+    }
+
+    public function test_pelanggan_tidak_dapat_mengubah_status_operasional_dan_dapat_konfirmasi_selesai(): void
+    {
+        $siap = $this->siapkanPesananXendit();
+        $pesanan = $siap['pesanan'];
+
+        $pesanan->forceFill(['status' => 'dibayar'])->save();
+        $this->patchJson('/api/pesanan/'.$pesanan->id.'/status', [
+            'status' => 'diproses',
+        ], $siap['headers'])->assertStatus(403);
+        $this->assertSame('dibayar', $pesanan->refresh()->status);
+
+        $pesanan->forceFill(['status' => 'menunggu_konfirmasi'])->save();
+        $this->patchJson('/api/pesanan/'.$pesanan->id.'/status', [
+            'status' => 'dibatalkan',
+        ], $siap['headers'])->assertStatus(403);
+        $this->assertSame('menunggu_konfirmasi', $pesanan->refresh()->status);
+
+        $pesanan->forceFill(['status' => 'dikirim', 'kurir_nama_petugas' => 'Kurir Uji'])->save();
+        $this->patchJson('/api/pesanan/'.$pesanan->id.'/status', [
+            'status' => 'selesai',
+        ], $siap['headers'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'selesai');
+    }
+
+    public function test_endpoint_admin_produk_menolak_pelanggan_dan_mengizinkan_admin(): void
+    {
+        $siap = $this->siapkanPesananXendit();
+        $payload = [
+            'nama' => 'Produk Baru',
+            'harga' => 15000,
+            'kategori' => 'Makanan',
+            'stok' => 5,
+            'tersedia' => true,
+            'bisa_pedas' => false,
+            'waktu_persiapan_menit' => 10,
+        ];
+
+        $this->postJson('/api/produk', $payload, $siap['headers'])->assertStatus(403);
+        $this->patchJson('/api/admin/menus/'.$siap['produk']->id.'/stock', [
+            'stok' => 3,
+        ], $siap['headers'])->assertStatus(403);
+
+        $admin = User::query()->create([
+            'name' => 'Admin Produk',
+            'email' => 'admin-produk@makanyuk.test',
+            'password' => 'admin12345',
+            'is_admin' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson('/api/produk', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.nama', 'Produk Baru');
+
+        $this->actingAs($admin)
+            ->patchJson('/api/admin/menus/'.$siap['produk']->id.'/stock', ['stok' => 3])
+            ->assertOk()
+            ->assertJsonPath('data.stok', 3);
     }
 }

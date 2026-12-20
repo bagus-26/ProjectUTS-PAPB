@@ -53,6 +53,18 @@ class PesananService
                 ]);
             }
 
+            // Permintaan atas nama pelanggan hanya boleh melakukan transisi
+            // yang memang menjadi hak pelanggan (pembatalan sebelum bayar dan
+            // konfirmasi pesanan diterima). Admin dan webhook tetap bebas
+            // mengikuti state machine penuh.
+            if ($pelangganId !== null && ! StatusPesanan::bolehPelanggan($pesanan->status, $statusBaru)) {
+                throw new ApiException('Status pesanan ini hanya dapat diubah oleh admin atau sistem pembayaran.', 403, [
+                    'alasan' => 'transisi_khusus_admin',
+                    'status_sekarang' => $pesanan->status,
+                    'status_diminta' => $statusBaru,
+                ]);
+            }
+
             $statusLama = $pesanan->status;
             $patokanLat = (float) ($pesanan->kurir?->patokan_latitude ?? config('toko.latitude', -7.9912));
             $patokanLng = (float) ($pesanan->kurir?->patokan_longitude ?? config('toko.longitude', 112.6208));

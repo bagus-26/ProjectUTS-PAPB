@@ -52,7 +52,9 @@ class XenditCallbackController extends Controller
             'status' => ['required', 'string'],
         ]);
 
-        $hasil = $this->pembayaranService->tanganiCallback($data);
+        // Sertakan seluruh payload agar nominal pembayaran (`paid_amount` /
+        // `amount`) tetap tersedia untuk verifikasi terhadap total pesanan.
+        $hasil = $this->pembayaranService->tanganiCallback($request->all());
 
         WebhookLog::query()->create([
             'provider' => 'xendit',

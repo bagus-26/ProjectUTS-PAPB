@@ -34,6 +34,21 @@ class StatusPesanan
     ];
 
     /**
+     * Transisi status yang boleh dilakukan pelanggan melalui API.
+     *
+     * Pelanggan hanya boleh membatalkan pesanan yang belum dibayar atau
+     * mengonfirmasi pesanan yang sudah dikirim sebagai selesai. Transisi
+     * operasional lain (diproses, dikirim, dan status pembayaran) hanya boleh
+     * dilakukan admin atau sistem/webhook pembayaran.
+     *
+     * @var array<string, array<int, string>>
+     */
+    public const TRANSISI_PELANGGAN = [
+        self::MENUNGGU_PEMBAYARAN => [self::DIBATALKAN],
+        self::DIKIRIM => [self::SELESAI],
+    ];
+
+    /**
      * @return array<int, string>
      */
     public static function semua(): array
@@ -52,6 +67,11 @@ class StatusPesanan
     public static function boleh(string $dari, string $ke): bool
     {
         return in_array($ke, self::transisi($dari), true);
+    }
+
+    public static function bolehPelanggan(string $dari, string $ke): bool
+    {
+        return in_array($ke, self::TRANSISI_PELANGGAN[$dari] ?? [], true);
     }
 
     /**
