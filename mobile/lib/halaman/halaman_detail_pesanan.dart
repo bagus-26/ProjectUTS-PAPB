@@ -599,7 +599,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                       _StepItem(
                         label: const [
                           'Dibuat',
-                          'Diracik',
+                          'Diproses',
                           'Dikirim',
                           'Selesai',
                         ][i],
@@ -1454,7 +1454,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     );
   }
 
-  /// Posisi stepper: 0 Dibuat, 1 Diracik, 2 Dikirim, 3 Selesai.
+  /// Posisi stepper: 0 Dibuat, 1 Diproses, 2 Dikirim, 3 Selesai.
   int _langkahStatus(String status) => switch (status) {
     'menunggu_pembayaran' || 'menunggu_konfirmasi' => 0,
     'dibayar' || 'diproses' => 1,
