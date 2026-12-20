@@ -1241,8 +1241,8 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           else if (ongkir != null)
             Teks(
               jarakKm != null
-                  ? 'Jarak ~${jarakKm.toStringAsFixed(1)} km dari Sukun • Ongkir ${formatRupiah(ongkir)}'
-                  : 'Ongkos kirim: ${formatRupiah(ongkir)}',
+                  ? 'Jarak pengiriman ${jarakKm.toStringAsFixed(1)} km • Ongkos kirim ${formatRupiah(ongkir)}'
+                  : 'Ongkos kirim ${formatRupiah(ongkir)}',
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
@@ -1941,8 +1941,8 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                     Expanded(
                       child: Teks(
                         ringkasan?.jarakKm != null
-                            ? 'Ongkir (~${ringkasan!.jarakKm!.toStringAsFixed(1)} km)'
-                            : 'Ongkir',
+                            ? 'Ongkos kirim (${ringkasan!.jarakKm!.toStringAsFixed(1)} km)'
+                            : 'Ongkos kirim',
                         style: TextStyle(
                           fontSize: 12,
                           color: TemaWarna.teksRedup(context),

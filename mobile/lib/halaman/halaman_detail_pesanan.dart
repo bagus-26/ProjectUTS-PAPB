@@ -1209,7 +1209,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                       ),
                     if (estimasi != null)
                       Teks(
-                        'Estimasi tiba ~$estimasi menit',
+                        'Estimasi tiba dalam $estimasi menit',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -1220,9 +1220,9 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                       Teks(
                         [
                           if (jarakKurirKm != null)
-                            'Jarak kurir → tujuan ~${jarakKurirKm.toStringAsFixed(1)} km',
+                            'Sisa jarak kurir ke tujuan ${jarakKurirKm.toStringAsFixed(1)} km',
                           if (jarakTokoKm != null)
-                            'Patokan toko ~${jarakTokoKm.toStringAsFixed(1)} km',
+                            'Jarak toko ke tujuan ${jarakTokoKm.toStringAsFixed(1)} km',
                         ].join(' • '),
                         style: TextStyle(
                           fontSize: 11.5,
