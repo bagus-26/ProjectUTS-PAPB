@@ -701,7 +701,7 @@ class LayananApi {
     final data = await kirim('POST', '/pesanan/$id/pembayaran');
 
     if (data is! Map) {
-      throw GalatApi.umum('Halaman pembayaran belum tersedia.');
+      throw GalatApi.umum('Respons pembayaran tidak valid. Silakan coba lagi.');
     }
 
     return Pembayaran.fromJson(Map<String, dynamic>.from(data));
