@@ -39,14 +39,14 @@ class PesananController extends Controller
                 'halaman',
                 PaginasiApi::halaman($request),
             );
-            $items = collect($paginator->items())->map(fn (Pesanan $item): array => $this->representasi($item, true))->values();
+            $items = collect($paginator->items())->map(fn (Pesanan $item): array => $this->representasi($item, true, false))->values();
 
             return ResponsApi::sukses($items, 'Riwayat pesanan berhasil diambil', 200, PaginasiApi::meta($paginator));
         }
 
         $pesanan = $query
             ->get()
-            ->map(fn (Pesanan $item): array => $this->representasi($item, true));
+            ->map(fn (Pesanan $item): array => $this->representasi($item, true, false));
 
         return ResponsApi::sukses($pesanan, 'Riwayat pesanan berhasil diambil');
     }
@@ -125,8 +125,10 @@ class PesananController extends Controller
             $kurirLng = round(($tokoLng + $pesanan->longitude) / 2, 6);
         }
 
-        $jarakTokoKeTujuan = $ongkirJarak->jarakAntarTitikKm($tokoLat, $tokoLng, $pesanan->latitude, $pesanan->longitude);
-        $jarakKurirKeTujuan = $ongkirJarak->jarakAntarTitikKm($kurirLat, $kurirLng, $pesanan->latitude, $pesanan->longitude);
+        $ruteTokoKeTujuan = $ongkirJarak->ruteLengkap($tokoLat, $tokoLng, $pesanan->latitude, $pesanan->longitude);
+        $ruteKurirKeTujuan = $ongkirJarak->ruteLengkap($kurirLat, $kurirLng, $pesanan->latitude, $pesanan->longitude);
+        $jarakTokoKeTujuan = $ruteTokoKeTujuan['jarak_km'];
+        $jarakKurirKeTujuan = $ruteKurirKeTujuan['jarak_km'];
 
         return ResponsApi::sukses([
             'pesanan_id' => $pesanan->id,
@@ -145,6 +147,10 @@ class PesananController extends Controller
             'patokan_nama' => $patokan['nama'],
             'jarak_toko_ke_tujuan_km' => $jarakTokoKeTujuan,
             'jarak_kurir_ke_tujuan_km' => $jarakKurirKeTujuan,
+            'rute_toko_ke_tujuan' => $ruteTokoKeTujuan['polyline'],
+            'rute_kurir_ke_tujuan' => $ruteKurirKeTujuan['polyline'],
+            'rute_mengikuti_jalan' => $ruteTokoKeTujuan['mengikuti_jalan']
+                || $ruteKurirKeTujuan['mengikuti_jalan'],
             'dibuat_pada' => $pesanan->created_at?->toIso8601String(),
             'dibayar_pada' => $pesanan->dibayar_pada?->toIso8601String(),
             'dikirim_at' => $pesanan->dikirim_at?->toIso8601String(),
@@ -156,12 +162,24 @@ class PesananController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function representasi(Pesanan $pesanan, bool $denganDetail = false): array
+    private function representasi(Pesanan $pesanan, bool $denganDetail = false, bool $gunakanRuteJalan = true): array
     {
         $ongkirJarak = app(OngkirJarakService::class);
         $patokan = $ongkirJarak->koordinatPatokan($pesanan->kurir);
-        $jarakToko = $ongkirJarak->jarakAntarTitikKm($patokan['latitude'], $patokan['longitude'], $pesanan->latitude, $pesanan->longitude);
-        $jarakKurir = $ongkirJarak->jarakAntarTitikKm($pesanan->kurir_latitude, $pesanan->kurir_longitude, $pesanan->latitude, $pesanan->longitude);
+        $jarakToko = $ongkirJarak->jarakAntarTitikKm(
+            $patokan['latitude'],
+            $patokan['longitude'],
+            $pesanan->latitude,
+            $pesanan->longitude,
+            $gunakanRuteJalan,
+        );
+        $jarakKurir = $ongkirJarak->jarakAntarTitikKm(
+            $pesanan->kurir_latitude,
+            $pesanan->kurir_longitude,
+            $pesanan->latitude,
+            $pesanan->longitude,
+            $gunakanRuteJalan,
+        );
 
         $data = [
             'id' => $pesanan->id,

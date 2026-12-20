@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\PesananController;
 use App\Http\Controllers\Api\ProdukController;
 use App\Http\Controllers\Api\ProfilController;
 use App\Http\Controllers\Api\PromoController;
+use App\Http\Controllers\Api\RuteController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\TokoController;
 use App\Http\Controllers\Api\UlasanController;
@@ -53,6 +54,7 @@ Route::put('/keranjang/{id}', [KeranjangController::class, 'update']);
 Route::delete('/keranjang/{id}', [KeranjangController::class, 'destroy']);
 
 Route::get('/kurir', [KurirController::class, 'index']);
+Route::get('/rute', [RuteController::class, 'show'])->middleware('throttle:120,1');
 Route::get('/metode-pembayaran', [MetodePembayaranController::class, 'index']);
 Route::get('/toko', [TokoController::class, 'show']);
 

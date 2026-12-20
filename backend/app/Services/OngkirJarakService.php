@@ -11,6 +11,10 @@ use Illuminate\Support\Collection;
  */
 class OngkirJarakService
 {
+    public function __construct(
+        private readonly RuteJalanService $ruteJalan,
+    ) {}
+
     /**
      * @return array{nama: string, latitude: float, longitude: float}
      */
@@ -42,12 +46,70 @@ class OngkirJarakService
         ?float $lngAsal,
         ?float $latTujuan,
         ?float $lngTujuan,
+        bool $gunakanRuteJalan = true,
     ): ?float {
-        if ($latAsal === null || $lngAsal === null || $latTujuan === null || $lngTujuan === null) {
-            return null;
+        if (! $gunakanRuteJalan) {
+            return $this->jarakGarisLurusKm($latAsal, $lngAsal, $latTujuan, $lngTujuan);
         }
 
-        if (! is_finite($latAsal) || ! is_finite($lngAsal) || ! is_finite($latTujuan) || ! is_finite($lngTujuan)) {
+        return $this->ruteLengkap($latAsal, $lngAsal, $latTujuan, $lngTujuan)['jarak_km'];
+    }
+
+    /**
+     * Rute perjalanan mengikuti jalan beserta jarak dan durasinya. Bila layanan
+     * rute tidak tersedia, dipakai jarak garis lurus dan polyline dua titik.
+     *
+     * @return array{
+     *     jarak_km: float|null,
+     *     durasi_menit: int|null,
+     *     polyline: list<array{latitude: float, longitude: float}>,
+     *     mengikuti_jalan: bool
+     * }
+     */
+    public function ruteLengkap(
+        ?float $latAsal,
+        ?float $lngAsal,
+        ?float $latTujuan,
+        ?float $lngTujuan,
+    ): array {
+        if ($this->koordinatValid($latAsal, $lngAsal, $latTujuan, $lngTujuan)) {
+            $rute = $this->ruteJalan->rute($latAsal, $lngAsal, $latTujuan, $lngTujuan);
+
+            if ($rute !== null) {
+                return [
+                    'jarak_km' => round($rute['jarak_km'], 1),
+                    'durasi_menit' => $rute['durasi_menit'],
+                    'polyline' => $rute['polyline'],
+                    'mengikuti_jalan' => true,
+                ];
+            }
+
+            return [
+                'jarak_km' => $this->jarakGarisLurusKm($latAsal, $lngAsal, $latTujuan, $lngTujuan),
+                'durasi_menit' => null,
+                'polyline' => [
+                    ['latitude' => $latAsal, 'longitude' => $lngAsal],
+                    ['latitude' => $latTujuan, 'longitude' => $lngTujuan],
+                ],
+                'mengikuti_jalan' => false,
+            ];
+        }
+
+        return [
+            'jarak_km' => null,
+            'durasi_menit' => null,
+            'polyline' => [],
+            'mengikuti_jalan' => false,
+        ];
+    }
+
+    public function jarakGarisLurusKm(
+        ?float $latAsal,
+        ?float $lngAsal,
+        ?float $latTujuan,
+        ?float $lngTujuan,
+    ): ?float {
+        if (! $this->koordinatValid($latAsal, $lngAsal, $latTujuan, $lngTujuan)) {
             return null;
         }
 
@@ -68,6 +130,22 @@ class OngkirJarakService
         $jarakLurus = 6371.0 * $c;
 
         return round($jarakLurus * $faktorJalan, 1);
+    }
+
+    private function koordinatValid(
+        ?float $latAsal,
+        ?float $lngAsal,
+        ?float $latTujuan,
+        ?float $lngTujuan,
+    ): bool {
+        if ($latAsal === null || $lngAsal === null || $latTujuan === null || $lngTujuan === null) {
+            return false;
+        }
+
+        return is_finite($latAsal)
+            && is_finite($lngAsal)
+            && is_finite($latTujuan)
+            && is_finite($lngTujuan);
     }
 
     public function jarakKm(?float $latitude, ?float $longitude): ?float

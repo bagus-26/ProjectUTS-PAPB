@@ -525,6 +525,50 @@ class LayananApi {
     return _daftar(data).map(Kurir.fromJson).toList();
   }
 
+  /// `GET /api/rute` — polyline rute jalan dari titik asal ke tujuan.
+  ///
+  /// Bila layanan rute sedang gagal, server mengembalikan polyline garis
+  /// lurus dua titik sebagai cadangan sehingga peta tetap menampilkan rute.
+  Future<List<({double lintang, double bujur})>> ambilRute({
+    required double asalLintang,
+    required double asalBujur,
+    required double tujuanLintang,
+    required double tujuanBujur,
+  }) async {
+    final data = await kirim(
+      'GET',
+      '/rute',
+      query: {
+        'asal_latitude': asalLintang,
+        'asal_longitude': asalBujur,
+        'tujuan_latitude': tujuanLintang,
+        'tujuan_longitude': tujuanBujur,
+      },
+    );
+    final mentah = _peta(data)['polyline'];
+    if (mentah is! List) return const [];
+
+    double? angka(dynamic nilai) {
+      if (nilai is num) return nilai.toDouble();
+      return double.tryParse(nilai?.toString() ?? '');
+    }
+
+    final hasil = <({double lintang, double bujur})>[];
+    for (final item in mentah) {
+      if (item is! Map) continue;
+      final lintang = angka(item['latitude'] ?? item['lat']);
+      final bujur = angka(item['longitude'] ?? item['lng'] ?? item['lon']);
+      if (lintang == null ||
+          bujur == null ||
+          !lintang.isFinite ||
+          !bujur.isFinite) {
+        continue;
+      }
+      hasil.add((lintang: lintang, bujur: bujur));
+    }
+    return hasil;
+  }
+
   /// `GET /api/metode-pembayaran` — metode pembayaran aktif.
   Future<List<MetodePembayaran>> ambilMetodePembayaran() async {
     final data = await kirim('GET', '/metode-pembayaran');

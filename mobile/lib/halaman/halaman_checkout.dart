@@ -103,6 +103,8 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
   bool _petaSiap = false;
   LatLng? _titikPeta;
   LatLng? _targetPeta;
+  List<LatLng> _rutePeta = const [];
+  int _urutanRute = 0;
   bool _sedangSegarkanRingkasan = false;
 
   /// Pesan galat 422 per kolom (PRD 7.3) untuk ditampilkan di bawah input.
@@ -145,7 +147,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       _latitude = null;
       _longitude = null;
       _titikPeta = null;
+      _rutePeta = const [];
     });
+    _urutanRute++;
     if (alamatTerkini.trim().length >= 10) {
       _jedaGeocoding?.cancel();
       final urutan = ++_urutanGeocoding;
@@ -363,6 +367,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           _daftarKurir = daftarKurirBaru;
           _kurirTerpilihId = null;
         });
+        unawaited(_segarkanRutePeta());
         return;
       }
 
@@ -378,6 +383,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
         _kurirTerpilihId = kurirIdDipakai;
         _keranjang = isi;
       });
+      unawaited(_segarkanRutePeta());
     } on GalatApi catch (g) {
       if (mounted && urutan == _urutanOngkir) tampilkanGalat(context, g);
     } catch (_) {
@@ -395,6 +401,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
     if (!kurir.tersedia || _kurirTerpilihId == kurir.id) return;
     setState(() => _kurirTerpilihId = kurir.id);
     _segarkanRingkasan();
+    unawaited(_segarkanRutePeta());
   }
 
   String get _tujuanOngkir => _streetController.text.trim();
@@ -425,6 +432,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
         _longitude = titik.longitude;
       });
       _geserPetaKe(titik);
+      unawaited(_segarkanRutePeta());
       _statusLokasi.value = 'Mencari alamat dari lokasi perangkat...';
 
       final hasil = await _geocoding.balikArah(
@@ -478,7 +486,9 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       _latitude = null;
       _longitude = null;
       _titikPeta = null;
+      _rutePeta = const [];
     });
+    _urutanRute++;
     _jedaGeocoding?.cancel();
     final urutan = ++_urutanGeocoding;
     if (alamat.length < 10) {
@@ -507,6 +517,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       _longitude = titik.longitude;
     });
     _geserPetaKe(titik);
+    unawaited(_segarkanRutePeta());
     _statusLokasi.value = 'Peta menampilkan: ${hasil.alamat}';
     unawaited(
       _segarkanRingkasan(muatUlangKurir: true, pilihKurirSesuaiJarak: true),
@@ -522,6 +533,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       _longitude = titik.longitude;
     });
     _statusLokasi.value = 'Membaca alamat titik yang dipilih...';
+    unawaited(_segarkanRutePeta());
 
     final hasil = await _geocoding.balikArah(
       lintang: titik.latitude,
@@ -553,6 +565,52 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       _mapController.move(titik, 16);
     } catch (_) {
       _targetPeta = titik;
+    }
+  }
+
+  /// Memuat polyline rute jalan dari patokan kurir terpilih ke titik tujuan.
+  Future<void> _segarkanRutePeta() async {
+    final tujuan = _titikPeta;
+    final urutan = ++_urutanRute;
+    if (tujuan == null) {
+      if (_rutePeta.isNotEmpty && mounted) {
+        setState(() => _rutePeta = const []);
+      }
+      return;
+    }
+
+    final asal = _patokanKurirTerpilih;
+    if (mounted) {
+      setState(() => _rutePeta = [asal, tujuan]);
+    }
+
+    try {
+      final titik = await _layanan.ambilRute(
+        asalLintang: asal.latitude,
+        asalBujur: asal.longitude,
+        tujuanLintang: tujuan.latitude,
+        tujuanBujur: tujuan.longitude,
+      );
+      if (!mounted || urutan != _urutanRute || titik.isEmpty) return;
+      final rute = titik
+          .map((item) => LatLng(item.lintang, item.bujur))
+          .toList();
+      setState(() => _rutePeta = rute);
+      if (_petaSiap && rute.length >= 2) {
+        try {
+          _mapController.fitCamera(
+            CameraFit.bounds(
+              bounds: LatLngBounds.fromPoints(rute),
+              padding: const EdgeInsets.all(28),
+              maxZoom: 16,
+            ),
+          );
+        } catch (_) {
+          // Peta tetap menampilkan rute meski kamera belum siap digeser.
+        }
+      }
+    } catch (_) {
+      // Garis lurus sementara tetap ditampilkan bila layanan rute gagal.
     }
   }
 
@@ -1039,9 +1097,13 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                 PolylineLayer(
                   polylines: [
                     Polyline(
-                      points: [_patokanKurirTerpilih, _titikPeta!],
+                      points: _rutePeta.length >= 2
+                          ? _rutePeta
+                          : [_patokanKurirTerpilih, _titikPeta!],
                       color: TemaWarna.cokelatUtama,
                       strokeWidth: 3.5,
+                      borderStrokeWidth: 1.5,
+                      borderColor: Colors.white,
                     ),
                   ],
                 ),

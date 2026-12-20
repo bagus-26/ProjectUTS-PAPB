@@ -1098,6 +1098,23 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     return double.tryParse(nilai?.toString() ?? '');
   }
 
+  List<LatLng> _bacaPolyline(dynamic data) {
+    if (data is! List) return const [];
+    final hasil = <LatLng>[];
+    for (final item in data) {
+      if (item is! Map) continue;
+      final lat = _ambilKoordinat(item['latitude'] ?? item['lat']);
+      final lng = _ambilKoordinat(
+        item['longitude'] ?? item['lng'] ?? item['lon'],
+      );
+      if (lat == null || lng == null || !lat.isFinite || !lng.isFinite) {
+        continue;
+      }
+      hasil.add(LatLng(lat, lng));
+    }
+    return hasil;
+  }
+
   Widget _kartuPelacakanKurir(Pesanan pesanan) {
     final namaPetugas =
         _tracking?['kurir_nama_petugas']?.toString() ??
@@ -1134,11 +1151,21 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
     final pusatLat = kurirLat ?? tujuanLat ?? tokoLat;
     final pusatLng = kurirLng ?? tujuanLng ?? tokoLng;
 
-    final rutePoints = <LatLng>[
-      if (tokoLat != null && tokoLng != null) LatLng(tokoLat, tokoLng),
-      if (kurirLat != null && kurirLng != null) LatLng(kurirLat, kurirLng),
-      if (tujuanLat != null && tujuanLng != null) LatLng(tujuanLat, tujuanLng),
-    ];
+    final ruteKurir = _bacaPolyline(_tracking?['rute_kurir_ke_tujuan']);
+    final ruteToko = _bacaPolyline(_tracking?['rute_toko_ke_tujuan']);
+    final List<LatLng> rutePoints;
+    if (ruteKurir.length >= 2) {
+      rutePoints = ruteKurir;
+    } else if (ruteToko.length >= 2) {
+      rutePoints = ruteToko;
+    } else {
+      rutePoints = <LatLng>[
+        if (tokoLat != null && tokoLng != null) LatLng(tokoLat, tokoLng),
+        if (kurirLat != null && kurirLng != null) LatLng(kurirLat, kurirLng),
+        if (tujuanLat != null && tujuanLng != null)
+          LatLng(tujuanLat, tujuanLng),
+      ];
+    }
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1247,6 +1274,8 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan> {
                         points: rutePoints,
                         color: TemaWarna.cokelatUtama,
                         strokeWidth: 3.5,
+                        borderStrokeWidth: 1.5,
+                        borderColor: Colors.white,
                       ),
                     ],
                   ),
