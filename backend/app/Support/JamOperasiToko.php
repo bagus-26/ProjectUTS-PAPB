@@ -24,16 +24,30 @@ class JamOperasiToko
 
     public function toko(): Toko
     {
-        $toko = Cache::remember(
+        $data = Cache::remember(
             self::KUNCI_CACHE,
             now()->addSeconds(60),
-            static fn (): ?Toko => Toko::query()->first(),
+            static fn (): ?array => Toko::query()->first()?->getAttributes(),
         );
 
-        if ($toko === null) {
+        // Laravel menolak unserialisasi objek dari cache (`serializable_classes`
+        // false); simpan atribut mentah lalu bentuk ulang model di sini.
+        if (! is_array($data) || $data === []) {
             self::lupakanCache();
-            throw new ApiException('Konfigurasi toko belum tersedia.', 500);
+            $toko = Toko::query()->first();
+
+            if ($toko === null) {
+                throw new ApiException('Konfigurasi toko belum tersedia.', 500);
+            }
+
+            Cache::put(self::KUNCI_CACHE, $toko->getAttributes(), now()->addSeconds(60));
+
+            return $toko;
         }
+
+        $toko = new Toko;
+        $toko->setRawAttributes($data, true);
+        $toko->exists = true;
 
         return $toko;
     }

@@ -9,8 +9,10 @@ use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Models\Toko;
 use App\Models\User;
+use App\Support\JamOperasiToko;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -346,5 +348,12 @@ class ProdukPesananFiturTest extends TestCase
             ->assertJsonPath('data.jam_buka', '09:30')
             ->assertJsonPath('data.jam_tutup', '22:00')
             ->assertJsonPath('data.tutup_manual', false);
+
+        // Cache bersama tidak boleh menyimpan objek Eloquent karena Laravel
+        // menolak unserialisasi objek (`cache.serializable_classes` false).
+        $tersimpan = Cache::get(JamOperasiToko::KUNCI_CACHE);
+        $this->assertIsArray($tersimpan);
+        $this->assertSame('MakanYuk! Sukun', $tersimpan['nama'] ?? null);
+        $this->getJson('/api/toko')->assertOk()->assertJsonPath('data.nama', 'MakanYuk! Sukun');
     }
 }

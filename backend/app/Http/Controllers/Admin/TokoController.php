@@ -35,6 +35,7 @@ class TokoController extends Controller
         ]);
 
         $toko->update($data);
+        JamOperasiToko::lupakanCache();
 
         return redirect()->route('admin.toko.index')->with(
             'sukses',
@@ -45,6 +46,7 @@ class TokoController extends Controller
     public function tutupSekarang(Toko $toko): RedirectResponse
     {
         $toko->update(['tutup_manual' => true]);
+        JamOperasiToko::lupakanCache();
 
         return redirect()->route('admin.toko.index')->with(
             'sukses',
@@ -55,6 +57,7 @@ class TokoController extends Controller
     public function bukaSekarang(Toko $toko): RedirectResponse
     {
         $toko->update(['tutup_manual' => false]);
+        JamOperasiToko::lupakanCache();
 
         return redirect()->route('admin.toko.index')->with(
             'sukses',
