@@ -35,7 +35,7 @@ class PembayaranService
     {
         if (KanalXendit::mendukung($kodeMetode) && ! $this->xendit->siap()) {
             throw new ApiException(
-                'Pembayaran Test Xendit belum dikonfigurasi pada server. Gunakan Secret Key Test (xnd_development_...).',
+                'Pembayaran Xendit belum dikonfigurasi pada server. Atur XENDIT_SECRET_KEY terlebih dahulu.',
                 503,
             );
         }
@@ -70,24 +70,11 @@ class PembayaranService
         try {
             $invoice = $this->xendit->buatInvoice($pesanan, (string) $pesanan->metodePembayaran?->kode);
         } catch (XenditException $exception) {
-            $kodeGalatXendit = is_array($exception->respons)
-                ? ($exception->respons['error_code'] ?? null)
-                : null;
-            $kunciBelumLive = $kodeGalatXendit === 'KEY_NOT_LIVE';
-
             Log::error('Pembuatan invoice Xendit gagal.', [
                 'pesanan_id' => $pesanan->id,
                 'pesan' => $exception->getMessage(),
                 'respons' => $exception->respons,
             ]);
-
-            if ($kunciBelumLive) {
-                throw new ApiException(
-                    'Pembayaran online belum aktif. Pesanan sudah tersimpan; hubungi admin toko.',
-                    503,
-                    ['alasan' => 'xendit_key_not_live'],
-                );
-            }
 
             throw new ApiException(
                 'Gagal membuat pembayaran Xendit. Periksa Secret Key dan konfigurasi akun Xendit.',

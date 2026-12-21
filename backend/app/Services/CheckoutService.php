@@ -469,9 +469,7 @@ class CheckoutService
             ]);
 
             $pembayaran = null;
-            $peringatanPembayaran = ($exception->data['alasan'] ?? null) === 'xendit_key_not_live'
-                ? $exception->getMessage()
-                : 'Invoice pembayaran belum tersedia. Buka kembali detail pesanan untuk mencoba lagi.';
+            $peringatanPembayaran = 'Invoice pembayaran belum tersedia. Buka kembali detail pesanan untuk mencoba lagi.';
         }
 
         return [
