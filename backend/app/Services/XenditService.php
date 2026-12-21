@@ -11,11 +11,11 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Klien tipis untuk Xendit Invoice API.
+ * Klien tipis untuk Xendit Invoice & Refund API.
  *
  * Operasi yang dipakai aplikasi: membuat invoice, mengambil status invoice,
- * dan mengedaluwarsakan invoice saat pesanan dibatalkan. Kredensial tidak
- * pernah dikirim ke Flutter; seluruh komunikasi dengan Xendit terjadi di server.
+ * mengedaluwarsakan invoice, membuat refund setelah pembayaran diterima,
+ * dan mendaftarkan URL callback. Kredensial tidak pernah dikirim ke Flutter.
  */
 class XenditService
 {
@@ -52,14 +52,20 @@ class XenditService
             'customer' => [
                 'given_names' => $pesanan->nama_penerima,
             ],
-            'success_redirect_url' => $this->urlKembali('selesai'),
-            'failure_redirect_url' => $this->urlKembali('gagal'),
+            'success_redirect_url' => $this->urlKembali('selesai', $pesanan->id),
+            'failure_redirect_url' => $this->urlKembali('gagal', $pesanan->id),
             'should_send_email' => false,
             'locale' => 'id',
             ...KanalXendit::opsi($kodeKanal),
         ];
 
-        $response = $this->kirim('POST', '/v2/invoices', $payload);
+        $headers = [];
+        $callbackUrl = trim((string) config('xendit.callback_url'));
+        if ($callbackUrl !== '' && str_starts_with($callbackUrl, 'http')) {
+            $headers['x-callback-url'] = $callbackUrl;
+        }
+
+        $response = $this->kirim('POST', '/v2/invoices', $payload, $headers);
 
         if (! $response->successful()) {
             throw new XenditException(
@@ -112,10 +118,6 @@ class XenditService
     }
 
     /**
-     * Mengedaluwarsakan invoice agar tautan pembayaran tidak dapat dipakai
-     * setelah pesanan dibatalkan. `null` berarti invoice tidak ditemukan atau
-     * Xendit tidak dapat dihubungi; pembatalan pesanan tetap dianggap berhasil.
-     *
      * @return array<string, mixed>|null
      */
     public function expireInvoice(string $invoiceId): ?array
@@ -131,7 +133,6 @@ class XenditService
         }
 
         try {
-            // Xendit mendokumentasikan endpoint ini dengan tanda seru di akhir.
             $response = $this->kirim('POST', '/invoices/'.$invoiceId.'/expire!');
         } catch (XenditException $exception) {
             Log::warning('Gagal menghubungi Xendit saat mengedaluwarsakan invoice.', [
@@ -157,28 +158,112 @@ class XenditService
     }
 
     /**
-     * URL tujuan setelah pelanggan menyelesaikan atau membatalkan pembayaran.
-     * Bila tidak dikonfigurasi, dipakai host permintaan saat ini agar tetap
-     * dapat dibuka dari HP pada jaringan lokal.
+     * Memproses pengembalian dana melalui Xendit Refund API (`/refunds`).
+     *
+     * @return array<string, mixed>
+     *
+     * @throws XenditException
      */
-    public function urlKembali(string $hasil): string
+    public function buatRefund(Pesanan $pesanan, string $alasan = 'CANCELLATION'): array
+    {
+        if (! $this->siap()) {
+            throw new XenditException('Kunci API Xendit belum diatur.');
+        }
+
+        $invoiceId = trim((string) $pesanan->xendit_invoice_id);
+        if ($invoiceId === '') {
+            throw new XenditException('ID invoice Xendit tidak tersedia untuk refund otomatis.');
+        }
+
+        $alasanXendit = in_array($alasan, ['REQUESTED_BY_CUSTOMER', 'CANCELLATION', 'FRAUDULENT', 'DUPLICATE', 'OTHERS'], true)
+            ? $alasan
+            : 'CANCELLATION';
+
+        $response = $this->kirim(
+            'POST',
+            '/refunds',
+            [
+                'invoice_id' => $invoiceId,
+                'reference_id' => 'REFUND-'.$pesanan->nomor_pesanan,
+                'reason' => $alasanXendit,
+                'currency' => 'IDR',
+                'amount' => (int) $pesanan->total,
+                'metadata' => [
+                    'pesanan_id' => $pesanan->id,
+                    'nomor_pesanan' => $pesanan->nomor_pesanan,
+                ],
+            ],
+            [
+                'Idempotency-key' => 'refund-'.$pesanan->nomor_pesanan,
+            ],
+        );
+
+        if (! $response->successful()) {
+            $json = $response->json();
+            $pesan = is_array($json) && isset($json['message'])
+                ? (string) $json['message']
+                : sprintf('Xendit menolak refund (HTTP %d).', $response->status());
+
+            throw new XenditException($pesan, is_array($json) ? $json : null);
+        }
+
+        $data = $response->json();
+
+        return is_array($data) ? $data : [];
+    }
+
+    /**
+     * Mendaftarkan URL webhook invoice pada akun Xendit agar callback otomatis masuk.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws XenditException
+     */
+    public function daftarkanWebhook(string $url): array
+    {
+        if (! $this->siap()) {
+            throw new XenditException('Kunci API Xendit belum diatur.');
+        }
+
+        $response = $this->kirim('POST', '/callback_urls/invoice', [
+            'url' => trim($url),
+        ]);
+
+        if (! $response->successful()) {
+            $json = $response->json();
+            $pesan = is_array($json) && isset($json['message'])
+                ? (string) $json['message']
+                : sprintf('Xendit menolak pendaftaran webhook (HTTP %d).', $response->status());
+
+            throw new XenditException($pesan, is_array($json) ? $json : null);
+        }
+
+        $data = $response->json();
+
+        return is_array($data) ? $data : [];
+    }
+
+    public function urlKembali(string $hasil, ?int $pesananId = null): string
     {
         $kunci = $hasil === 'gagal' ? 'failure_redirect_url' : 'success_redirect_url';
         $dikonfigurasi = trim((string) config('xendit.'.$kunci));
+        $dasar = $dikonfigurasi !== '' ? $dikonfigurasi : url('/pembayaran/'.$hasil);
 
-        if ($dikonfigurasi !== '') {
-            return $dikonfigurasi;
+        if ($pesananId !== null && ! str_contains($dasar, 'pesanan_id=')) {
+            $pemisah = str_contains($dasar, '?') ? '&' : '?';
+            $dasar .= $pemisah.'pesanan_id='.$pesananId;
         }
 
-        return url('/pembayaran/'.$hasil);
+        return $dasar;
     }
 
     /**
      * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $headers
      *
      * @throws XenditException
      */
-    private function kirim(string $metode, string $jalur, array $payload = []): Response
+    private function kirim(string $metode, string $jalur, array $payload = [], array $headers = []): Response
     {
         $url = rtrim((string) config('xendit.base_url', 'https://api.xendit.co'), '/').$jalur;
 
@@ -186,6 +271,7 @@ class XenditService
             $permintaan = Http::withBasicAuth((string) config('xendit.secret_key'), '')
                 ->acceptJson()
                 ->asJson()
+                ->withHeaders($headers)
                 ->timeout((int) config('xendit.timeout', 15));
 
             return $metode === 'GET' ? $permintaan->get($url) : $permintaan->post($url, $payload);

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../model/pengguna.dart';
+import 'cache_lokal.dart';
 import 'layanan_push.dart';
 
 /// Sesi login yang disimpan terenkripsi di perangkat.
@@ -91,6 +92,7 @@ class SesiAuth {
   static Future<void> hapus() async {
     // Hapus token push selagi bearer token masih ada.
     await LayananPush.lupakanToken();
+    await CacheLokal.hapusCachePengguna();
 
     token = null;
     pengguna = null;

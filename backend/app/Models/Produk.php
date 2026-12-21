@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Storage;
 
 class Produk extends Model
 {
@@ -28,6 +27,12 @@ class Produk extends Model
         'diskon_persen',
         'teks_penawaran',
         'gambar',
+        'gambar_data',
+        'gambar_mime',
+    ];
+
+    protected $hidden = [
+        'gambar_data',
     ];
 
     /**
@@ -48,19 +53,28 @@ class Produk extends Model
 
     /**
      * URL penuh gambar menu yang diunggah admin (bila ada).
+     * Disajikan lewat endpoint API `/api/produk/{id}/gambar` agar tetap terbaca
+     * lintas server (termasuk saat failover ke Server 3) dan lintas host lokal/HP.
      */
     protected function gambarUrl(): Attribute
     {
         return Attribute::make(
             get: function (): ?string {
                 $nilai = $this->gambar;
-                if ($nilai === null || $nilai === '') {
+                if (is_string($nilai) && str_starts_with($nilai, 'http')) {
+                    return $nilai;
+                }
+
+                $punyaGambar = (is_string($nilai) && $nilai !== '')
+                    || (is_string($this->gambar_mime) && $this->gambar_mime !== '');
+
+                if (! $punyaGambar || ! $this->exists) {
                     return null;
                 }
 
-                return str_starts_with($nilai, 'http')
-                    ? $nilai
-                    : Storage::disk('public')->url($nilai);
+                $versi = $this->updated_at?->timestamp ?? 1;
+
+                return url('/api/produk/'.$this->id.'/gambar').'?v='.$versi;
             },
         );
     }

@@ -24,7 +24,7 @@
                 'label' => 'Operasional',
                 'tautan' => [
                     ['rute' => 'admin.pesanan.index', 'pola' => 'admin.pesanan.*', 'ikon' => 'receipt', 'teks' => 'Pesanan', 'badge' => $jumlahPerluKonfirmasi ?? 0],
-                    ['rute' => 'admin.ulasan.index', 'pola' => 'admin.ulasan.*', 'ikon' => 'star', 'teks' => 'Ulasan & Pembatalan'],
+                    ['rute' => 'admin.ulasan.index', 'pola' => 'admin.ulasan.*', 'ikon' => 'star', 'teks' => 'Ulasan & Pembatalan', 'badge' => $jumlahPermintaanBatal ?? 0],
                     ['rute' => 'admin.webhook.index', 'pola' => 'admin.webhook.*', 'ikon' => 'wallet', 'teks' => 'Log Webhook'],
                     ['rute' => 'admin.produk.index', 'pola' => 'admin.produk.*', 'ikon' => 'utensils', 'teks' => 'Kelola Produk'],
                     ['rute' => 'admin.promo.index', 'pola' => 'admin.promo.*', 'ikon' => 'ticket', 'teks' => 'Promo & Voucher'],

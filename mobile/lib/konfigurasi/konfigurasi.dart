@@ -49,4 +49,58 @@ class Konfigurasi {
   /// Batas waktu setiap permintaan: 10 detik (PRD Bagian 4.3 butir 7).
   /// Bila lewat, pengguna memperoleh galat `GalatBatasWaktu` + tombol coba lagi.
   static const Duration batasWaktu = Duration(seconds: 10);
+
+  /// Origin server tanpa akhiran `/api`, misalnya `https://artandyo.cloud`
+  /// atau `http://10.0.2.2:8000`.
+  static String get originServer {
+    final uri = Uri.tryParse(baseUrl);
+    if (uri == null || uri.scheme.isEmpty || uri.host.isEmpty) {
+      return baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+    }
+    return '${uri.scheme}://${uri.authority}';
+  }
+
+  /// Menormalkan URL gambar produk dari backend:
+  /// * jalur relatif (`/storage/...`, `storage/...`, `/api/produk/.../gambar`)
+  ///   digabung dengan [originServer],
+  /// * host pengembangan (`localhost`, `127.0.0.1`, `10.0.2.2`) otomatis
+  ///   diselaraskan ke host [baseUrl] bila berbeda (mis. di HP fisik / produksi).
+  static String? normalisasiUrlGambar(String? rawUrl) {
+    final bersih = rawUrl?.trim();
+    if (bersih == null || bersih.isEmpty) return null;
+    if (bersih.startsWith('data:')) return bersih;
+
+    final baseUri = Uri.tryParse(baseUrl);
+    final origin = originServer;
+
+    if (!bersih.contains('://')) {
+      if (bersih.startsWith('//')) {
+        final skema = (baseUri != null && baseUri.scheme.isNotEmpty)
+            ? baseUri.scheme
+            : 'https';
+        return '$skema:$bersih';
+      }
+      final jalur = bersih.startsWith('/') ? bersih : '/$bersih';
+      return '$origin$jalur';
+    }
+
+    final uri = Uri.tryParse(bersih);
+    if (uri == null) return bersih;
+
+    const hostLokal = {'localhost', '127.0.0.1', '10.0.2.2'};
+    if (baseUri != null &&
+        baseUri.host.isNotEmpty &&
+        hostLokal.contains(uri.host.toLowerCase()) &&
+        uri.host.toLowerCase() != baseUri.host.toLowerCase()) {
+      return uri
+          .replace(
+            scheme: baseUri.scheme,
+            host: baseUri.host,
+            port: baseUri.hasPort ? baseUri.port : null,
+          )
+          .toString();
+    }
+
+    return bersih;
+  }
 }

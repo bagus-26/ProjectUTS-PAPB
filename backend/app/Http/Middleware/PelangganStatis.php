@@ -8,6 +8,7 @@ use App\Support\ResponsApi;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class PelangganStatis
 {
@@ -17,21 +18,25 @@ class PelangganStatis
     public function handle(Request $request, Closure $next): Response
     {
         // Route pengelolaan produk di API hanya untuk admin panel web.
-        // Admin yang sudah terautentikasi lewat guard web dilewatkan ke
-        // middleware `admin` pada route; pelanggan tetap ditolak 403.
         if ($this->ruteAdminProduk($request) && $request->user()?->is_admin) {
             return $next($request);
         }
 
-        // Endpoint publik: webhook payment gateway, autentikasi, dan foto ulasan produk.
+        // Endpoint publik: webhook payment gateway, autentikasi, jam toko, dan media publik.
         if ($request->is('api/xendit/callback')
             || $request->is('api/webhooks/payment')
+            || $request->is('api/v1/webhooks/xendit')
             || $request->is('api/auth/google')
             || $request->is('api/auth/login')
             || $request->is('api/auth/register')
             || $request->is('api/auth/forgot-password')
             || $request->is('api/auth/reset-password')
-            || ($request->isMethod('GET') && ($request->is('api/toko') || $request->is('api/ulasan/*/foto') || $request->is('api/ulasan/*/video')))) {
+            || ($request->isMethod('GET') && (
+                $request->is('api/toko')
+                || $request->is('api/produk/*/gambar')
+                || $request->is('api/ulasan/*/foto')
+                || $request->is('api/ulasan/*/video')
+            ))) {
             return $next($request);
         }
 
@@ -51,7 +56,8 @@ class PelangganStatis
                 return ResponsApi::gagal('Akses ditolak. Token JWT tidak valid atau kedaluwarsa.', 401);
             }
 
-            $pelanggan = Pelanggan::query()->find((int) $payload['sub']);
+            $pelangganId = (int) $payload['sub'];
+            $pelanggan = $this->cariPelangganDenganFailover($pelangganId, $payload, $request);
 
             if ($pelanggan !== null
                 && $pelanggan->token_expires_at !== null
@@ -77,6 +83,51 @@ class PelangganStatis
         $request->attributes->set('pelanggan', $pelanggan);
 
         return $next($request);
+    }
+
+    /**
+     * Membaca pelanggan dari DB baca lokal (Server 3 saat failover); bila replika
+     * sempat tertinggal tepat setelah registrasi, coba DB tulis secara aman
+     * tanpa membuat request GET crash saat server master mati.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function cariPelangganDenganFailover(int $pelangganId, array $payload, Request $request): ?Pelanggan
+    {
+        $pelanggan = null;
+
+        try {
+            $pelanggan = Pelanggan::query()->find($pelangganId);
+        } catch (Throwable) {
+            $pelanggan = null;
+        }
+
+        if ($pelanggan !== null) {
+            return $pelanggan;
+        }
+
+        try {
+            $pelanggan = Pelanggan::onWriteConnection()->find($pelangganId);
+            if ($pelanggan !== null) {
+                return $pelanggan;
+            }
+        } catch (Throwable) {
+            // Server master mati / unreachable saat failover ke replika:
+            // pada request baca (GET/HEAD), token JWT bertanda tangan tetap sah.
+            if (in_array($request->method(), ['GET', 'HEAD'], true)) {
+                $sementara = new Pelanggan;
+                $sementara->forceFill([
+                    'id' => $pelangganId,
+                    'nama' => (string) ($payload['nama'] ?? 'Pelanggan'),
+                    'email' => (string) ($payload['email'] ?? ''),
+                ]);
+                $sementara->exists = true;
+
+                return $sementara;
+            }
+        }
+
+        return null;
     }
 
     private function ruteAdminProduk(Request $request): bool

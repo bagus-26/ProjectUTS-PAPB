@@ -13,6 +13,8 @@ use App\Http\Controllers\Admin\UlasanController as AdminUlasanController;
 use App\Http\Controllers\Admin\WebhookLogController;
 use App\Http\Controllers\DokumentasiApiController;
 use App\Http\Controllers\HalamanPembayaranController;
+use App\Http\Controllers\Kurir\AuthController as KurirAuthController;
+use App\Http\Controllers\Kurir\PesananController as KurirPesananController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
@@ -41,6 +43,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('pesanan/{pesanan}', [PesananController::class, 'show'])->name('pesanan.show');
         Route::patch('pesanan/{pesanan}/status', [PesananController::class, 'ubahStatus'])->name('pesanan.status');
         Route::patch('pesanan/{pesanan}/tracking', [PesananController::class, 'perbaruiTracking'])->name('pesanan.tracking');
+        Route::patch('pesanan/{pesanan}/pembatalan/setujui', [PesananController::class, 'setujuiPembatalan'])->name('pesanan.pembatalan.setujui');
+        Route::patch('pesanan/{pesanan}/pembatalan/tolak', [PesananController::class, 'tolakPembatalan'])->name('pesanan.pembatalan.tolak');
+        Route::patch('pesanan/{pesanan}/refund/proses', [PesananController::class, 'prosesRefund'])->name('pesanan.refund.proses');
+        Route::patch('pesanan/{pesanan}/refund/manual', [PesananController::class, 'selesaikanRefundManual'])->name('pesanan.refund.manual');
         Route::patch('pesanan/{pesanan}/ulasan-pembatalan', [AdminUlasanController::class, 'simpanCatatanPembatalan'])->name('pesanan.ulasan-pembatalan');
 
         Route::get('ulasan-pembatalan', [AdminUlasanController::class, 'index'])->name('ulasan.index');
@@ -79,5 +85,20 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::put('pengaturan/sandi', [PengaturanController::class, 'updateSandi'])->name('pengaturan.sandi');
         Route::put('pengaturan/fcm', [PengaturanController::class, 'updateFcm'])->name('pengaturan.fcm');
         Route::post('pengaturan/fcm/tes', [PengaturanController::class, 'tesFcm'])->name('pengaturan.fcm.tes');
+    });
+});
+
+Route::prefix('kurir')->name('kurir.')->group(function (): void {
+    Route::get('login', [KurirAuthController::class, 'tampilkanLogin'])->name('login');
+    Route::post('login', [KurirAuthController::class, 'login'])
+        ->middleware('throttle:6,1')
+        ->name('login.proses');
+
+    Route::middleware(['auth', 'kurir'])->group(function (): void {
+        Route::post('logout', [KurirAuthController::class, 'logout'])->name('logout');
+        Route::get('/', [KurirPesananController::class, 'index'])->name('dashboard');
+        Route::get('pesanan/{pesanan}', [KurirPesananController::class, 'show'])->name('pesanan.show');
+        Route::patch('pesanan/{pesanan}/status', [KurirPesananController::class, 'ubahStatus'])->name('pesanan.status');
+        Route::patch('pesanan/{pesanan}/tracking', [KurirPesananController::class, 'perbaruiTracking'])->name('pesanan.tracking');
     });
 });

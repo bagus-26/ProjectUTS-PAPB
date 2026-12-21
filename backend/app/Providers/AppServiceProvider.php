@@ -41,6 +41,14 @@ class AppServiceProvider extends ServiceProvider
                     ->where('is_read', false)
                     ->count(),
             );
+
+            $view->with(
+                'jumlahPermintaanBatal',
+                Pesanan::query()
+                    ->where('permintaan_batal_status', 'menunggu')
+                    ->where('status', '!=', StatusPesanan::DIBATALKAN)
+                    ->count(),
+            );
         });
     }
 }

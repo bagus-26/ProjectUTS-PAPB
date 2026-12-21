@@ -300,11 +300,19 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
       setState(() {
         _keranjang = isi;
         _keadaan = isi.kosong ? KeadaanMuat.kosong : KeadaanMuat.berhasil;
+        if (_latitude != null && _longitude != null) {
+          _titikPeta = LatLng(_latitude!, _longitude!);
+        }
       });
-      final alamatAwal = _streetController.text.trim();
-      if (alamatAwal.length >= 10) {
-        final urutan = ++_urutanGeocoding;
-        unawaited(_cariAlamatDiPeta(alamatAwal, urutan));
+      if (_latitude != null && _longitude != null) {
+        _geserPetaKe(LatLng(_latitude!, _longitude!));
+        unawaited(_segarkanRutePeta());
+      } else {
+        final alamatAwal = _streetController.text.trim();
+        if (alamatAwal.length >= 10) {
+          final urutan = ++_urutanGeocoding;
+          unawaited(_cariAlamatDiPeta(alamatAwal, urutan));
+        }
       }
     } on GalatApi catch (g) {
       if (!mounted) return;
@@ -674,7 +682,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           'Pesanan Berhasil Dibuat',
           pesanan.peringatanPembayaran ??
               '${pesanan.nomorPesanan} • ${formatRupiah(pesanan.total)}. '
-                  'Selesaikan pembayaran untuk mulai diracik.',
+                  'Selesaikan pembayaran untuk mulai diproses.',
         );
       });
     } on GalatApi catch (g) {
@@ -962,6 +970,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             textInputAction: TextInputAction.next,
             enabled: !_sedangKirim,
             textCapitalization: TextCapitalization.words,
+            style: TextStyle(fontSize: 13.5, color: TemaWarna.teksIsi(context)),
             decoration: _dekorasiInput(
               label: 'Nama Penerima',
               hint: 'Contoh: Budi Santoso',
@@ -982,6 +991,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             textInputAction: TextInputAction.next,
             enabled: !_sedangKirim,
             maxLength: 20,
+            style: TextStyle(fontSize: 13.5, color: TemaWarna.teksIsi(context)),
             decoration: _dekorasiInput(
               label: 'Nomor WhatsApp',
               hint: 'Contoh: 081234567890',
@@ -1005,6 +1015,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             enabled: !_sedangKirim,
             textCapitalization: TextCapitalization.sentences,
             maxLength: 180,
+            style: TextStyle(fontSize: 13.5, color: TemaWarna.teksIsi(context)),
             decoration: _dekorasiInput(
               label: 'Alamat Lengkap',
               hint: 'Contoh: Jl. Mawar No. 12, RT 02/RW 03',
@@ -1027,6 +1038,7 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
             enabled: !_sedangKirim,
             textCapitalization: TextCapitalization.sentences,
             maxLength: 200,
+            style: TextStyle(fontSize: 13.5, color: TemaWarna.teksIsi(context)),
             decoration: _dekorasiInput(
               label: 'Patokan (opsional)',
               hint: 'Contoh: Pagar hitam, sebelah warung kopi',
@@ -1038,6 +1050,10 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
           Row(
             children: [
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: TemaWarna.aksenUtama(context),
+                  side: BorderSide(color: TemaWarna.aksenUtama(context)),
+                ),
                 onPressed: _sedangKirim || _sedangAmbilLokasi
                     ? null
                     : _ambilLokasi,
@@ -1061,9 +1077,12 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                   child: Teks(
                     'Koordinat tersimpan (${_latitude!.toStringAsFixed(4)}, '
                     '${_longitude!.toStringAsFixed(4)})',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: TemaWarna.hijauBuka,
+                      fontWeight: FontWeight.w600,
+                      color: TemaWarna.isGelap(context)
+                          ? const Color(0xFF81C784)
+                          : TemaWarna.hijauBuka,
                     ),
                   ),
                 ),
@@ -1839,14 +1858,18 @@ class _HalamanCheckoutState extends State<HalamanCheckout> {
                 Expanded(
                   child: Teks(
                     '${item.jumlah}x ${item.nama}',
-                    style: const TextStyle(fontSize: 13),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: TemaWarna.teksIsi(context),
+                    ),
                   ),
                 ),
                 Teks(
                   formatRupiah(item.subtotal),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
+                    color: TemaWarna.teksIsi(context),
                   ),
                 ),
               ],

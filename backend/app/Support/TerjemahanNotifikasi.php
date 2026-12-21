@@ -12,6 +12,7 @@ class TerjemahanNotifikasi
     private const JUDUL = [
         'Pembayaran diterima' => 'Payment received',
         'Pesanan dikonfirmasi' => 'Order confirmed',
+        'Pesanan sedang diproses' => 'Order being processed',
         'Pesanan sedang diracik' => 'Order being prepared',
         'Pesanan dalam pengiriman' => 'Order out for delivery',
         'Pesanan selesai' => 'Order completed',
@@ -44,6 +45,7 @@ class TerjemahanNotifikasi
         'Menunggu Pembayaran' => 'Awaiting Payment',
         'Menunggu Konfirmasi' => 'Awaiting Confirmation',
         'Sudah Dibayar' => 'Paid',
+        'Sedang Diproses' => 'Being Processed',
         'Sedang Diracik' => 'Being Prepared',
         'Dalam Pengiriman' => 'Out for Delivery',
         'Pesanan Selesai' => 'Order Completed',
@@ -109,6 +111,7 @@ class TerjemahanNotifikasi
 
         $pola = [
             '/^Pembayaran pesanan (.+?) diterima\. Admin akan segera mengonfirmasi\.$/s' => 'Payment for order {0} received. Admin will confirm shortly.',
+            '/^Pesanan (.+?) sudah dikonfirmasi dan akan segera diproses\.$/s' => 'Order {0} has been confirmed and will be processed shortly.',
             '/^Pesanan (.+?) sudah dikonfirmasi dan akan segera diracik\.$/s' => 'Order {0} has been confirmed and will be prepared shortly.',
             '/^Pesanan (.+?) sedang disiapkan oleh dapur\.$/s' => 'Order {0} is being prepared by the kitchen.',
             '/^Pesanan (.+?) sedang diantar\. Kurir: (.+?)\.$/s' => 'Order {0} is on its way. Courier: {1}.',

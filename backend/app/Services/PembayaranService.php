@@ -9,6 +9,7 @@ use App\Support\KanalXendit;
 use App\Support\StatusPesanan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Menjembatani pesanan dengan Xendit: membuat tautan pembayaran,
@@ -96,7 +97,7 @@ class PembayaranService
      * pesanan dibuka agar status tetap mutakhir walau webhook belum masuk
      * (mis. saat pengembangan di localhost). Dibatasi 5 detik per pesanan.
      */
-    public function sinkronkan(Pesanan $pesanan): Pesanan
+    public function sinkronkan(Pesanan $pesanan, bool $paksa = false): Pesanan
     {
         if (! self::memakaiXendit($pesanan)) {
             return $pesanan;
@@ -116,7 +117,9 @@ class PembayaranService
 
         $kunciCache = 'xendit-sinkron-'.$pesanan->id;
 
-        if (! Cache::add($kunciCache, true, 5)) {
+        if ($paksa) {
+            Cache::put($kunciCache, true, 5);
+        } elseif (! Cache::add($kunciCache, true, 5)) {
             return $pesanan;
         }
 
@@ -390,6 +393,124 @@ class PembayaranService
         $pesanan->forceFill([
             'xendit_status' => strtoupper((string) ($invoice['status'] ?? 'EXPIRED')),
         ])->save();
+    }
+
+    /**
+     * Memproses pengembalian dana untuk pesanan yang sudah dibatalkan.
+     *
+     * Pesanan Xendit memakai Refund API; bila gateway tidak tersedia atau
+     * menolak, status refund dicatat agar admin dapat mencoba ulang atau
+     * menyelesaikan transfer manual.
+     */
+    public function prosesRefund(Pesanan $pesanan, ?string $catatanAdmin = null): Pesanan
+    {
+        $pesanan->loadMissing('metodePembayaran');
+
+        if ($pesanan->status !== StatusPesanan::DIBATALKAN) {
+            throw new ApiException('Refund hanya dapat diproses untuk pesanan yang dibatalkan.', 409);
+        }
+
+        if ($pesanan->refund_status === 'berhasil') {
+            return $pesanan;
+        }
+
+        $pesanan->forceFill([
+            'refund_amount' => (int) ($pesanan->refund_amount ?? $pesanan->total),
+            'refund_rekening_tujuan' => $pesanan->refund_rekening_tujuan
+                ?: $pesanan->permintaan_batal_rekening,
+        ]);
+
+        if ($catatanAdmin !== null && trim($catatanAdmin) !== '') {
+            $pesanan->refund_catatan_admin = trim($catatanAdmin);
+        }
+
+        $invoiceId = trim((string) $pesanan->xendit_invoice_id);
+        $alasanManual = null;
+
+        if (! self::memakaiXendit($pesanan)) {
+            $alasanManual = 'Pesanan tidak memakai pembayaran Xendit.';
+        } elseif ($invoiceId === '') {
+            $alasanManual = 'ID invoice Xendit tidak tersedia untuk refund otomatis.';
+        } elseif (! $this->xendit->siap()) {
+            $alasanManual = 'Xendit belum dikonfigurasi pada server.';
+        }
+
+        if ($alasanManual !== null) {
+            $pesanan->forceFill([
+                'refund_status' => 'perlu_manual',
+                'refund_method' => null,
+                'refund_failure_reason' => $alasanManual,
+            ])->save();
+
+            return $pesanan;
+        }
+
+        try {
+            $refund = $this->xendit->buatRefund($pesanan, 'CANCELLATION');
+        } catch (XenditException $exception) {
+            Log::warning('Refund otomatis Xendit gagal.', [
+                'pesanan_id' => $pesanan->id,
+                'pesan' => $exception->getMessage(),
+            ]);
+
+            $pesanan->forceFill([
+                'refund_status' => 'gagal',
+                'refund_method' => 'Xendit',
+                'refund_failure_reason' => Str::limit($exception->getMessage(), 255),
+            ])->save();
+
+            return $pesanan;
+        }
+
+        $statusXendit = strtoupper(trim((string) ($refund['status'] ?? 'PENDING')));
+        $berhasil = in_array($statusXendit, ['SUCCEEDED', 'SUCCESS', 'COMPLETED'], true);
+        $gagal = in_array($statusXendit, ['FAILED', 'CANCELLED', 'VOIDED'], true);
+
+        $perubahan = [
+            'refund_amount' => (int) ($pesanan->refund_amount ?? $pesanan->total),
+            'refund_method' => 'Xendit',
+            'xendit_refund_id' => isset($refund['id']) && $refund['id'] !== ''
+                ? (string) $refund['id']
+                : $pesanan->xendit_refund_id,
+            'refund_status' => $berhasil ? 'berhasil' : ($gagal ? 'gagal' : 'diproses'),
+            'refund_failure_reason' => $gagal
+                ? Str::limit((string) ($refund['failure_reason'] ?? $refund['failure_code'] ?? 'Xendit menyatakan refund gagal.'), 255)
+                : null,
+        ];
+
+        if ($berhasil) {
+            $perubahan['refunded_at'] = $pesanan->refunded_at ?? now();
+        }
+
+        $pesanan->forceFill($perubahan)->save();
+
+        return $pesanan;
+    }
+
+    /**
+     * Menandai refund yang ditransfer manual oleh admin sebagai selesai.
+     */
+    public function selesaikanRefundManual(Pesanan $pesanan, string $catatan, ?string $rekening = null): Pesanan
+    {
+        if ($pesanan->status !== StatusPesanan::DIBATALKAN) {
+            throw new ApiException('Refund hanya dapat diselesaikan untuk pesanan yang dibatalkan.', 409);
+        }
+
+        $rekeningFinal = $rekening !== null && trim($rekening) !== ''
+            ? trim($rekening)
+            : ($pesanan->refund_rekening_tujuan ?: $pesanan->permintaan_batal_rekening);
+
+        $pesanan->forceFill([
+            'refund_status' => 'berhasil',
+            'refund_amount' => (int) ($pesanan->refund_amount ?? $pesanan->total),
+            'refund_method' => 'Transfer Manual',
+            'refund_rekening_tujuan' => $rekeningFinal,
+            'refund_failure_reason' => null,
+            'refund_catatan_admin' => trim($catatan) !== '' ? trim($catatan) : 'Refund ditransfer manual oleh admin.',
+            'refunded_at' => $pesanan->refunded_at ?? now(),
+        ])->save();
+
+        return $pesanan;
     }
 
     /**

@@ -10,11 +10,13 @@ import '../pengelola/pengelola_keranjang.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
+import '../umum/galat_ui.dart';
 import '../widget/tampilan_galat.dart';
 import '../widget/tampilan_kosong.dart';
 import '../widget/tampilan_muat.dart';
 import '../widget/gambar_menu.dart';
 import '../widget/sheet_ulasan_produk.dart';
+import 'halaman_checkout.dart';
 import 'halaman_detail_pesanan.dart';
 import 'halaman_utama.dart';
 import '../umum/bahasa.dart';
@@ -239,59 +241,134 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan>
     );
   }
 
-  /// "Pesan Lagi" — menambahkan item pesanan lama ke keranjang lewat
-  /// `POST /api/keranjang`. Galat per item dilaporkan, tidak ditelan diam-diam.
+  /// "Pesan Lagi" — memasukkan item pesanan lama lalu langsung membuka
+  /// Halaman Checkout agar pelanggan dapat langsung melanjutkan pembayaran.
   Future<void> _pesanLagi(Pesanan pesanan) async {
-    if (_sedangPesanLagi || pesanan.items.isEmpty) return;
+    if (_sedangPesanLagi) return;
 
     setState(() => _sedangPesanLagi = true);
+    final keranjang = context.read<PengelolaKeranjang>();
 
-    int berhasil = 0;
-    int dilewati = 0;
-    String? galatTerakhir;
-
-    for (final item in pesanan.items) {
-      if (item.produkId == null) {
-        dilewati++;
-        continue;
+    try {
+      Pesanan target = pesanan;
+      if (target.items.isEmpty) {
+        target = await _layanan.ambilRincianPesanan(pesanan.id);
       }
 
-      try {
-        await context.read<PengelolaKeranjang>().tambahItem(
-          produkId: item.produkId!,
-          jumlah: item.jumlah,
-          tingkatPedas: item.tingkatPedas,
+      if (target.items.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Teks('Item pesanan tidak ditemukan untuk dipesan lagi.'),
+            ),
+          );
+        return;
+      }
+
+      if (keranjang.isi == null) {
+        try {
+          await keranjang.segarkan();
+        } catch (_) {}
+      }
+      final itemLama = keranjang.items.toList(growable: false);
+
+      for (final lama in itemLama) {
+        try {
+          await _layanan.hapusItemKeranjang(lama.id);
+        } catch (_) {}
+      }
+
+      int berhasil = 0;
+      int dilewati = 0;
+      String? galatTerakhir;
+
+      for (final item in target.items) {
+        if (item.produkId == null) {
+          dilewati++;
+          continue;
+        }
+
+        int? varianId;
+        if (item.varianNama != null && item.varianNama!.trim().isNotEmpty) {
+          try {
+            final produk = await _layanan.ambilRincianProduk(item.produkId!);
+            varianId = produk.idVarian(item.varianNama!);
+          } catch (_) {}
+        }
+
+        try {
+          await _layanan.tambahKeKeranjang(
+            produkId: item.produkId!,
+            jumlah: item.jumlah,
+            varianId: varianId,
+            tingkatPedas: item.tingkatPedas,
+            catatan: item.catatan,
+          );
+          berhasil++;
+        } on GalatApi catch (g) {
+          dilewati++;
+          galatTerakhir = pesanGalat(g);
+        } catch (_) {
+          dilewati++;
+        }
+      }
+
+      if (berhasil == 0 && itemLama.isNotEmpty) {
+        for (final lama in itemLama) {
+          try {
+            await _layanan.tambahKeKeranjang(
+              produkId: lama.produkId,
+              jumlah: lama.jumlah,
+              varianId: lama.varian?.id,
+              tingkatPedas: lama.tingkatPedas,
+              catatan: lama.catatan,
+            );
+          } catch (_) {}
+        }
+      }
+
+      await keranjang.segarkan();
+
+      if (!mounted) return;
+      if (berhasil == 0) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: TemaWarna.merahHabis,
+              content: Teks(
+                galatTerakhir ?? 'Menu tidak dapat ditambahkan untuk checkout.',
+              ),
+            ),
+          );
+        return;
+      }
+
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.clearSnackBars();
+      if (dilewati > 0) {
+        messenger.showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(milliseconds: 2200),
+            backgroundColor: TemaWarna.hitamTombol,
+            content: Teks(
+              '$berhasil menu siap checkout, $dilewati dilewati.',
+            ),
+          ),
         );
-        berhasil++;
-      } on GalatApi catch (g) {
-        dilewati++;
-        galatTerakhir = g.pesan;
-      } catch (_) {
-        dilewati++;
       }
+
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (context) => const HalamanCheckout()));
+    } finally {
+      if (mounted) setState(() => _sedangPesanLagi = false);
     }
-
-    if (!mounted) return;
-    setState(() => _sedangPesanLagi = false);
-
-    final pesan = switch ((berhasil, dilewati)) {
-      (0, _) => galatTerakhir ?? 'Menu tidak dapat ditambahkan ke keranjang.',
-      (_, 0) => '$berhasil menu dimasukkan ke keranjang.',
-      _ => '$berhasil menu masuk keranjang, $dilewati dilewati. '
-            '${galatTerakhir ?? ''}',
-    };
-
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: berhasil > 0
-              ? TemaWarna.hitamTombol
-              : TemaWarna.merahHabis,
-          content: Teks(pesan.trim()),
-        ),
-      );
   }
 
   @override
@@ -548,10 +625,18 @@ class _HalamanRiwayatPesananState extends State<HalamanRiwayatPesanan>
                     width: 56,
                     height: 56,
                     child: GambarMenu(
+                      produkId: pesanan.items.isEmpty
+                          ? null
+                          : pesanan.items.first.produkId,
                       nama: pesanan.items.isEmpty
                           ? ''
                           : pesanan.items.first.namaProduk,
-                      kategori: 'Makanan',
+                      kategori: pesanan.items.isEmpty
+                          ? 'Makanan'
+                          : pesanan.items.first.kategori,
+                      gambarUrl: pesanan.items.isEmpty
+                          ? null
+                          : pesanan.items.first.gambarUrl,
                     ),
                   ),
                 ),

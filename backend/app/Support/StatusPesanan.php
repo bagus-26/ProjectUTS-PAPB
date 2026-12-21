@@ -26,20 +26,15 @@ class StatusPesanan
     public const TRANSISI = [
         self::MENUNGGU_PEMBAYARAN => [self::DIBAYAR, self::MENUNGGU_KONFIRMASI, self::DIBATALKAN],
         self::MENUNGGU_KONFIRMASI => [self::DIBAYAR, self::DIBATALKAN],
-        self::DIBAYAR => [self::DIPROSES],
-        self::DIPROSES => [self::DIKIRIM],
+        self::DIBAYAR => [self::DIPROSES, self::DIBATALKAN],
+        self::DIPROSES => [self::DIKIRIM, self::DIBATALKAN],
         self::DIKIRIM => [self::SELESAI],
         self::SELESAI => [],
         self::DIBATALKAN => [],
     ];
 
     /**
-     * Transisi status yang boleh dilakukan pelanggan melalui API.
-     *
-     * Pelanggan hanya boleh membatalkan pesanan yang belum dibayar atau
-     * mengonfirmasi pesanan yang sudah dikirim sebagai selesai. Transisi
-     * operasional lain (diproses, dikirim, dan status pembayaran) hanya boleh
-     * dilakukan admin atau sistem/webhook pembayaran.
+     * Transisi status yang boleh dilakukan pelanggan melalui PATCH /status.
      *
      * @var array<string, array<int, string>>
      */
@@ -96,7 +91,7 @@ class StatusPesanan
             self::MENUNGGU_PEMBAYARAN => 'Menunggu Pembayaran',
             self::MENUNGGU_KONFIRMASI => 'Menunggu Konfirmasi',
             self::DIBAYAR => 'Sudah Dibayar',
-            self::DIPROSES => 'Sedang Diracik',
+            self::DIPROSES => 'Sedang Diproses',
             self::DIKIRIM => 'Dalam Pengiriman',
             self::SELESAI => 'Pesanan Selesai',
             self::DIBATALKAN => 'Dibatalkan',
@@ -119,6 +114,29 @@ class StatusPesanan
     /**
      * Label tombol aksi admin untuk sebuah transisi status.
      */
+    public static function labelRefund(?string $status): string
+    {
+        return match ($status) {
+            'berhasil' => 'Refund Berhasil',
+            'diproses' => 'Refund Diproses',
+            'perlu_manual' => 'Perlu Transfer Manual',
+            'gagal' => 'Refund Gagal',
+            'menunggu' => 'Menunggu Refund',
+            default => 'Belum Refund',
+        };
+    }
+
+    public static function nadaRefund(?string $status): string
+    {
+        return match ($status) {
+            'berhasil' => 'success',
+            'menunggu', 'perlu_manual' => 'warning',
+            'gagal' => 'danger',
+            'diproses' => 'info',
+            default => 'neutral',
+        };
+    }
+
     public static function aksi(string $dari, string $ke): string
     {
         return match ($dari.'>'.$ke) {
@@ -126,8 +144,10 @@ class StatusPesanan
             self::MENUNGGU_PEMBAYARAN.'>'.self::MENUNGGU_KONFIRMASI => 'Tandai Menunggu Konfirmasi',
             self::MENUNGGU_PEMBAYARAN.'>'.self::DIBATALKAN => 'Batalkan Pesanan',
             self::MENUNGGU_KONFIRMASI.'>'.self::DIBAYAR => 'ACC Pembayaran',
-            self::MENUNGGU_KONFIRMASI.'>'.self::DIBATALKAN => 'Tolak Pesanan',
+            self::MENUNGGU_KONFIRMASI.'>'.self::DIBATALKAN => 'Tolak & Refund',
             self::DIBAYAR.'>'.self::DIPROSES => 'Proses Pesanan',
+            self::DIBAYAR.'>'.self::DIBATALKAN,
+            self::DIPROSES.'>'.self::DIBATALKAN => 'Batalkan & Refund Pesanan',
             self::DIPROSES.'>'.self::DIKIRIM => 'Kirim Pesanan',
             self::DIKIRIM.'>'.self::SELESAI => 'Selesaikan Pesanan',
             default => 'Ubah ke '.self::label($ke),

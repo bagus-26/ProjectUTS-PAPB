@@ -11,7 +11,7 @@
             \App\Support\StatusPesanan::SELESAI => 3,
             default => 0,
         };
-        $labelLangkah = ['Dibuat', 'Diracik', 'Dikirim', 'Selesai'];
+        $labelLangkah = ['Dibuat', 'Diproses', 'Dikirim', 'Selesai'];
     @endphp
 
     <div class="page-head">
@@ -111,6 +111,98 @@
                 @endif
             </section>
 
+            @if ($pesanan->permintaan_batal_status === 'menunggu' && $pesanan->status !== \App\Support\StatusPesanan::DIBATALKAN)
+                <section class="card" style="border-left: 4px solid #8a621b;">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Pengajuan Pembatalan Pelanggan</h2>
+                            <p class="card-sub">Pelanggan mengajukan pembatalan setelah pembayaran. Setujui untuk membatalkan pesanan sekaligus memproses refund.</p>
+                        </div>
+                    </div>
+                    <div class="info-list" style="margin-bottom: 12px;">
+                        <div class="info-row"><span>Diajukan pada</span><strong>{{ $pesanan->permintaan_batal_pada?->format('d/m/Y H:i') }} WIB</strong></div>
+                        <div class="info-row"><span>Alasan pelanggan</span><strong>{{ $pesanan->permintaan_batal_alasan ?: '-' }}</strong></div>
+                        <div class="info-row"><span>Rekening / e-wallet tujuan</span><strong>{{ $pesanan->permintaan_batal_rekening ?: 'Ikut metode pembayaran awal' }}</strong></div>
+                        <div class="info-row"><span>Nominal refund</span><strong>{{ \App\Support\Uang::rupiah($pesanan->total) }}</strong></div>
+                    </div>
+                    <div class="stack" style="gap: 12px;">
+                        <form method="POST" action="{{ route('admin.pesanan.pembatalan.setujui', $pesanan) }}" data-konfirmasi="Setujui pembatalan dan proses refund pesanan ini?">
+                            @csrf
+                            @method('PATCH')
+                            <div class="field">
+                                <label for="catatan_setujui">Catatan Admin (opsional)</label>
+                                <input id="catatan_setujui" type="text" name="catatan_admin" maxlength="500" value="{{ old('catatan_admin') }}" placeholder="Contoh: Stok habis dikonfirmasi dapur">
+                            </div>
+                            <button class="btn btn-success btn-block" type="submit">Setujui &amp; Refund</button>
+                        </form>
+                        <form method="POST" action="{{ route('admin.pesanan.pembatalan.tolak', $pesanan) }}" data-konfirmasi="Tolak pengajuan pembatalan pelanggan ini?">
+                            @csrf
+                            @method('PATCH')
+                            <div class="field">
+                                <label for="catatan_tolak">Alasan Penolakan (wajib)</label>
+                                <input id="catatan_tolak" type="text" name="catatan_admin" maxlength="500" value="{{ old('catatan_admin') }}" required placeholder="Contoh: Pesanan sudah mulai diantar kurir">
+                            </div>
+                            <button class="btn btn-outline btn-block" type="submit">Tolak Pengajuan</button>
+                        </form>
+                    </div>
+                </section>
+            @endif
+
+            @if ($pesanan->status === \App\Support\StatusPesanan::DIBATALKAN && $pesanan->memerlukanRefund())
+                <section class="card" style="border-left: 4px solid #345c86;">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Refund / Pengembalian Dana</h2>
+                            <p class="card-sub">Pesanan dibatalkan setelah dibayar. Pantau atau selesaikan pengembalian dana pelanggan.</p>
+                        </div>
+                        <span class="badge badge-{{ \App\Support\StatusPesanan::nadaRefund($pesanan->refund_status) }}">
+                            {{ \App\Support\StatusPesanan::labelRefund($pesanan->refund_status) }}
+                        </span>
+                    </div>
+                    <div class="info-list" style="margin-bottom: 12px;">
+                        <div class="info-row"><span>Nominal refund</span><strong>{{ \App\Support\Uang::rupiah((int) ($pesanan->refund_amount ?? $pesanan->total)) }}</strong></div>
+                        <div class="info-row"><span>Metode</span><strong>{{ $pesanan->refund_method ?: '-' }}</strong></div>
+                        <div class="info-row"><span>Referensi Xendit</span><strong>{{ $pesanan->xendit_refund_id ?: '-' }}</strong></div>
+                        <div class="info-row"><span>Rekening / e-wallet tujuan</span><strong>{{ $pesanan->refund_rekening_tujuan ?: ($pesanan->permintaan_batal_rekening ?: '-') }}</strong></div>
+                        @if ($pesanan->refund_failure_reason)
+                            <div class="info-row"><span>Kendala</span><strong style="color: var(--red);">{{ $pesanan->refund_failure_reason }}</strong></div>
+                        @endif
+                        @if ($pesanan->refund_catatan_admin)
+                            <div class="info-row"><span>Catatan admin</span><strong>{{ $pesanan->refund_catatan_admin }}</strong></div>
+                        @endif
+                        @if ($pesanan->refunded_at)
+                            <div class="info-row"><span>Dikembalikan pada</span><strong>{{ $pesanan->refunded_at->format('d/m/Y H:i') }} WIB</strong></div>
+                        @endif
+                    </div>
+                    @if ($pesanan->refund_status !== 'berhasil')
+                        <div class="stack" style="gap: 12px;">
+                            <form method="POST" action="{{ route('admin.pesanan.refund.proses', $pesanan) }}" data-konfirmasi="Proses / coba ulang refund otomatis Xendit untuk pesanan ini?">
+                                @csrf
+                                @method('PATCH')
+                                <button class="btn btn-primary btn-block" type="submit">
+                                    {{ $pesanan->refund_status === null ? 'Proses Refund via Xendit' : 'Coba Refund Xendit Lagi' }}
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ route('admin.pesanan.refund.manual', $pesanan) }}" data-konfirmasi="Tandai refund manual pesanan ini sebagai selesai?">
+                                @csrf
+                                @method('PATCH')
+                                <div class="stack" style="gap: 8px;">
+                                    <div class="field">
+                                        <label for="rekening_manual">Rekening / E-Wallet Tujuan (opsional)</label>
+                                        <input id="rekening_manual" type="text" name="rekening_tujuan" maxlength="150" value="{{ old('rekening_tujuan', $pesanan->refund_rekening_tujuan ?: $pesanan->permintaan_batal_rekening) }}" placeholder="Contoh: BCA 1234567890 a.n. Pelanggan">
+                                    </div>
+                                    <div class="field">
+                                        <label for="catatan_manual">Catatan Transfer / Bukti Refund Manual (wajib)</label>
+                                        <input id="catatan_manual" type="text" name="catatan" maxlength="500" value="{{ old('catatan') }}" required placeholder="Contoh: Ditransfer manual via BCA, ref TRX-001">
+                                    </div>
+                                    <button class="btn btn-outline btn-block" type="submit">Selesaikan Refund Manual</button>
+                                </div>
+                            </form>
+                        </div>
+                    @endif
+                </section>
+            @endif
+
             @if ($pesanan->status === \App\Support\StatusPesanan::DIBATALKAN)
                 <section class="card" style="border-left: 4px solid #c62828;">
                     <div class="card-header">
@@ -119,6 +211,9 @@
                             <p class="card-sub">
                                 Dibatalkan oleh <strong>{{ ucfirst($pesanan->dibatalkan_oleh ?? 'sistem') }}</strong>
                                 pada {{ ($pesanan->dibatalkan_pada ?? $pesanan->updated_at)?->format('d/m/Y H:i') }} WIB.
+                                @if ($pesanan->permintaan_batal_status)
+                                    <br>Pengajuan pelanggan: <strong>{{ ucfirst($pesanan->permintaan_batal_status) }}</strong>@if ($pesanan->permintaan_batal_catatan_admin) · {{ $pesanan->permintaan_batal_catatan_admin }}@endif
+                                @endif
                             </p>
                         </div>
                     </div>

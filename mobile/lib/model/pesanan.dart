@@ -49,6 +49,20 @@ class Pesanan {
   final String? catatanAdminPembatalan;
   final String? dibatalkanOleh;
   final String? dibatalkanPada;
+  final String? dibayarPada;
+  final String? permintaanBatalStatus;
+  final String? permintaanBatalAlasan;
+  final String? permintaanBatalRekening;
+  final String? permintaanBatalPada;
+  final String? permintaanBatalCatatanAdmin;
+  final bool perluRefund;
+  final String? refundStatus;
+  final int? refundJumlah;
+  final String? refundMetode;
+  final String? refundReferensi;
+  final String? refundRekeningTujuan;
+  final String? refundCatatan;
+  final String? refundedAt;
   final String kodeMetode;
   final String? namaMetode;
   final String? dibuatPada;
@@ -93,6 +107,20 @@ class Pesanan {
     this.catatanAdminPembatalan,
     this.dibatalkanOleh,
     this.dibatalkanPada,
+    this.dibayarPada,
+    this.permintaanBatalStatus,
+    this.permintaanBatalAlasan,
+    this.permintaanBatalRekening,
+    this.permintaanBatalPada,
+    this.permintaanBatalCatatanAdmin,
+    this.perluRefund = false,
+    this.refundStatus,
+    this.refundJumlah,
+    this.refundMetode,
+    this.refundReferensi,
+    this.refundRekeningTujuan,
+    this.refundCatatan,
+    this.refundedAt,
     this.kodeMetode = '',
     this.namaMetode,
     this.dibuatPada,
@@ -130,6 +158,19 @@ class Pesanan {
 
   bool get punyaKoordinat => latitude != null && longitude != null;
 
+  bool get sudahPernahDibayar =>
+      (dibayarPada != null && dibayarPada!.trim().isNotEmpty) ||
+      (pembayaran?.sudahDibayar ?? false) ||
+      perluRefund ||
+      (refundStatus != null && refundStatus!.isNotEmpty) ||
+      const {
+        'menunggu_konfirmasi',
+        'dibayar',
+        'diproses',
+        'dikirim',
+        'selesai',
+      }.contains(status);
+
   /// Transisi sah berikutnya menurut PRD Bagian 6.7 (untuk tombol pembayaran).
   String? get statusBerikutnya => switch (status) {
     'menunggu_pembayaran' => 'menunggu_konfirmasi',
@@ -147,8 +188,10 @@ class Pesanan {
     final items = itemsRaw is List
         ? itemsRaw
               .whereType<Map>()
-              .map((item) =>
-                  DetailPesanan.fromJson(Map<String, dynamic>.from(item)))
+              .map(
+                (item) =>
+                    DetailPesanan.fromJson(Map<String, dynamic>.from(item)),
+              )
               .toList()
         : <DetailPesanan>[];
 
@@ -171,6 +214,16 @@ class Pesanan {
     final voucher = voucherRaw is Map
         ? VoucherPelanggan.fromJson(Map<String, dynamic>.from(voucherRaw))
         : null;
+
+    final batalRaw = json['permintaan_batal'];
+    final batalMap = batalRaw is Map
+        ? Map<String, dynamic>.from(batalRaw)
+        : <String, dynamic>{};
+
+    final refundRaw = json['refund'];
+    final refundMap = refundRaw is Map
+        ? Map<String, dynamic>.from(refundRaw)
+        : <String, dynamic>{};
 
     return Pesanan(
       id: _bilangan(json['id']),
@@ -195,17 +248,19 @@ class Pesanan {
       kurirId: json['kurir_id'] == null
           ? (kurirMap['id'] == null ? null : _bilangan(kurirMap['id']))
           : _bilangan(json['kurir_id']),
-      namaKurir: kurirMap['nama']?.toString() ??
-          json['nama_kurir']?.toString(),
+      namaKurir:
+          kurirMap['nama']?.toString() ?? json['nama_kurir']?.toString(),
       wilayahKurir: kurirMap['wilayah']?.toString(),
       kurirNamaPetugas: json['kurir_nama_petugas']?.toString(),
       kurirTelepon: json['kurir_telepon']?.toString(),
       kurirLatitude: _pecahan(json['kurir_latitude']),
       kurirLongitude: _pecahan(json['kurir_longitude']),
       tokoLatitude:
-          _pecahan(json['toko_latitude']) ?? _pecahan(kurirMap['patokan_latitude']),
+          _pecahan(json['toko_latitude']) ??
+          _pecahan(kurirMap['patokan_latitude']),
       tokoLongitude:
-          _pecahan(json['toko_longitude']) ?? _pecahan(kurirMap['patokan_longitude']),
+          _pecahan(json['toko_longitude']) ??
+          _pecahan(kurirMap['patokan_longitude']),
       jarakTokoKeTujuanKm: _pecahan(json['jarak_toko_ke_tujuan_km']),
       jarakKurirKeTujuanKm: _pecahan(json['jarak_kurir_ke_tujuan_km']),
       estimasiTibaMenit: json['estimasi_tiba_menit'] == null
@@ -215,14 +270,54 @@ class Pesanan {
       catatanAdminPembatalan: json['catatan_admin_pembatalan']?.toString(),
       dibatalkanOleh: json['dibatalkan_oleh']?.toString(),
       dibatalkanPada: json['dibatalkan_pada']?.toString(),
+      dibayarPada: json['dibayar_pada']?.toString(),
+      permintaanBatalStatus:
+          batalMap['status']?.toString() ??
+          json['permintaan_batal_status']?.toString(),
+      permintaanBatalAlasan:
+          batalMap['alasan']?.toString() ??
+          json['permintaan_batal_alasan']?.toString(),
+      permintaanBatalRekening:
+          batalMap['rekening_tujuan']?.toString() ??
+          json['permintaan_batal_rekening']?.toString(),
+      permintaanBatalPada:
+          batalMap['diminta_pada']?.toString() ??
+          json['permintaan_batal_pada']?.toString(),
+      permintaanBatalCatatanAdmin:
+          batalMap['catatan_admin']?.toString() ??
+          json['permintaan_batal_catatan_admin']?.toString(),
+      perluRefund:
+          refundMap['perlu_refund'] == true || json['perlu_refund'] == true,
+      refundStatus:
+          refundMap['status']?.toString() ?? json['refund_status']?.toString(),
+      refundJumlah: refundMap['jumlah'] != null
+          ? _bilangan(refundMap['jumlah'])
+          : (json['refund_amount'] != null
+                ? _bilangan(json['refund_amount'])
+                : null),
+      refundMetode:
+          refundMap['metode']?.toString() ?? json['refund_method']?.toString(),
+      refundReferensi:
+          refundMap['referensi']?.toString() ??
+          json['xendit_refund_id']?.toString(),
+      refundRekeningTujuan:
+          refundMap['rekening_tujuan']?.toString() ??
+          json['refund_rekening_tujuan']?.toString(),
+      refundCatatan:
+          refundMap['catatan']?.toString() ??
+          json['refund_catatan_admin']?.toString(),
+      refundedAt:
+          refundMap['dikembalikan_pada']?.toString() ??
+          json['refunded_at']?.toString(),
       kodeMetode: metodeRaw is String
           ? metodeRaw
           : (metodeMap['kode']?.toString() ??
                 json['kode_metode']?.toString() ??
                 ''),
-      namaMetode: metodeMap['nama']?.toString() ??
-          json['nama_metode']?.toString(),
-      dibuatPada: json['created_at']?.toString() ??
+      namaMetode:
+          metodeMap['nama']?.toString() ?? json['nama_metode']?.toString(),
+      dibuatPada:
+          json['created_at']?.toString() ??
           json['dibuat_pada']?.toString() ??
           json['tanggal']?.toString(),
       dikirimAt: json['dikirim_at']?.toString(),
@@ -235,48 +330,68 @@ class Pesanan {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'nomor_pesanan': nomorPesanan,
-        'status': status,
-        'nama_penerima': namaPenerima,
-        'alamat_penerima': alamatPenerima,
-        'phone': phone,
-        'region': region,
-        'street_address': streetAddress,
-        'detail_note': detailNote,
-        'label': label,
-        'latitude': latitude,
-        'longitude': longitude,
-        'subtotal': subtotal,
-        'ongkos_kirim': ongkosKirim,
-        'discount_amount': diskon,
-        'total': total,
-        'poin_diberikan': poinDiberikan,
-        'kurir_id': kurirId,
-        'nama_kurir': namaKurir,
-        'kurir_nama_petugas': kurirNamaPetugas,
-        'kurir_telepon': kurirTelepon,
-        'kurir_latitude': kurirLatitude,
-        'kurir_longitude': kurirLongitude,
-        'toko_latitude': tokoLatitude,
-        'toko_longitude': tokoLongitude,
-        'jarak_toko_ke_tujuan_km': jarakTokoKeTujuanKm,
-        'jarak_kurir_ke_tujuan_km': jarakKurirKeTujuanKm,
-        'estimasi_tiba_menit': estimasiTibaMenit,
-        'alasan_pembatalan': alasanPembatalan,
-        'catatan_admin_pembatalan': catatanAdminPembatalan,
-        'dibatalkan_oleh': dibatalkanOleh,
-        'dibatalkan_pada': dibatalkanPada,
-        'kode_metode': kodeMetode,
-        'nama_metode': namaMetode,
-        'created_at': dibuatPada,
-        'dikirim_at': dikirimAt,
-        'selesai_at': selesaiAt,
-        'pembayaran': pembayaran?.toJson(),
-        'peringatan_pembayaran': peringatanPembayaran,
-        'voucher': voucher?.toJson(),
-        'items': items.map((item) => item.toJson()).toList(),
-      };
+    'id': id,
+    'nomor_pesanan': nomorPesanan,
+    'status': status,
+    'nama_penerima': namaPenerima,
+    'alamat_penerima': alamatPenerima,
+    'phone': phone,
+    'region': region,
+    'street_address': streetAddress,
+    'detail_note': detailNote,
+    'label': label,
+    'latitude': latitude,
+    'longitude': longitude,
+    'subtotal': subtotal,
+    'ongkos_kirim': ongkosKirim,
+    'discount_amount': diskon,
+    'total': total,
+    'poin_diberikan': poinDiberikan,
+    'kurir_id': kurirId,
+    'nama_kurir': namaKurir,
+    'kurir_nama_petugas': kurirNamaPetugas,
+    'kurir_telepon': kurirTelepon,
+    'kurir_latitude': kurirLatitude,
+    'kurir_longitude': kurirLongitude,
+    'toko_latitude': tokoLatitude,
+    'toko_longitude': tokoLongitude,
+    'jarak_toko_ke_tujuan_km': jarakTokoKeTujuanKm,
+    'jarak_kurir_ke_tujuan_km': jarakKurirKeTujuanKm,
+    'estimasi_tiba_menit': estimasiTibaMenit,
+    'alasan_pembatalan': alasanPembatalan,
+    'catatan_admin_pembatalan': catatanAdminPembatalan,
+    'dibatalkan_oleh': dibatalkanOleh,
+    'dibatalkan_pada': dibatalkanPada,
+    'dibayar_pada': dibayarPada,
+    if (permintaanBatalStatus != null || permintaanBatalAlasan != null)
+      'permintaan_batal': {
+        'status': permintaanBatalStatus,
+        'alasan': permintaanBatalAlasan,
+        'rekening_tujuan': permintaanBatalRekening,
+        'diminta_pada': permintaanBatalPada,
+        'catatan_admin': permintaanBatalCatatanAdmin,
+      },
+    if (perluRefund || refundStatus != null)
+      'refund': {
+        'perlu_refund': perluRefund,
+        'status': refundStatus,
+        'jumlah': refundJumlah,
+        'metode': refundMetode,
+        'referensi': refundReferensi,
+        'rekening_tujuan': refundRekeningTujuan,
+        'catatan': refundCatatan,
+        'dikembalikan_pada': refundedAt,
+      },
+    'kode_metode': kodeMetode,
+    'nama_metode': namaMetode,
+    'created_at': dibuatPada,
+    'dikirim_at': dikirimAt,
+    'selesai_at': selesaiAt,
+    'pembayaran': pembayaran?.toJson(),
+    'peringatan_pembayaran': peringatanPembayaran,
+    'voucher': voucher?.toJson(),
+    'items': items.map((item) => item.toJson()).toList(),
+  };
 }
 
 int _bilangan(dynamic nilai) {

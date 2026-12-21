@@ -3,6 +3,7 @@
 use App\Exceptions\ApiException;
 use App\Http\Middleware\ForceJson;
 use App\Http\Middleware\PastikanAdmin;
+use App\Http\Middleware\PastikanKurir;
 use App\Http\Middleware\PelangganStatis;
 use App\Http\Middleware\SimulasiGangguan;
 use App\Support\ResponsApi;
@@ -25,10 +26,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->redirectGuestsTo('/admin/login');
+        $middleware->redirectGuestsTo(
+            fn (Request $request): string => $request->is('kurir*')
+                ? '/kurir/login'
+                : '/admin/login',
+        );
 
         $middleware->alias([
             'admin' => PastikanAdmin::class,
+            'kurir' => PastikanKurir::class,
             'force.json' => ForceJson::class,
             'pelanggan.statis' => PelangganStatis::class,
             'simulasi.gangguan' => SimulasiGangguan::class,

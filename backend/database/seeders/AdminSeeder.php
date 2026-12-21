@@ -12,14 +12,14 @@ class AdminSeeder extends Seeder
      */
     public function run(): void
     {
-        User::query()->updateOrCreate(
-            ['email' => 'admin@makanyuk.test'],
-            [
-                'name' => 'Admin MakanYuk',
-                'password' => 'admin12345',
-                'is_admin' => true,
-                'email_verified_at' => now(),
-            ],
-        );
+        $admin = User::query()->firstOrNew(['email' => 'admin@makanyuk.test']);
+        $admin->forceFill([
+            'name' => 'Admin MakanYuk',
+            'password' => 'admin12345',
+            'is_admin' => true,
+            'role' => 'admin',
+            'aktif' => true,
+            'email_verified_at' => now(),
+        ])->save();
     }
 }

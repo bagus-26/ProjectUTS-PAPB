@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../layanan/cache_lokal.dart';
 import '../layanan/galat_api.dart';
+import '../umum/notifikasi_atas.dart';
 import '../layanan/layanan_api.dart';
 import '../model/produk.dart';
 import '../pengelola/pengelola_keranjang.dart';
@@ -104,6 +108,14 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
     try {
       final hasil = await _layanan.ambilRincianProduk(_produk.id);
       if (!mounted) return;
+      unawaited(
+        CacheLokal.daftarkanProduk(
+          produkId: hasil.id,
+          nama: hasil.nama,
+          gambarUrl: hasil.gambarUrl,
+          kategori: hasil.kategori,
+        ),
+      );
 
       setState(() {
         _produk = hasil;
@@ -207,55 +219,60 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: TemaWarna.hitamTombol,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_rounded, color: Colors.greenAccent),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Teks(
-                  '${_produk.nama} berhasil ditambahkan!',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+      final messenger =
+          kunciScaffoldMessenger.currentState ?? ScaffoldMessenger.of(context);
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            dismissDirection: DismissDirection.horizontal,
+            duration: const Duration(milliseconds: 1600),
+            showCloseIcon: true,
+            closeIconColor: Colors.white,
+            backgroundColor: TemaWarna.hitamTombol,
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: Colors.greenAccent,
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Teks(
+                    '${_produk.nama} berhasil ditambahkan!',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
           ),
-          action: SnackBarAction(
-            label: 'Tutup',
-            textColor: Colors.white,
-            onPressed: () => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
-          ),
-        ),
-      );
+        );
 
       Navigator.of(context).pop(true);
     } on GalatApi catch (galat) {
       if (!mounted) return;
       // 409/422 tampil inline di layar yang sama, tanpa pindah halaman (PRD 7.3)
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: TemaWarna.merahHabis,
-          duration: const Duration(seconds: 4),
-          content: Teks(pesanGalat(galat)),
-        ),
-      );
+      tampilkanGalat(context, galat);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Teks(
-            'Gagal menambahkan item ke keranjang. Silakan coba lagi.',
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            dismissDirection: DismissDirection.horizontal,
+            duration: Duration(seconds: 2),
+            showCloseIcon: true,
+            content: Teks(
+              'Gagal menambahkan item ke keranjang. Silakan coba lagi.',
+            ),
           ),
-        ),
-      );
+        );
     } finally {
       if (mounted) {
         setState(() {
@@ -299,15 +316,15 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
   /// Layar sederhana (app bar + body) untuk keadaan memuat, galat, dan kosong.
   Widget _layarPendukung(Widget isi) {
     return Scaffold(
-      backgroundColor: TemaWarna.latarPutih,
+      backgroundColor: TemaWarna.latarHalaman(context),
       appBar: AppBar(
-        backgroundColor: TemaWarna.latarPutih,
+        backgroundColor: TemaWarna.latarHalaman(context),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_rounded,
-            color: TemaWarna.teksUtama,
+            color: TemaWarna.teksIsi(context),
           ),
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -359,6 +376,7 @@ class _HalamanRincianProdukState extends State<HalamanRincianProduk> {
             ],
             flexibleSpace: FlexibleSpaceBar(
               background: GambarMenu(
+                produkId: _produk.id,
                 nama: _produk.nama,
                 kategori: _produk.kategori,
                 gambarUrl: _produk.gambarUrl,

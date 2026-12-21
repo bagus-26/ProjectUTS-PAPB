@@ -26,7 +26,13 @@ class AturanProduk
             'label_penawaran' => ['nullable', 'string', 'max:60'],
             'diskon_persen' => ['nullable', 'integer', 'min:0', 'max:99'],
             'teks_penawaran' => ['nullable', 'string', 'max:140'],
-            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'gambar' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:2048',
+                Rule::dimensions()->maxWidth(4096)->maxHeight(4096),
+            ],
             'hapus_gambar' => ['nullable', 'boolean'],
         ];
     }

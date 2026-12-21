@@ -19,6 +19,7 @@ import '../model/pesanan.dart';
 import '../model/pesan_dukungan.dart';
 import '../model/produk.dart';
 import '../model/profil_pelanggan.dart';
+import 'cache_lokal.dart';
 import 'galat_api.dart';
 import 'sesi_auth.dart';
 
@@ -74,6 +75,7 @@ class LayananApi {
     Map<String, dynamic>? query,
     Object? body,
     String? kunciIdempoten,
+    bool cacheOffline = true,
   }) async {
     final isi = await _kirimPembungkus(
       metode,
@@ -81,6 +83,7 @@ class LayananApi {
       query: query,
       body: body,
       kunciIdempoten: kunciIdempoten,
+      cacheOffline: cacheOffline,
     );
     return isi['data'];
   }
@@ -91,7 +94,14 @@ class LayananApi {
     String jalur, {
     Map<String, dynamic>? query,
     Object? body,
-  }) => _kirimPembungkus(metode, jalur, query: query, body: body);
+    bool cacheOffline = true,
+  }) => _kirimPembungkus(
+    metode,
+    jalur,
+    query: query,
+    body: body,
+    cacheOffline: cacheOffline,
+  );
 
   Future<Map<String, dynamic>> _kirimPembungkus(
     String metode,
@@ -99,12 +109,14 @@ class LayananApi {
     Map<String, dynamic>? query,
     Object? body,
     String? kunciIdempoten,
+    bool cacheOffline = true,
   }) async {
     final header = _header(
       // Multipart menetapkan Content-Type sendiri, termasuk boundary.
       membawaBody: body != null && body is! FormData,
       kunciIdempoten: kunciIdempoten,
     );
+    final adalahGet = metode.toUpperCase() == 'GET';
 
     try {
       final respons = await _klien.request<dynamic>(
@@ -114,8 +126,26 @@ class LayananApi {
         options: Options(method: metode, headers: header),
       );
 
-      return _prosesRespons(respons);
+      final hasil = _prosesRespons(respons);
+      if (adalahGet && cacheOffline) {
+        await CacheLokal.simpanResponsGet(jalur, query: query, isi: hasil);
+      }
+      return hasil;
     } on DioException catch (galat) {
+      final tidakTersambung =
+          galat.type == DioExceptionType.connectionTimeout ||
+          galat.type == DioExceptionType.receiveTimeout ||
+          galat.type == DioExceptionType.sendTimeout ||
+          galat.type == DioExceptionType.connectionError ||
+          galat.error is SocketException;
+
+      if (adalahGet && cacheOffline && tidakTersambung) {
+        final tersimpan = await CacheLokal.ambilResponsGet(jalur, query: query);
+        if (tersimpan != null) {
+          return tersimpan;
+        }
+      }
+
       if (galat.type == DioExceptionType.connectionTimeout ||
           galat.type == DioExceptionType.receiveTimeout ||
           galat.type == DioExceptionType.sendTimeout) {
@@ -686,8 +716,66 @@ class LayananApi {
       },
     );
 
-    return Pesanan.fromJson(
-      data is Map ? Map<String, dynamic>.from(data) : const {},
+    final peta = _peta(data);
+    if (peta.isNotEmpty) {
+      await CacheLokal.simpanSnapshotPesanan(id, peta);
+    }
+    return Pesanan.fromJson(peta);
+  }
+
+  /// `POST /api/pesanan/{id}/cek-pembayaran` — memaksa sinkronisasi invoice Xendit.
+  Future<Pesanan> cekPembayaranPesanan(int id) async {
+    try {
+      final data = await kirim('POST', '/pesanan/$id/cek-pembayaran');
+      final peta = _peta(data);
+      if (peta.isNotEmpty) {
+        await CacheLokal.simpanSnapshotPesanan(id, peta);
+      }
+      return Pesanan.fromJson(peta);
+    } on GalatApi catch (g) {
+      if (g.jenis == JenisGalat.tidakDitemukan) {
+        return ambilRincianPesanan(id);
+      }
+      rethrow;
+    }
+  }
+
+  /// `POST /api/pesanan/{id}/ajukan-pembatalan` — membatalkan pesanan atau
+  /// mengajukan pembatalan & pengembalian dana setelah pembayaran diterima.
+  Future<({Pesanan? pesanan, String pesan})> ajukanPembatalanPesanan(
+    int id, {
+    required String alasan,
+    String? rekeningTujuan,
+  }) async {
+    final isi = await _kirimPembungkus(
+      'POST',
+      '/pesanan/$id/ajukan-pembatalan',
+      body: {
+        'alasan': alasan.trim(),
+        if (rekeningTujuan != null && rekeningTujuan.trim().isNotEmpty)
+          'rekening_tujuan': rekeningTujuan.trim(),
+      },
+    );
+    final rawData = isi['data'];
+    final pesan = isi['message']?.toString().trim();
+    Map<String, dynamic>? petaPesanan;
+    if (rawData is Map) {
+      final mapData = Map<String, dynamic>.from(rawData);
+      if (mapData['pesanan'] is Map) {
+        petaPesanan = Map<String, dynamic>.from(mapData['pesanan'] as Map);
+      } else if (mapData.containsKey('nomor_pesanan') ||
+          mapData.containsKey('status')) {
+        petaPesanan = mapData;
+      }
+    }
+    if (petaPesanan != null) {
+      await CacheLokal.simpanSnapshotPesanan(id, petaPesanan);
+    }
+    return (
+      pesanan: petaPesanan == null ? null : Pesanan.fromJson(petaPesanan),
+      pesan: (pesan == null || pesan.isEmpty)
+          ? 'Permintaan pembatalan telah diproses.'
+          : pesan,
     );
   }
 

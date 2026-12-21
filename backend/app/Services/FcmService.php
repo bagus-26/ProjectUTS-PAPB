@@ -7,6 +7,7 @@ use App\Models\Notifikasi;
 use App\Models\PengaturanSistem;
 use App\Support\TerjemahanNotifikasi;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -185,7 +186,15 @@ class FcmService
     {
         $jsonDb = PengaturanSistem::ambil('firebase_service_account_json');
         if (is_string($jsonDb) && trim($jsonDb) !== '') {
-            $parsed = json_decode($jsonDb, true);
+            $isi = trim($jsonDb);
+            if (! str_starts_with($isi, '{')) {
+                try {
+                    $isi = Crypt::decryptString($isi);
+                } catch (Throwable) {
+                    $isi = '';
+                }
+            }
+            $parsed = $isi !== '' ? json_decode($isi, true) : null;
             if (is_array($parsed) && is_string($parsed['client_email'] ?? null) && is_string($parsed['private_key'] ?? null)) {
                 return $parsed;
             }

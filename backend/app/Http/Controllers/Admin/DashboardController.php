@@ -18,9 +18,13 @@ class DashboardController extends Controller
     {
         $rentang = (int) $request->query('rentang', 7) === 30 ? 30 : 7;
         $statusToko = $this->statusToko($jamOperasiToko);
+        $mulaiHariIni = today();
 
         $statistik = [
-            'pesanan_hari_ini' => Pesanan::query()->whereDate('created_at', today())->count(),
+            'pesanan_hari_ini' => Pesanan::query()
+                ->where('created_at', '>=', $mulaiHariIni)
+                ->where('created_at', '<', $mulaiHariIni->copy()->addDay())
+                ->count(),
             'perlu_konfirmasi' => Pesanan::query()
                 ->where('status', StatusPesanan::MENUNGGU_KONFIRMASI)
                 ->count(),

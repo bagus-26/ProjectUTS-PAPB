@@ -14,6 +14,7 @@ import '../pengelola/pengelola_notifikasi.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../umum/format_rupiah.dart';
+import '../umum/galat_ui.dart';
 import '../widget/bilah_pencarian.dart';
 import '../widget/gambar_menu.dart';
 import '../widget/kartu_produk.dart';
@@ -113,20 +114,21 @@ class _HalamanKatalogState extends State<HalamanKatalog>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _mulaiPemantauanStatusToko();
+      unawaited(_muatDataProduk(tampilkanMemuat: false));
     } else {
       _timerStatusToko?.cancel();
       _timerStatusToko = null;
     }
   }
 
-  /// Memantau buka/tutup toko secara berkala agar lencana di top bar tetap
-  /// selaras dengan jam operasional dan penutupan manual dari panel Admin.
+  /// Memantau buka/tutup toko dan perubahan katalog admin secara berkala.
   void _mulaiPemantauanStatusToko() {
     _timerStatusToko?.cancel();
     unawaited(_muatStatusToko());
     _timerStatusToko = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!mounted) return;
       unawaited(_muatStatusToko());
+      unawaited(_muatDataProduk(tampilkanMemuat: false));
     });
   }
 
@@ -154,13 +156,13 @@ class _HalamanKatalogState extends State<HalamanKatalog>
     }
   }
 
-  /// Menampilkan floating cart bar selama 7 detik sejak item ditambahkan.
+  /// Menampilkan floating cart bar sementara (3 detik) dan bisa ditutup manual.
   void _tampilkanBarKeranjangSementara() {
     _timerBarKeranjang?.cancel();
     if (!mounted) return;
 
     setState(() => _tampilkanBarKeranjang = true);
-    _timerBarKeranjang = Timer(const Duration(seconds: 7), () {
+    _timerBarKeranjang = Timer(const Duration(seconds: 3), () {
       if (!mounted) return;
       setState(() => _tampilkanBarKeranjang = false);
     });
@@ -205,15 +207,16 @@ class _HalamanKatalogState extends State<HalamanKatalog>
     ).push(MaterialPageRoute(builder: (context) => const HalamanNotifikasi()));
   }
 
-  /// Produk yang boleh tampil di layar pelanggan: hanya yang stoknya tersedia.
-  /// Favorit diletakkan paling atas, lalu menu terbaru.
+  /// Seluruh produk dari server (menu stok habis tetap tampil ala Gojek/Grab).
+  /// Produk tersedia diutamakan di atas, diikuti favorit, lalu menu terbaru.
   List<Produk> get _produkTersedia {
-    final daftar = _daftarProduk
-        .where((p) => p.dapatDipesan)
-        .toList(growable: false);
-
-    final hasil = List<Produk>.of(daftar);
+    final hasil = List<Produk>.of(_daftarProduk);
     hasil.sort((a, b) {
+      final aSiap = a.dapatDipesan ? 1 : 0;
+      final bSiap = b.dapatDipesan ? 1 : 0;
+      final urutanStok = bSiap.compareTo(aSiap);
+      if (urutanStok != 0) return urutanStok;
+
       final aFavorit = FavoritLokal.berisi(a.id) ? 1 : 0;
       final bFavorit = FavoritLokal.berisi(b.id) ? 1 : 0;
       final urutanFavorit = bFavorit.compareTo(aFavorit);
@@ -223,26 +226,25 @@ class _HalamanKatalogState extends State<HalamanKatalog>
     return hasil;
   }
 
-  /// Saat mencari, tampilkan seluruh hasil; selain itu cukup 4 menu terlaris
-  /// seperti komposisi 2×2 pada `home.png`.
+  /// Saat mencari, tampilkan seluruh hasil; selain itu tampilkan hingga 6 menu
+  /// agar produk tersedia dan menu habis terwakili dengan rapi.
   List<Produk> get _daftarProdukTampil {
     final daftar = _produkTersedia;
     if (_kataKunciCari.trim().isNotEmpty) return daftar;
-    return daftar.take(4).toList(growable: false);
+    return daftar.take(6).toList(growable: false);
   }
 
   /// Menu penawaran spesial yang ditambahkan admin, terbaru di paling depan.
   List<Produk> get _produkPenawaranSpesial {
     final daftar = _produkTersedia
-        .where((p) => p.penawaranSpesial)
+        .where((p) => p.penawaranSpesial && p.dapatDipesan)
         .toList(growable: false);
     final hasil = List<Produk>.of(daftar);
     hasil.sort((a, b) => b.id.compareTo(a.id));
     return hasil;
   }
 
-  /// `GET /api/produk?cari=` — pencarian tetap dikerjakan server.
-  /// Hasil disaring lagi di klien agar menu stok habis tidak pernah dirender.
+  /// `GET /api/produk?cari=` — pencarian dikerjakan server dan mendukung cache offline.
   Future<void> _muatDataProduk({bool tampilkanMemuat = true}) async {
     if (tampilkanMemuat) {
       setState(() {
@@ -258,23 +260,19 @@ class _HalamanKatalogState extends State<HalamanKatalog>
 
       if (!mounted) return;
 
-      final tersedia = hasil
-          .where((produk) => produk.dapatDipesan)
-          .toList(growable: false);
-
       setState(() {
-        _daftarProduk = tersedia;
+        _daftarProduk = hasil;
         // Keadaan kosong dipisahkan secara eksplisit dari galat.
-        _keadaan = tersedia.isEmpty ? KeadaanMuat.kosong : KeadaanMuat.berhasil;
+        _keadaan = hasil.isEmpty ? KeadaanMuat.kosong : KeadaanMuat.berhasil;
       });
     } on GalatApi catch (galat) {
-      if (!mounted) return;
+      if (!mounted || (!tampilkanMemuat && _daftarProduk.isNotEmpty)) return;
       setState(() {
         _galat = galat;
         _keadaan = KeadaanMuat.galat;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || (!tampilkanMemuat && _daftarProduk.isNotEmpty)) return;
       setState(() {
         _galat = GalatApi.umum();
         _keadaan = KeadaanMuat.galat;
@@ -334,23 +332,23 @@ class _HalamanKatalogState extends State<HalamanKatalog>
       _tampilkanBarKeranjangSementara();
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-          backgroundColor: TemaWarna.cokelatPekat,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-          content: Teks('${produk.nama} ditambahkan ke keranjang'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            dismissDirection: DismissDirection.horizontal,
+            duration: const Duration(milliseconds: 1500),
+            showCloseIcon: true,
+            closeIconColor: Colors.white,
+            backgroundColor: TemaWarna.cokelatPekat,
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+            content: Teks('${produk.nama} ditambahkan ke keranjang'),
+          ),
+        );
     } on GalatApi catch (galat) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: TemaWarna.merahHabis,
-          content: Teks(galat.pesan),
-        ),
-      );
+      tampilkanGalat(context, galat);
     }
   }
 
@@ -1094,80 +1092,100 @@ class _HalamanKatalogState extends State<HalamanKatalog>
     }
   }
 
-  /// Floating Cart Bar sesuai rancangan UI MakanYuk!.
+  /// Floating Cart Bar sesuai rancangan UI MakanYuk! (dapat digeser/tutup).
   Widget _bangunFloatingCartBar() {
     final keranjang = context.watch<PengelolaKeranjang>();
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: TemaWarna.cokelatPekat,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(45),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: TemaWarna.cokelatKaramel,
-              borderRadius: BorderRadius.circular(12),
+    return Dismissible(
+      key: const ValueKey('floating_cart_bar'),
+      direction: DismissDirection.horizontal,
+      onDismissed: (_) => _sembunyikanBarKeranjang(),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        decoration: BoxDecoration(
+          color: TemaWarna.cokelatPekat,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withAlpha(45),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
             ),
-            child: const Icon(
-              Icons.shopping_bag_rounded,
-              color: Colors.white,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Teks(
-                  '${keranjang.jumlahItem} item di keranjang',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Teks(
-                  formatRupiah(keranjang.subtotal),
-                  style: TextStyle(
-                    color: Colors.white.withAlpha(210),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          FilledButton.icon(
-            onPressed: _navigasiKeKeranjang,
-            style: FilledButton.styleFrom(
-              backgroundColor: TemaWarna.cokelatKaramel,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: TemaWarna.cokelatKaramel,
+                borderRadius: BorderRadius.circular(12),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: const Icon(
+                Icons.shopping_bag_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
-            iconAlignment: IconAlignment.end,
-            icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-            label: const Teks(
-              'Checkout',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Teks(
+                    '${keranjang.jumlahItem} item di keranjang',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Teks(
+                    formatRupiah(keranjang.subtotal),
+                    style: TextStyle(
+                      color: Colors.white.withAlpha(210),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            FilledButton.icon(
+              onPressed: _navigasiKeKeranjang,
+              style: FilledButton.styleFrom(
+                backgroundColor: TemaWarna.cokelatKaramel,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+              ),
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+              label: const Teks(
+                'Checkout',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              ),
+            ),
+            IconButton(
+              tooltip: Bahasa.t('Tutup'),
+              onPressed: _sembunyikanBarKeranjang,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.only(left: 4),
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              icon: const Icon(
+                Icons.close_rounded,
+                color: Colors.white70,
+                size: 18,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

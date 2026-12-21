@@ -17,6 +17,8 @@ return [
 
     'callback_token' => env('XENDIT_CALLBACK_TOKEN'),
 
+    'callback_url' => env('XENDIT_CALLBACK_URL'),
+
     'base_url' => env('XENDIT_BASE_URL', 'https://api.xendit.co'),
 
     'timeout' => (int) env('XENDIT_TIMEOUT', 15),

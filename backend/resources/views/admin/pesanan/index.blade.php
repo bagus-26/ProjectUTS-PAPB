@@ -23,6 +23,13 @@
         </div>
     </div>
 
+    @if ($jumlahPermintaanBatal > 0)
+        <div class="alert alert-warning" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+            <span><strong>{{ $jumlahPermintaanBatal }} pengajuan pembatalan</strong> menunggu konfirmasi admin (setujui &amp; refund atau tolak).</span>
+            <a class="btn btn-sm btn-primary" href="{{ route('admin.ulasan.index', ['tab' => 'pembatalan']) }}">Tinjau Pengajuan</a>
+        </div>
+    @endif
+
     <div class="filters">
         <a class="filter-chip {{ $status === '' ? 'active' : '' }}"
            href="{{ route('admin.pesanan.index', array_filter(['cari' => $cari])) }}">
@@ -98,6 +105,9 @@
                                 </td>
                                 <td>
                                     @include('admin.partials.status-badge', ['status' => $pesanan->status])
+                                    @if ($pesanan->permintaan_batal_status === 'menunggu' && $pesanan->status !== \App\Support\StatusPesanan::DIBATALKAN)
+                                        <div style="margin-top: 4px;"><span class="badge badge-warning">Minta Batal</span></div>
+                                    @endif
                                     @if ($pesanan->status === \App\Support\StatusPesanan::DIBATALKAN && $pesanan->alasan_pembatalan)
                                         <div class="cell-sub" style="margin-top: 4px; max-width: 200px; white-space: normal;">
                                             Alasan: {{ \Illuminate\Support\Str::limit($pesanan->alasan_pembatalan, 75) }}

@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'halaman/halaman_splash.dart';
+import 'layanan/cache_lokal.dart';
 import 'layanan/layanan_api.dart';
 import 'layanan/layanan_push.dart';
 import 'layanan/sesi_auth.dart';
@@ -18,6 +19,7 @@ import 'umum/tema_warna.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SesiAuth.muat();
+  await CacheLokal.inisialisasi();
 
   final api = LayananApi();
   final pengelolaAuth = PengelolaAuth();
@@ -142,6 +144,23 @@ class AplikasiMakanYuk extends StatelessWidget {
           selectedColor: TemaWarna.cokelatUtama,
           labelStyle: const TextStyle(color: TemaWarna.gelapTeksUtama),
           side: const BorderSide(color: TemaWarna.gelapGaris),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: TemaWarna.cokelatUtama,
+            foregroundColor: Colors.white,
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: TemaWarna.gelapAksenCokelat,
+            side: const BorderSide(color: TemaWarna.gelapGaris),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: TemaWarna.gelapAksenCokelat,
+          ),
         ),
         snackBarTheme: const SnackBarThemeData(
           behavior: SnackBarBehavior.floating,

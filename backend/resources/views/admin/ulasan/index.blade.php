@@ -55,6 +55,50 @@
     </div>
 
     <div class="stack">
+        @if ($daftarPermintaanBatal->isNotEmpty())
+            <section class="card" style="border-left: 4px solid #8a621b;">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Pengajuan Pembatalan Menunggu Konfirmasi</h2>
+                        <p class="card-sub">Pelanggan mengajukan pembatalan setelah pembayaran. Tinjau detail untuk menyetujui &amp; refund atau menolak.</p>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Pesanan</th>
+                                <th>Diajukan</th>
+                                <th>Alasan &amp; Rekening</th>
+                                <th class="text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($daftarPermintaanBatal as $permintaan)
+                                <tr>
+                                    <td>
+                                        <div class="cell-main">{{ $permintaan->nomor_pesanan }}</div>
+                                        <div class="cell-sub">{{ $permintaan->nama_penerima }} · {{ \App\Support\Uang::rupiah($permintaan->total) }}</div>
+                                    </td>
+                                    <td class="nowrap">
+                                        {{ $permintaan->permintaan_batal_pada?->format('d/m/Y H:i') ?? '-' }} WIB
+                                        <div class="cell-sub">Status: {{ \App\Support\StatusPesanan::label($permintaan->status) }}</div>
+                                    </td>
+                                    <td style="min-width: 220px;">
+                                        <div style="font-weight: 600;">{{ $permintaan->permintaan_batal_alasan ?: 'Tanpa alasan' }}</div>
+                                        <div class="cell-sub">Tujuan: {{ $permintaan->permintaan_batal_rekening ?: 'Ikut metode pembayaran awal' }}</div>
+                                    </td>
+                                    <td class="text-right">
+                                        <a class="btn btn-sm btn-primary" href="{{ route('admin.pesanan.show', $permintaan) }}">Tinjau</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @endif
+
         @if ($tab === 'semua' || $tab === 'pembatalan')
             <section class="card">
                 <div class="card-header" style="flex-wrap: wrap; gap: 10px;">

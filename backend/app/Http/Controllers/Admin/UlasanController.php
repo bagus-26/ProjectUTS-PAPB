@@ -38,6 +38,14 @@ class UlasanController extends Controller
 
         $daftarPembatalan = $pembatalanQuery->paginate(10, ['*'], 'hal_batal')->withQueryString();
 
+        $daftarPermintaanBatal = Pesanan::query()
+            ->with(['pelanggan', 'kurir'])
+            ->where('permintaan_batal_status', 'menunggu')
+            ->where('status', '!=', StatusPesanan::DIBATALKAN)
+            ->orderBy('permintaan_batal_pada')
+            ->orderBy('id')
+            ->get();
+
         $ulasanQuery = UlasanProduk::query()
             ->with(['pelanggan', 'produk', 'pesanan'])
             ->when($cari !== '', function ($q) use ($cari): void {
@@ -57,6 +65,7 @@ class UlasanController extends Controller
             'cari' => $cari,
             'aktor' => $aktor,
             'daftarPembatalan' => $daftarPembatalan,
+            'daftarPermintaanBatal' => $daftarPermintaanBatal,
             'daftarUlasan' => $daftarUlasan,
             'statistik' => [
                 'total_batal' => Pesanan::query()->where('status', StatusPesanan::DIBATALKAN)->count(),

@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
 
 class ProdukController extends Controller
 {
@@ -77,6 +78,41 @@ class ProdukController extends Controller
         }
 
         return ResponsApi::sukses(FormatProduk::item($produk), 'Rincian produk berhasil diambil');
+    }
+
+    public function gambar(string $id): Response
+    {
+        $produk = Produk::query()->find($id);
+
+        if ($produk === null) {
+            return response('Gambar produk tidak ditemukan.', 404);
+        }
+
+        $mime = is_string($produk->gambar_mime) && $produk->gambar_mime !== ''
+            ? $produk->gambar_mime
+            : 'image/jpeg';
+        $headers = [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'public, max-age=86400',
+        ];
+
+        if (is_string($produk->gambar_data) && $produk->gambar_data !== '') {
+            $biner = base64_decode($produk->gambar_data, true);
+            if ($biner !== false) {
+                return response($biner, 200, $headers);
+            }
+        }
+
+        if (is_string($produk->gambar) && $produk->gambar !== '') {
+            if (str_starts_with($produk->gambar, 'http')) {
+                return redirect()->away($produk->gambar);
+            }
+            if (Storage::disk('public')->exists($produk->gambar)) {
+                return response(Storage::disk('public')->get($produk->gambar), 200, $headers);
+            }
+        }
+
+        return response('Gambar produk tidak ditemukan.', 404);
     }
 
     public function store(Request $request): JsonResponse
@@ -163,15 +199,20 @@ class ProdukController extends Controller
         unset($data['gambar'], $data['hapus_gambar']);
 
         if ($request->hasFile('gambar')) {
+            $berkas = $request->file('gambar');
             if ($produk !== null && is_string($produk->gambar) && $produk->gambar !== '' && ! str_starts_with($produk->gambar, 'http')) {
                 Storage::disk('public')->delete($produk->gambar);
             }
-            $data['gambar'] = $request->file('gambar')->store('produk', 'public');
+            $data['gambar'] = null;
+            $data['gambar_data'] = base64_encode((string) file_get_contents($berkas->getRealPath()));
+            $data['gambar_mime'] = $berkas->getMimeType() ?: 'image/jpeg';
         } elseif ($produk !== null && $request->boolean('hapus_gambar')) {
             if (is_string($produk->gambar) && $produk->gambar !== '' && ! str_starts_with($produk->gambar, 'http')) {
                 Storage::disk('public')->delete($produk->gambar);
             }
             $data['gambar'] = null;
+            $data['gambar_data'] = null;
+            $data['gambar_mime'] = null;
         }
 
         return $data;

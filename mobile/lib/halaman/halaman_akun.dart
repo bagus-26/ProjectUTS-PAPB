@@ -1565,15 +1565,28 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
                       minLines: 2,
                       maxLines: 4,
                       textCapitalization: TextCapitalization.sentences,
+                      style: TextStyle(color: TemaWarna.teksIsi(context)),
                       onChanged: _saatAlamatDiubah,
                       decoration: InputDecoration(
                         labelText: Bahasa.t('Alamat pengiriman'),
-                        hintText: Bahasa.t('Lengkapi jalan, nomor rumah, dan patokan'),
+                        hintText: Bahasa.t(
+                          'Lengkapi jalan, nomor rumah, dan patokan',
+                        ),
+                        labelStyle: TextStyle(
+                          color: TemaWarna.teksRedup(context),
+                        ),
+                        hintStyle: TextStyle(
+                          color: TemaWarna.teksRedup(context),
+                        ),
                         alignLabelWithHint: true,
                       ),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: TemaWarna.aksenUtama(context),
+                        side: BorderSide(color: TemaWarna.aksenUtama(context)),
+                      ),
                       onPressed: _sedangAmbilLokasi
                           ? null
                           : _ambilLokasiPerangkat,
@@ -1664,6 +1677,7 @@ class DialogAlamatPengirimanState extends State<DialogAlamatPengiriman> {
                   FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: TemaWarna.cokelatPekat,
+                      foregroundColor: Colors.white,
                     ),
                     onPressed: _simpan,
                     child: const Teks('Gunakan alamat'),

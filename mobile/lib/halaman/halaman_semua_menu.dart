@@ -6,6 +6,7 @@ import '../layanan/galat_api.dart';
 import '../layanan/layanan_api.dart';
 import '../model/produk.dart';
 import '../pengelola/pengelola_keranjang.dart';
+import '../umum/galat_ui.dart';
 import '../umum/keadaan_muat.dart';
 import '../umum/tema_warna.dart';
 import '../widget/bilah_pencarian.dart';
@@ -97,45 +98,52 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
     super.dispose();
   }
 
-  /// Produk tersedia pada kategori terpilih, sudah diurutkan sesuai filter.
+  /// Produk pada kategori terpilih (menu habis diletakkan di bawah ala Gojek/Grab).
   List<Produk> get _produkTampil {
     final kunci = _kategoriTerpilih.toLowerCase();
     final daftar = _semuaProduk
         .where(
           (produk) =>
-              produk.dapatDipesan &&
-              (kunci == 'semua' || produk.kategori.toLowerCase() == kunci),
+              kunci == 'semua' || produk.kategori.toLowerCase() == kunci,
         )
         .toList();
 
     switch (_urutan) {
       case 'Harga Termurah':
-        daftar.sort((a, b) => a.harga.compareTo(b.harga));
+        daftar.sort((a, b) {
+          final stokCmp = (b.dapatDipesan ? 1 : 0).compareTo(a.dapatDipesan ? 1 : 0);
+          return stokCmp != 0 ? stokCmp : a.harga.compareTo(b.harga);
+        });
       case 'Harga Termahal':
-        daftar.sort((a, b) => b.harga.compareTo(a.harga));
+        daftar.sort((a, b) {
+          final stokCmp = (b.dapatDipesan ? 1 : 0).compareTo(a.dapatDipesan ? 1 : 0);
+          return stokCmp != 0 ? stokCmp : b.harga.compareTo(a.harga);
+        });
       case 'Nama A-Z':
-        daftar.sort(
-          (a, b) => a.nama.toLowerCase().compareTo(b.nama.toLowerCase()),
-        );
+        daftar.sort((a, b) {
+          final stokCmp = (b.dapatDipesan ? 1 : 0).compareTo(a.dapatDipesan ? 1 : 0);
+          return stokCmp != 0
+              ? stokCmp
+              : a.nama.toLowerCase().compareTo(b.nama.toLowerCase());
+        });
       default:
-        break;
+        daftar.sort(
+          (a, b) => (b.dapatDipesan ? 1 : 0).compareTo(a.dapatDipesan ? 1 : 0),
+        );
     }
 
     return daftar;
   }
 
-  /// Jumlah menu **tersedia** per kategori untuk isi tab, mis. "Minuman (8)".
+  /// Jumlah menu per kategori untuk isi tab, mis. "Minuman (8)".
   int _jumlahKategori(String kategori) {
     if (kategori == 'Semua') {
-      return _semuaProduk.where((produk) => produk.dapatDipesan).length;
+      return _semuaProduk.length;
     }
 
     final kunci = kategori.toLowerCase();
     return _semuaProduk
-        .where(
-          (produk) =>
-              produk.dapatDipesan && produk.kategori.toLowerCase() == kunci,
-        )
+        .where((produk) => produk.kategori.toLowerCase() == kunci)
         .length;
   }
 
@@ -157,14 +165,10 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
 
       if (!mounted) return;
 
-      final tersedia = hasil.items
-          .where((produk) => produk.dapatDipesan)
-          .toList(growable: false);
-
       setState(() {
         _halamanSekarang = 1;
         _adaBerikutnya = hasil.adaBerikutnya;
-        _semuaProduk = tersedia;
+        _semuaProduk = hasil.items;
         _keadaan = _produkTampil.isEmpty
             ? KeadaanMuat.kosong
             : KeadaanMuat.berhasil;
@@ -213,13 +217,10 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
         perHalaman: 15,
       );
       if (!mounted) return;
-      final tambahan = hasil.items
-          .where((produk) => produk.dapatDipesan)
-          .toList(growable: false);
       setState(() {
         _halamanSekarang = targetHalaman;
         _adaBerikutnya = hasil.adaBerikutnya;
-        _semuaProduk = [..._semuaProduk, ...tambahan];
+        _semuaProduk = [..._semuaProduk, ...hasil.items];
       });
     } catch (_) {
       // Abaikan galat sementara saat memuat halaman tambahan.
@@ -368,22 +369,22 @@ class _HalamanSemuaMenuState extends State<HalamanSemuaMenu> {
       _muatStatusKeranjang();
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-          backgroundColor: TemaWarna.cokelatPekat,
-          content: Teks('${produk.nama} ditambahkan ke keranjang'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            dismissDirection: DismissDirection.horizontal,
+            duration: const Duration(milliseconds: 1500),
+            showCloseIcon: true,
+            closeIconColor: Colors.white,
+            backgroundColor: TemaWarna.cokelatPekat,
+            content: Teks('${produk.nama} ditambahkan ke keranjang'),
+          ),
+        );
     } on GalatApi catch (galat) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: TemaWarna.merahHabis,
-          content: Teks(galat.pesan),
-        ),
-      );
+      tampilkanGalat(context, galat);
     }
   }
 

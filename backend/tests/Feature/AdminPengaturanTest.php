@@ -47,11 +47,13 @@ class AdminPengaturanTest extends TestCase
 
     private function admin(): User
     {
-        return User::query()->create([
+        $admin = User::query()->create([
             'name' => 'Admin Uji',
             'email' => 'admin-uji@example.com',
             'password' => 'admin12345',
-            'is_admin' => true,
         ]);
+        $admin->forceFill(['is_admin' => true])->save();
+
+        return $admin;
     }
 }

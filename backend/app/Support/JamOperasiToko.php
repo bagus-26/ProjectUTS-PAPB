@@ -6,16 +6,48 @@ use App\Exceptions\ApiException;
 use App\Models\Toko;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 class JamOperasiToko
 {
+    public const KUNCI_CACHE = 'makanyuk:toko:profil';
+
+    public static function lupakanCache(): void
+    {
+        try {
+            Cache::forget(self::KUNCI_CACHE);
+        } catch (Throwable) {
+            // Tidak fatal jika cache sementara tidak tersedia.
+        }
+    }
+
     public function toko(): Toko
     {
-        $toko = Toko::query()->first();
+        $data = Cache::remember(
+            self::KUNCI_CACHE,
+            now()->addSeconds(60),
+            static fn (): ?array => Toko::query()->first()?->getAttributes(),
+        );
 
-        if ($toko === null) {
-            throw new ApiException('Konfigurasi toko belum tersedia.', 500);
+        // Laravel menolak unserialisasi objek dari cache (`serializable_classes`
+        // false); simpan atribut mentah lalu bentuk ulang model di sini.
+        if (! is_array($data) || $data === []) {
+            self::lupakanCache();
+            $toko = Toko::query()->first();
+
+            if ($toko === null) {
+                throw new ApiException('Konfigurasi toko belum tersedia.', 500);
+            }
+
+            Cache::put(self::KUNCI_CACHE, $toko->getAttributes(), now()->addSeconds(60));
+
+            return $toko;
         }
+
+        $toko = new Toko;
+        $toko->setRawAttributes($data, true);
+        $toko->exists = true;
 
         return $toko;
     }
