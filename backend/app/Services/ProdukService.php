@@ -13,32 +13,72 @@ use Illuminate\Support\Facades\DB;
 class ProdukService
 {
     /**
-     * Query katalog untuk panel admin: semua menu termasuk yang habis.
+     * Kolom aman untuk query daftar produk (menghindari pemuatan blob gambar_data
+     * pada daftar panjang agar konsumsi RAM tetap ringan).
+     *
+     * @var array<int, string>
+     */
+    private const KOLOM_RINGAN = [
+        'id',
+        'nama',
+        'harga',
+        'kategori',
+        'stok',
+        'tersedia',
+        'deskripsi',
+        'bisa_pedas',
+        'waktu_persiapan_menit',
+        'penawaran_spesial',
+        'label_penawaran',
+        'diskon_persen',
+        'teks_penawaran',
+        'gambar',
+        'gambar_mime',
+        'created_at',
+        'updated_at',
+        'deleted_at',
+    ];
+
+    /**
+     * Query katalog untuk panel admin: semua menu termasuk yang habis & nonaktif.
      *
      * @return Builder<Produk>
      */
     public function queryDaftar(?string $kategori = null, ?string $cari = null, ?bool $penawaranSpesial = null): Builder
     {
         return Produk::query()
+            ->select(self::KOLOM_RINGAN)
             ->with(['varian' => fn ($query) => $query->where('aktif', true)->orderBy('id')])
             ->withAvg('ulasan as rating_rata_rata', 'rating')
             ->withCount('ulasan as jumlah_ulasan')
             ->when($kategori !== null && $kategori !== '', fn ($query) => $query->where('kategori', $kategori))
             ->when($cari !== null && $cari !== '', fn ($query) => $query->where('nama', 'like', '%'.$cari.'%'))
             ->when($penawaranSpesial !== null, fn ($query) => $query->where('penawaran_spesial', $penawaranSpesial))
-            ->orderBy('id');
+            ->orderByDesc('penawaran_spesial')
+            ->orderByDesc('id');
     }
 
     /**
-     * Query katalog khusus pelanggan: menu habis atau nonaktif disembunyikan.
+     * Query katalog khusus pelanggan: menu nonaktif (`tersedia = false`)
+     * disembunyikan, sementara menu aktif yang stoknya habis (`stok <= 0`)
+     * tetap ditampilkan di bagian bawah ala Gojek/Grab.
      *
      * @return Builder<Produk>
      */
     public function queryDaftarPelanggan(?string $kategori = null, ?string $cari = null, ?bool $penawaranSpesial = null): Builder
     {
-        return $this->queryDaftar($kategori, $cari, $penawaranSpesial)
+        return Produk::query()
+            ->select(self::KOLOM_RINGAN)
+            ->with(['varian' => fn ($query) => $query->where('aktif', true)->orderBy('id')])
+            ->withAvg('ulasan as rating_rata_rata', 'rating')
+            ->withCount('ulasan as jumlah_ulasan')
             ->where('tersedia', true)
-            ->where('stok', '>', 0);
+            ->when($kategori !== null && $kategori !== '', fn ($query) => $query->where('kategori', $kategori))
+            ->when($cari !== null && $cari !== '', fn ($query) => $query->where('nama', 'like', '%'.$cari.'%'))
+            ->when($penawaranSpesial !== null, fn ($query) => $query->where('penawaran_spesial', $penawaranSpesial))
+            ->orderByRaw('CASE WHEN stok > 0 THEN 0 ELSE 1 END')
+            ->orderByDesc('penawaran_spesial')
+            ->orderBy('id');
     }
 
     /**

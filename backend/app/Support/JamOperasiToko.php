@@ -6,14 +6,32 @@ use App\Exceptions\ApiException;
 use App\Models\Toko;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 class JamOperasiToko
 {
+    public const KUNCI_CACHE = 'makanyuk:toko:profil';
+
+    public static function lupakanCache(): void
+    {
+        try {
+            Cache::forget(self::KUNCI_CACHE);
+        } catch (Throwable) {
+            // Tidak fatal jika cache sementara tidak tersedia.
+        }
+    }
+
     public function toko(): Toko
     {
-        $toko = Toko::query()->first();
+        $toko = Cache::remember(
+            self::KUNCI_CACHE,
+            now()->addSeconds(60),
+            static fn (): ?Toko => Toko::query()->first(),
+        );
 
         if ($toko === null) {
+            self::lupakanCache();
             throw new ApiException('Konfigurasi toko belum tersedia.', 500);
         }
 

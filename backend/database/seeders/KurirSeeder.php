@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Kurir;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class KurirSeeder extends Seeder
@@ -45,8 +46,10 @@ class KurirSeeder extends Seeder
             ],
         ];
 
+        $zonaUtama = null;
+
         foreach ($kurir as $data) {
-            Kurir::query()->updateOrCreate(
+            $item = Kurir::query()->updateOrCreate(
                 ['nama' => $data['nama']],
                 [
                     'wilayah' => $data['wilayah'],
@@ -59,6 +62,19 @@ class KurirSeeder extends Seeder
                     'aktif' => true,
                 ],
             );
+            $zonaUtama ??= $item;
         }
+
+        $akunKurir = User::query()->firstOrNew(['email' => 'kurir@makanyuk.test']);
+        $akunKurir->forceFill([
+            'name' => 'Kurir Toko 1',
+            'phone' => '081234567890',
+            'password' => $akunKurir->exists ? $akunKurir->password : 'kurir12345',
+            'is_admin' => false,
+            'role' => 'kurir',
+            'kurir_id' => $zonaUtama?->id,
+            'aktif' => true,
+            'email_verified_at' => now(),
+        ])->save();
     }
 }

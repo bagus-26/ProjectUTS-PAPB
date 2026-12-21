@@ -1,3 +1,4 @@
+import '../konfigurasi/konfigurasi.dart';
 import 'varian_produk.dart';
 
 /// Model Produk sesuai kontrak API v1 (PRD Bagian 6.4).
@@ -83,7 +84,9 @@ class Produk {
     final diskonRaw = json['diskon_persen'];
     final labelRaw = json['label_penawaran']?.toString().trim();
     final teksRaw = json['teks_penawaran']?.toString().trim();
-    final gambarRaw = json['gambar_url']?.toString().trim();
+    final gambarRaw = Konfigurasi.normalisasiUrlGambar(
+      json['gambar_url']?.toString(),
+    );
 
     return Produk(
       id: _bilangan(json['id']),

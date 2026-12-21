@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\Pesanan;
+use App\Services\NotifikasiService;
 use App\Services\OngkirJarakService;
 use App\Services\PembayaranService;
 use App\Services\PesananService;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class PesananController extends Controller
 {
@@ -41,6 +43,10 @@ class PesananController extends Controller
             'sampai' => $filter['sampai'],
             'hitungStatus' => $hitungStatus,
             'totalSemua' => Pesanan::query()->count(),
+            'jumlahPermintaanBatal' => Pesanan::query()
+                ->where('permintaan_batal_status', 'menunggu')
+                ->where('status', '!=', StatusPesanan::DIBATALKAN)
+                ->count(),
         ]);
     }
 
@@ -173,7 +179,7 @@ class PesananController extends Controller
         }
 
         try {
-            $pesananService->ubahStatus(
+            $pesanan = $pesananService->ubahStatus(
                 $pesanan->id,
                 $data['status'],
                 null,
@@ -199,14 +205,221 @@ class PesananController extends Controller
             return redirect()->back()->with('galat', $exception->getMessage());
         }
 
+        if ($pesanan->status === StatusPesanan::DIBATALKAN && $pesanan->permintaan_batal_status === 'menunggu') {
+            $pesanan->forceFill(['permintaan_batal_status' => 'disetujui'])->save();
+        }
+
+        $pesan = sprintf(
+            'Status pesanan %s berhasil diubah menjadi %s.',
+            $pesanan->nomor_pesanan,
+            StatusPesanan::label($data['status']),
+        );
+
+        if ($pesanan->status === StatusPesanan::DIBATALKAN && $pesanan->memerlukanRefund()) {
+            $pesan .= ' '.$this->keteranganRefund($pesanan);
+        }
+
+        return redirect()->back()->with('sukses', $pesan);
+    }
+
+    public function setujuiPembatalan(Request $request, Pesanan $pesanan, PesananService $pesananService): RedirectResponse
+    {
+        $data = $request->validate([
+            'catatan_admin' => ['nullable', 'string', 'max:500'],
+        ]);
+        $catatan = trim((string) ($data['catatan_admin'] ?? ''));
+
+        if ($pesanan->status !== StatusPesanan::DIBATALKAN && $pesanan->permintaan_batal_status !== 'menunggu') {
+            return redirect()->back()->with('galat', 'Tidak ada pengajuan pembatalan yang menunggu konfirmasi.');
+        }
+
+        if ($pesanan->status === StatusPesanan::DIBATALKAN) {
+            if ($pesanan->permintaan_batal_status === 'menunggu') {
+                $pesanan->forceFill([
+                    'permintaan_batal_status' => 'disetujui',
+                    'permintaan_batal_catatan_admin' => $catatan !== ''
+                        ? $catatan
+                        : $pesanan->permintaan_batal_catatan_admin,
+                ])->save();
+            }
+
+            return redirect()->back()->with(
+                'sukses',
+                sprintf(
+                    'Pesanan %s sudah dibatalkan. %s',
+                    $pesanan->nomor_pesanan,
+                    $this->keteranganRefund($pesanan),
+                ),
+            );
+        }
+
+        $alasan = trim((string) ($pesanan->permintaan_batal_alasan ?: 'Dibatalkan oleh pelanggan'));
+        $catatanRiwayat = $catatan !== ''
+            ? 'Disetujui admin: '.$catatan
+            : 'Pengajuan pembatalan pelanggan disetujui admin.';
+
+        try {
+            $pesanan = $pesananService->ubahStatus(
+                $pesanan->id,
+                StatusPesanan::DIBATALKAN,
+                null,
+                'admin',
+                $catatanRiwayat,
+                $alasan,
+            );
+        } catch (ApiException $exception) {
+            return redirect()->back()->with('galat', $exception->getMessage());
+        }
+
+        $pesanan->forceFill([
+            'permintaan_batal_status' => 'disetujui',
+            'permintaan_batal_catatan_admin' => $catatan !== ''
+                ? $catatan
+                : $pesanan->permintaan_batal_catatan_admin,
+        ])->save();
+
         return redirect()->back()->with(
             'sukses',
             sprintf(
-                'Status pesanan %s berhasil diubah menjadi %s.',
+                'Pembatalan pesanan %s disetujui. %s',
                 $pesanan->nomor_pesanan,
-                StatusPesanan::label($data['status']),
+                $this->keteranganRefund($pesanan),
             ),
         );
+    }
+
+    public function tolakPembatalan(
+        Request $request,
+        Pesanan $pesanan,
+        NotifikasiService $notifikasiService,
+    ): RedirectResponse {
+        $data = $request->validate([
+            'catatan_admin' => ['required', 'string', 'max:500'],
+        ]);
+
+        if ($pesanan->permintaan_batal_status !== 'menunggu' || $pesanan->status === StatusPesanan::DIBATALKAN) {
+            return redirect()->back()->with('galat', 'Tidak ada pengajuan pembatalan yang menunggu konfirmasi.');
+        }
+
+        $catatan = trim((string) $data['catatan_admin']);
+
+        $pesanan->forceFill([
+            'permintaan_batal_status' => 'ditolak',
+            'permintaan_batal_catatan_admin' => $catatan,
+        ])->save();
+
+        if ($pesanan->pelanggan_id !== null) {
+            try {
+                $notifikasiService->catat(
+                    (int) $pesanan->pelanggan_id,
+                    'Pengajuan pembatalan ditolak',
+                    sprintf(
+                        'Pengajuan pembatalan pesanan %s ditolak admin. Catatan: %s',
+                        $pesanan->nomor_pesanan,
+                        $catatan,
+                    ),
+                    'pesanan',
+                    ['pesanan_id' => (string) $pesanan->id],
+                );
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        return redirect()->back()->with(
+            'sukses',
+            sprintf('Pengajuan pembatalan pesanan %s ditolak.', $pesanan->nomor_pesanan),
+        );
+    }
+
+    public function prosesRefund(Pesanan $pesanan, PembayaranService $pembayaranService): RedirectResponse
+    {
+        if ($pesanan->status !== StatusPesanan::DIBATALKAN) {
+            return redirect()->back()->with('galat', 'Refund hanya dapat diproses untuk pesanan yang dibatalkan.');
+        }
+
+        if (! $pesanan->memerlukanRefund()) {
+            return redirect()->back()->with('galat', 'Pesanan ini tidak memiliki pembayaran yang perlu direfund.');
+        }
+
+        if ($pesanan->refund_status === 'berhasil') {
+            return redirect()->back()->with(
+                'sukses',
+                sprintf('Refund pesanan %s sudah selesai.', $pesanan->nomor_pesanan),
+            );
+        }
+
+        $pesanan = $pembayaranService->prosesRefund($pesanan->loadMissing('metodePembayaran'));
+
+        return redirect()->back()->with(
+            'sukses',
+            sprintf(
+                'Pemrosesan refund pesanan %s: %s. %s',
+                $pesanan->nomor_pesanan,
+                StatusPesanan::labelRefund($pesanan->refund_status),
+                $this->keteranganRefund($pesanan),
+            ),
+        );
+    }
+
+    public function selesaikanRefundManual(
+        Request $request,
+        Pesanan $pesanan,
+        PembayaranService $pembayaranService,
+    ): RedirectResponse {
+        $data = $request->validate([
+            'catatan' => ['required', 'string', 'max:500'],
+            'rekening_tujuan' => ['nullable', 'string', 'max:150'],
+        ]);
+
+        if ($pesanan->status !== StatusPesanan::DIBATALKAN) {
+            return redirect()->back()->with('galat', 'Refund hanya dapat diselesaikan untuk pesanan yang dibatalkan.');
+        }
+
+        if (! $pesanan->memerlukanRefund()) {
+            return redirect()->back()->with('galat', 'Pesanan ini tidak memiliki pembayaran yang perlu direfund.');
+        }
+
+        if ($pesanan->refund_status === 'berhasil') {
+            return redirect()->back()->with(
+                'sukses',
+                sprintf('Refund pesanan %s sudah selesai.', $pesanan->nomor_pesanan),
+            );
+        }
+
+        $pesanan = $pembayaranService->selesaikanRefundManual(
+            $pesanan,
+            trim((string) $data['catatan']),
+            $data['rekening_tujuan'] ?? null,
+        );
+
+        return redirect()->back()->with(
+            'sukses',
+            sprintf(
+                'Refund manual pesanan %s ditandai selesai (%s).',
+                $pesanan->nomor_pesanan,
+                Uang::rupiah((int) ($pesanan->refund_amount ?? $pesanan->total)),
+            ),
+        );
+    }
+
+    private function keteranganRefund(Pesanan $pesanan): string
+    {
+        if (! $pesanan->memerlukanRefund()) {
+            return 'Pesanan tidak memerlukan refund.';
+        }
+
+        $nominal = Uang::rupiah((int) ($pesanan->refund_amount ?? $pesanan->total));
+
+        return match ($pesanan->refund_status) {
+            'berhasil' => "Refund {$nominal} telah dikembalikan.",
+            'diproses' => "Refund {$nominal} sedang diproses Xendit.",
+            'perlu_manual' => 'Refund perlu ditransfer manual oleh admin'
+                .($pesanan->refund_failure_reason ? ' ('.$pesanan->refund_failure_reason.')' : '').'.',
+            'gagal' => 'Refund otomatis gagal'
+                .($pesanan->refund_failure_reason ? ': '.$pesanan->refund_failure_reason : '').'.',
+            default => 'Refund belum diproses.',
+        };
     }
 
     public function perbaruiTracking(Request $request, Pesanan $pesanan, OngkirJarakService $ongkirJarak): RedirectResponse

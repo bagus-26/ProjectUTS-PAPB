@@ -56,8 +56,24 @@ class CheckoutService
 
         $this->pembayaranService->pastikanTerkonfigurasi($data['metode_pembayaran']);
 
+        // Hitung ongkir RajaOngkir cadangan (jika koordinat kosong) sebelum membuka
+        // kunci baris DB agar transaksi checkout berlangsung cepat.
+        $latPrakiraan = isset($data['latitude']) && is_numeric($data['latitude'])
+            ? (float) $data['latitude']
+            : null;
+        $lngPrakiraan = isset($data['longitude']) && is_numeric($data['longitude'])
+            ? (float) $data['longitude']
+            : null;
+        $tujuanPrakiraan = trim((string) ($data['region'] ?? ''));
+        if ($tujuanPrakiraan === '') {
+            $tujuanPrakiraan = trim((string) ($data['street_address'] ?? $data['alamat_penerima']));
+        }
+        $rajaOngkirCadangan = ($latPrakiraan === null || $lngPrakiraan === null)
+            ? $this->rajaOngkir->ongkosKirim($tujuanPrakiraan)
+            : null;
+
         // A2-07: ulangi transaksi hingga 3 kali bila terjadi deadlock.
-        $pesanan = DB::transaction(function () use ($pelangganId, $data, $kunciIdempoten): Pesanan {
+        $pesanan = DB::transaction(function () use ($pelangganId, $data, $kunciIdempoten, $rajaOngkirCadangan): Pesanan {
             // D-10: serialisasi checkout per pelanggan.
             Pelanggan::query()
                 ->whereKey($pelangganId)
@@ -166,7 +182,7 @@ class CheckoutService
             }
 
             $ongkosKirim = $this->ongkirJarak->ongkosKirimUntukKurir($kurir, $latTujuan, $lngTujuan)
-                ?? $this->rajaOngkir->ongkosKirim($tujuan)
+                ?? $rajaOngkirCadangan
                 ?? $kurir->tarif;
 
             $voucher = $this->ambilVoucher($pelangganId, $data['user_voucher_id'] ?? null, $subtotal);
@@ -354,27 +370,48 @@ class CheckoutService
     private function pastikanStokCukup(Collection $items, Collection $produk): void
     {
         $kurang = [];
+        $totalKurang = 0;
 
         foreach ($items->groupBy('produk_id') as $produkId => $itemsProduk) {
             $produkItem = $produk->get((int) $produkId);
             $diminta = (int) $itemsProduk->sum('jumlah');
+            $tersedia = max(0, (int) $produkItem->stok);
 
-            if ($diminta > $produkItem->stok) {
+            if ($diminta > $tersedia) {
+                $selisih = max(1, $diminta - $tersedia);
+                $totalKurang += $selisih;
                 $kurang[] = [
                     'produk_id' => $produkItem->id,
                     'nama' => $produkItem->nama,
                     'diminta' => $diminta,
-                    'tersedia' => $produkItem->stok,
+                    'tersedia' => $tersedia,
+                    'kurang' => $selisih,
                 ];
             }
         }
 
         if ($kurang !== []) {
+            if (count($kurang) === 1) {
+                $satu = $kurang[0];
+                $pesan = $satu['tersedia'] <= 0
+                    ? "Stok {$satu['nama']} sedang habis (kekurangan {$satu['kurang']} item)."
+                    : sprintf(
+                        'Stok %s tidak mencukupi. Tersedia %d item, dipesan %d item (kekurangan %d item).',
+                        $satu['nama'],
+                        $satu['tersedia'],
+                        $satu['diminta'],
+                        $satu['kurang'],
+                    );
+            } else {
+                $pesan = sprintf('Stok tidak mencukupi, kekurangan %d item.', $totalKurang);
+            }
+
             throw new ApiException(
-                sprintf('Stok tidak mencukupi untuk %d item', count($kurang)),
+                $pesan,
                 409,
                 [
                     'alasan' => 'stok_kurang',
+                    'total_kurang' => $totalKurang,
                     'item_kurang' => $kurang,
                 ],
             );

@@ -19,9 +19,9 @@ return [
 
     'profil' => env('RUTE_PROFIL', 'driving'),
 
-    'timeout' => (int) env('RUTE_TIMEOUT', 3),
+    'timeout' => (int) env('RUTE_TIMEOUT', 2),
 
-    'cache_minutes' => (int) env('RUTE_CACHE_MINUTES', 10),
+    'cache_minutes' => (int) env('RUTE_CACHE_MINUTES', 1440),
 
     'user_agent' => env('RUTE_USER_AGENT', 'MakanYuk/1.0 (com.kelompok1.makanyuk)'),
 

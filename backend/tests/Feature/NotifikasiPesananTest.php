@@ -36,7 +36,7 @@ class NotifikasiPesananTest extends TestCase
 
         $this->assertDatabaseHas('notifikasi', [
             'user_id' => $pelanggan->id,
-            'judul' => 'Pesanan sedang diracik',
+            'judul' => 'Pesanan sedang diproses',
             'tipe' => 'pesanan',
         ]);
 

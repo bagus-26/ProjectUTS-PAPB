@@ -54,6 +54,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
 
   bool _sedangMengirim = false;
   bool _sedangMenyiapkanPembayaran = false;
+  bool _sedangCekPembayaran = false;
   bool _sedangMemuatSenyap = false;
   Map<String, dynamic>? _tracking;
   Timer? _timerPembaruan;
@@ -192,40 +193,102 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
     }
   }
 
-  /// Membatalkan pesanan beserta ulasan/alasan pembatalan pelanggan.
-  /// Server mengembalikan stok dan mengedaluwarsakan invoice Xendit.
+  /// Membatalkan pesanan (sebelum/sesudah bayar) atau mengajukan refund ke admin.
   Future<void> _batalkanPesanan() async {
     final pesanan = _pesanan;
     if (pesanan == null || _sedangMengirim) return;
 
+    final bool sudahBayar =
+        pesanan.sudahPernahDibayar && pesanan.status != 'menunggu_pembayaran';
     final alasanController = TextEditingController();
-    const pilihanCepat = [
-      'Ingin ubah menu atau alamat',
-      'Ingin ganti metode pembayaran',
-      'Menunggu terlalu lama',
-      'Berubah pikiran',
-    ];
+    final rekeningController = TextEditingController();
+    final pilihanCepat = sudahBayar
+        ? const [
+            'Ingin ubah menu atau alamat',
+            'Menu yang dipesan habis / kendala stok',
+            'Menunggu terlalu lama',
+            'Berubah pikiran',
+          ]
+        : const [
+            'Ingin ubah menu atau alamat',
+            'Ingin ganti metode pembayaran',
+            'Menunggu terlalu lama',
+            'Berubah pikiran',
+          ];
     String? pilihanDipilih;
+    String? galatDialog;
 
-    final alasanKirim = await showDialog<String>(
+    final konfirmasi = await showDialog<({String alasan, String? rekening})>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, perbarui) => AlertDialog(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: const Teks('Batalkan Pesanan?'),
+          title: Teks(
+            sudahBayar ? 'Batalkan & Ajukan Refund?' : 'Batalkan Pesanan?',
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Teks(
-                  'Pesanan ini akan dibatalkan dan stok menu dikembalikan ke toko. '
-                  'Berikan alasan pembatalan untuk catatan admin:',
-                  style: TextStyle(fontSize: 13),
-                ),
-                const SizedBox(height: 10),
+                if (sudahBayar) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: TemaWarna.latarAksenLembut(dialogContext),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: TemaWarna.aksenHarga(dialogContext).withAlpha(90),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.currency_exchange_rounded,
+                              size: 16,
+                              color: TemaWarna.aksenHarga(dialogContext),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Teks(
+                                'Pengembalian Dana ${formatRupiah(pesanan.total)}',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: TemaWarna.teksIsi(dialogContext),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Teks(
+                          pesanan.status == 'diproses'
+                              ? 'Pesanan sedang diproses dapur. Pengajuan akan dikonfirmasi admin lalu dana dikembalikan ke metode pembayaranmu.'
+                              : 'Stok menu akan dikembalikan dan dana sebesar ${formatRupiah(pesanan.total)} diproses kembali ke akun pembayaranmu.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: TemaWarna.teksRedup(dialogContext),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ] else ...[
+                  const Teks(
+                    'Pesanan ini akan dibatalkan dan stok menu dikembalikan ke toko. '
+                    'Berikan alasan pembatalan untuk catatan admin:',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
@@ -236,6 +299,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
                       selected: aktif,
                       onSelected: (dipilih) {
                         perbarui(() {
+                          galatDialog = null;
                           pilihanDipilih = dipilih ? opsi : null;
                           if (dipilih) alasanController.text = opsi;
                         });
@@ -248,11 +312,34 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
                   controller: alasanController,
                   maxLines: 2,
                   maxLength: 500,
+                  style: TextStyle(color: TemaWarna.teksIsi(dialogContext)),
+                  onChanged: (_) {
+                    if (galatDialog != null) perbarui(() => galatDialog = null);
+                  },
                   decoration: InputDecoration(
                     hintText: Bahasa.t('Tulis alasan pembatalan...'),
+                    errorText: galatDialog,
                     border: const OutlineInputBorder(),
                   ),
                 ),
+                if (sudahBayar) ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: rekeningController,
+                    maxLength: 150,
+                    style: TextStyle(color: TemaWarna.teksIsi(dialogContext)),
+                    decoration: InputDecoration(
+                      labelText: Bahasa.t(
+                        'Nomor E-Wallet / Rekening Refund (opsional)',
+                      ),
+                      hintText: Bahasa.t(
+                        'Mis. DANA / GoPay / BCA 0812xxx (jika bayar via VA)',
+                      ),
+                      counterText: '',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -265,27 +352,161 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
               style: TextButton.styleFrom(foregroundColor: TemaWarna.merahHabis),
               onPressed: () {
                 final isi = alasanController.text.trim();
-                Navigator.of(dialogContext).pop(
-                  isi.isEmpty ? 'Dibatalkan oleh pelanggan' : isi,
-                );
+                if (sudahBayar && isi.length < 5) {
+                  perbarui(() {
+                    galatDialog =
+                        'Mohon tuliskan alasan minimal 5 karakter.';
+                  });
+                  return;
+                }
+                final rek = rekeningController.text.trim();
+                Navigator.of(dialogContext).pop((
+                  alasan: isi.isEmpty ? 'Dibatalkan oleh pelanggan' : isi,
+                  rekening: rek.isEmpty ? null : rek,
+                ));
               },
-              child: const Teks('Ya, Batalkan'),
+              child: Teks(sudahBayar ? 'Kirim Pembatalan' : 'Ya, Batalkan'),
             ),
           ],
         ),
       ),
     );
     alasanController.dispose();
+    rekeningController.dispose();
 
-    if (alasanKirim == null || !mounted) return;
+    if (konfirmasi == null || !mounted) return;
 
-    await _ubahStatus('dibatalkan', alasanPembatalan: alasanKirim);
+    setState(() => _sedangMengirim = true);
+    try {
+      final hasil = await _layanan.ajukanPembatalanPesanan(
+        widget.pesananId,
+        alasan: konfirmasi.alasan,
+        rekeningTujuan: konfirmasi.rekening,
+      );
+      if (!mounted) return;
+      if (hasil.pesanan != null) {
+        setState(() => _pesanan = hasil.pesanan);
+      } else {
+        await _muatRincianSenyap();
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
+            backgroundColor: TemaWarna.hitamTombol,
+            content: Teks(hasil.pesan),
+          ),
+        );
+    } on GalatApi catch (g) {
+      if (!mounted) return;
+      if (!sudahBayar && g.jenis == JenisGalat.tidakDitemukan) {
+        setState(() => _sedangMengirim = false);
+        await _ubahStatus('dibatalkan', alasanPembatalan: konfirmasi.alasan);
+        return;
+      }
+      tampilkanGalat(context, g);
+      await _muatRincianSenyap();
+    } catch (_) {
+      if (!mounted) return;
+      tampilkanGalat(context, GalatApi.umum());
+    } finally {
+      if (mounted) setState(() => _sedangMengirim = false);
+    }
+  }
 
-    if (!mounted || _pesanan?.status != 'dibatalkan') return;
+  /// Memaksa sinkronisasi status pembayaran Xendit dari server saat pengguna
+  /// menekan tombol "Saya Sudah Bayar" atau kembali dari WebView Xendit.
+  Future<void> _konfirmasiSudahBayar({bool diamSaatBelumMasuk = false}) async {
+    if (_sedangCekPembayaran) return;
+    setState(() => _sedangCekPembayaran = true);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Teks('Pesanan berhasil dibatalkan.')),
-    );
+    try {
+      final hasil = await _layanan.cekPembayaranPesanan(widget.pesananId);
+      Map<String, dynamic>? tracking;
+      if (hasil.status == 'dikirim') {
+        try {
+          tracking = await _layanan.ambilTrackingPesanan(widget.pesananId);
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        _pesanan = hasil;
+        if (tracking != null) _tracking = tracking;
+      });
+
+      if (hasil.status != 'menunggu_pembayaran') {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: TemaWarna.hijauBuka,
+              content: Teks(
+                'Pembayaran terverifikasi! Pesanan segera diproses.',
+              ),
+            ),
+          );
+      } else if (!diamSaatBelumMasuk) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              duration: Duration(seconds: 3),
+              content: Teks(
+                'Pembayaran belum terdeteksi dari Xendit. Jika baru membayar, tunggu beberapa detik lalu tekan lagi.',
+              ),
+            ),
+          );
+      }
+    } on GalatApi catch (g) {
+      if (!mounted || diamSaatBelumMasuk) return;
+      tampilkanGalat(context, g);
+    } catch (_) {
+      if (!mounted || diamSaatBelumMasuk) return;
+      tampilkanGalat(context, GalatApi.umum());
+    } finally {
+      if (mounted) setState(() => _sedangCekPembayaran = false);
+    }
+  }
+
+  Future<void> _segarkanStatusManual() async {
+    if (_sedangCekPembayaran) return;
+    setState(() => _sedangCekPembayaran = true);
+    try {
+      final hasil = await _layanan.ambilRincianPesanan(widget.pesananId);
+      Map<String, dynamic>? tracking;
+      if (hasil.status == 'dikirim') {
+        try {
+          tracking = await _layanan.ambilTrackingPesanan(widget.pesananId);
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        _pesanan = hasil;
+        if (tracking != null) _tracking = tracking;
+      });
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(milliseconds: 1600),
+            content: Teks(
+              'Status terkini: ${_judulStatus(hasil.status)}',
+            ),
+          ),
+        );
+    } on GalatApi catch (g) {
+      if (mounted) tampilkanGalat(context, g);
+    } catch (_) {
+      if (mounted) tampilkanGalat(context, GalatApi.umum());
+    } finally {
+      if (mounted) setState(() => _sedangCekPembayaran = false);
+    }
   }
 
   /// Membuka halaman pembayaran Xendit di dalam aplikasi (WebView). Bila
@@ -318,19 +539,15 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
       );
 
       if (!mounted) return;
-      await _muatRincianSenyap();
-
-      if (!mounted) return;
-      if (hasil == true) {
-        tampilkanNotifikasiAtas(
-          'Pembayaran Selesai',
-          'Status pesanan diperbarui otomatis setelah pembayaran diterima.',
-        );
-      } else if (hasil == false) {
+      if (hasil == false) {
+        await _muatRincianSenyap();
+        if (!mounted) return;
         tampilkanNotifikasiAtas(
           'Pembayaran Belum Selesai',
           'Silakan coba lagi atau pilih metode pembayaran lain.',
         );
+      } else {
+        await _konfirmasiSudahBayar(diamSaatBelumMasuk: hasil != true);
       }
     } on GalatApi catch (g) {
       if (mounted) tampilkanGalat(context, g);
@@ -642,7 +859,15 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
           ),
         ),
 
-        // 1b. Ulasan Pembatalan (jika pesanan dibatalkan)
+        // 1b. Status Pengajuan Pembatalan (jika pesanan belum batal tetapi pernah mengajukan)
+        if (pesanan.status != 'dibatalkan' &&
+            pesanan.permintaanBatalStatus != null &&
+            pesanan.permintaanBatalStatus!.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _kartuPengajuanPembatalan(pesanan),
+        ],
+
+        // 1c. Ulasan Pembatalan & Informasi Pengembalian Dana (jika pesanan dibatalkan)
         if (pesanan.status == 'dibatalkan') ...[
           const SizedBox(height: 14),
           Container(
@@ -717,6 +942,10 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
               ],
             ),
           ),
+          if (pesanan.sudahPernahDibayar) ...[
+            const SizedBox(height: 14),
+            _kartuStatusRefund(pesanan),
+          ],
         ],
 
         const SizedBox(height: 14),
@@ -764,9 +993,10 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
               const SizedBox(height: 8),
               Teks(
                 pesanan.namaPenerima,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
+                  color: TemaWarna.teksIsi(context),
                 ),
               ),
               if (pesanan.phone != null &&
@@ -774,19 +1004,19 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
                 const SizedBox(height: 2),
                 Teks(
                   pesanan.phone!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: TemaWarna.teksSekunder,
+                    color: TemaWarna.teksRedup(context),
                   ),
                 ),
               ],
               const SizedBox(height: 8),
               Teks(
                 pesanan.alamatLengkap,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   height: 1.45,
-                  color: TemaWarna.teksGelap,
+                  color: TemaWarna.teksIsi(context),
                 ),
               ),
             ],
@@ -879,9 +1109,10 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
             children: [
               Teks(
                 'Rincian Menu (${pesanan.items.length} Menu)',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
+                  color: TemaWarna.teksIsi(context),
                 ),
               ),
               const SizedBox(height: 10),
@@ -897,8 +1128,10 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
                           width: 48,
                           height: 48,
                           child: GambarMenu(
+                            produkId: item.produkId,
                             nama: item.namaProduk,
-                            kategori: 'Makanan',
+                            kategori: item.kategori,
+                            gambarUrl: item.gambarUrl,
                           ),
                         ),
                       ),
@@ -909,9 +1142,10 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
                           children: [
                             Teks(
                               '${item.jumlah}x ${item.namaProduk}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 13,
+                                color: TemaWarna.teksIsi(context),
                               ),
                             ),
                             if (item.varianNama != null ||
@@ -923,19 +1157,19 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
                                   if (item.labelPedas != null)
                                     Bahasa.t(item.labelPedas!),
                                 ].join(' • '),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: Colors.grey,
+                                  color: TemaWarna.teksRedup(context),
                                 ),
                               ),
                             if (item.catatan != null &&
                                 item.catatan!.trim().isNotEmpty)
                               Teks(
                                 'Catatan: ${item.catatan}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   fontStyle: FontStyle.italic,
-                                  color: Colors.grey,
+                                  color: TemaWarna.teksRedup(context),
                                 ),
                               ),
                             if (pesanan.status == 'selesai' &&
@@ -1081,9 +1315,10 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
                       ),
                       Teks(
                         formatRupiah(item.subtotal),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
+                          color: TemaWarna.teksIsi(context),
                         ),
                       ),
                     ],
@@ -1497,7 +1732,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
     'menunggu_pembayaran' => 'Menunggu Pembayaran',
     'menunggu_konfirmasi' => 'Menunggu Konfirmasi',
     'dibayar' => 'Sudah Dibayar',
-    'diproses' => 'Sedang Diracik',
+    'diproses' => 'Sedang Diproses',
     'dikirim' => 'Dalam Pengiriman',
     'selesai' => 'Pesanan Selesai',
     'dibatalkan' => 'Pesanan Dibatalkan',
@@ -1508,7 +1743,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
     'menunggu_pembayaran' =>
       'Selesaikan pembayaran di halaman aman Xendit, lalu kembali ke aplikasi.',
     'menunggu_konfirmasi' => 'Pembayaran sedang diverifikasi oleh toko.',
-    'dibayar' => 'Pembayaran diterima, pesanan segera diracik.',
+    'dibayar' => 'Pembayaran diterima, pesanan segera diproses.',
     'diproses' => 'Pesanan sedang disiapkan di dapur toko.',
     'dikirim' => 'Kurir internal sedang membawa pesananmu.',
     'selesai' => 'Pesanan sudah diterima. Terima kasih!',
@@ -1516,18 +1751,196 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
     _ => '',
   };
 
+  Widget _kartuPengajuanPembatalan(Pesanan pesanan) {
+    final ditolak = pesanan.permintaanBatalStatus == 'ditolak';
+    final latar = ditolak
+        ? TemaWarna.latarBadgeMerah(context)
+        : TemaWarna.latarAksenLembut(context);
+    final aksen = ditolak
+        ? TemaWarna.merahHabis
+        : TemaWarna.aksenHarga(context);
+    final judul = ditolak
+        ? 'Pengajuan Pembatalan Ditolak'
+        : 'Menunggu Konfirmasi Pembatalan & Refund';
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: latar,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: aksen.withAlpha(90)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                ditolak
+                    ? Icons.info_outline_rounded
+                    : Icons.hourglass_top_rounded,
+                size: 18,
+                color: aksen,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Teks(
+                  judul,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                    color: aksen,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (pesanan.permintaanBatalAlasan != null &&
+              pesanan.permintaanBatalAlasan!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Teks(
+              'Alasan: ${pesanan.permintaanBatalAlasan}',
+              style: TextStyle(fontSize: 12.5, color: TemaWarna.teksIsi(context)),
+            ),
+          ],
+          if (pesanan.permintaanBatalCatatanAdmin != null &&
+              pesanan.permintaanBatalCatatanAdmin!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Teks(
+              'Catatan Admin: ${pesanan.permintaanBatalCatatanAdmin}',
+              style: TextStyle(fontSize: 12, color: TemaWarna.teksRedup(context)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _kartuStatusRefund(Pesanan pesanan) {
+    final berhasil = pesanan.refundStatus == 'berhasil';
+    final warna = berhasil
+        ? (TemaWarna.isGelap(context)
+              ? const Color(0xFF81C784)
+              : TemaWarna.hijauBuka)
+        : TemaWarna.aksenHarga(context);
+    final latar = berhasil
+        ? TemaWarna.latarBadgeHijau(context)
+        : TemaWarna.latarAksenLembut(context);
+    final jumlah = pesanan.refundJumlah ?? pesanan.total;
+    final judul = switch (pesanan.refundStatus) {
+      'berhasil' => 'Dana Telah Dikembalikan',
+      'perlu_manual' => 'Menunggu Transfer Refund Admin',
+      'gagal' => 'Refund Perlu Penanganan Admin',
+      _ => 'Pengembalian Dana Sedang Diproses',
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: latar,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: warna.withAlpha(90)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                berhasil
+                    ? Icons.verified_rounded
+                    : Icons.currency_exchange_rounded,
+                size: 18,
+                color: warna,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Teks(
+                  judul,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: warna,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Teks(
+            'Nominal pengembalian: ${formatRupiah(jumlah)}',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: TemaWarna.teksIsi(context),
+            ),
+          ),
+          if (pesanan.refundMetode != null &&
+              pesanan.refundMetode!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Teks(
+              'Jalur: ${pesanan.refundMetode}'
+              '${pesanan.refundReferensi != null ? ' • Ref: ${pesanan.refundReferensi}' : ''}',
+              style: TextStyle(
+                fontSize: 12,
+                color: TemaWarna.teksRedup(context),
+              ),
+            ),
+          ],
+          if (pesanan.refundRekeningTujuan != null &&
+              pesanan.refundRekeningTujuan!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Teks(
+              'Rekening tujuan: ${pesanan.refundRekeningTujuan}',
+              style: TextStyle(
+                fontSize: 12,
+                color: TemaWarna.teksRedup(context),
+              ),
+            ),
+          ],
+          if (pesanan.refundCatatan != null &&
+              pesanan.refundCatatan!.trim().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: TemaWarna.latarKartu(context),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Teks(
+                'Catatan Refund: ${pesanan.refundCatatan}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: TemaWarna.teksRedup(context),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _bangunBilahBawah() {
     final pesanan = _pesanan;
     if (pesanan == null) return const SizedBox.shrink();
 
-    final bool sedangProses = _sedangMengirim || _sedangMenyiapkanPembayaran;
+    final bool sedangProses =
+        _sedangMengirim || _sedangMenyiapkanPembayaran || _sedangCekPembayaran;
     final bool bisaBayar =
         pesanan.status == 'menunggu_pembayaran' && !sedangProses;
     final bool bisaTerima = pesanan.status == 'dikirim' && !sedangProses;
-    // Pelanggan hanya boleh membatalkan pesanan yang belum dibayar. Setelah
-    // pembayaran masuk (`menunggu_konfirmasi`), pembatalan ditangani admin
-    // lewat panel agar pengembalian dana tidak terlewat.
-    final bool bisaBatal = pesanan.status == 'menunggu_pembayaran';
+    final bool menungguResponBatal =
+        pesanan.permintaanBatalStatus == 'menunggu';
+    final bool bisaBatal =
+        !menungguResponBatal &&
+        const {
+          'menunggu_pembayaran',
+          'menunggu_konfirmasi',
+          'dibayar',
+          'diproses',
+        }.contains(pesanan.status);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
@@ -1539,14 +1952,45 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (bisaBayar)
+            if (pesanan.status == 'menunggu_pembayaran') ...[
               TombolUtama(
                 teks: 'Bayar Sekarang • ${formatRupiah(pesanan.total)}',
                 warnaLatar: TemaWarna.cokelatUtama,
                 sedangMemuat: _sedangMenyiapkanPembayaran,
-                onPressed: _bayarXendit,
-              )
-            else if (bisaTerima)
+                onPressed: bisaBayar ? _bayarXendit : null,
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 46,
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: sedangProses ? null : () => _konfirmasiSudahBayar(),
+                  icon: _sedangCekPembayaran
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.verified_outlined, size: 18),
+                  label: Teks(
+                    _sedangCekPembayaran
+                        ? 'Memeriksa status pembayaran...'
+                        : 'Saya Sudah Bayar',
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: TemaWarna.aksenUtama(context),
+                    side: BorderSide(color: TemaWarna.aksenUtama(context)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ] else if (bisaTerima)
               TombolUtama(
                 teks: 'Konfirmasi Pesanan Diterima',
                 warnaLatar: TemaWarna.cokelatUtama,
@@ -1574,33 +2018,25 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
                 onPressed: _keKatalog,
               )
             else
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-                decoration: BoxDecoration(
-                  color: TemaWarna.cokelatMuda,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Center(
-                  child: Teks(
-                    _judulStatus(pesanan.status),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+              TombolUtama(
+                teks: 'Segarkan Status Pesanan',
+                warnaLatar: TemaWarna.cokelatUtama,
+                sedangMemuat: _sedangCekPembayaran,
+                onPressed: _sedangCekPembayaran ? null : _segarkanStatusManual,
               ),
             if (bisaBatal) ...[
               const SizedBox(height: 8),
               SizedBox(
-                height: 48,
+                height: 46,
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: sedangProses ? null : _batalkanPesanan,
                   icon: const Icon(Icons.close_rounded, size: 18),
-                  label: const Teks('Batalkan Pesanan'),
+                  label: Teks(
+                    pesanan.status == 'menunggu_pembayaran'
+                        ? 'Batalkan Pesanan'
+                        : 'Batalkan & Ajukan Refund',
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: TemaWarna.merahHabis,
                     side: const BorderSide(color: TemaWarna.merahHabis),
@@ -1608,7 +2044,7 @@ class _HalamanDetailPesananState extends State<HalamanDetailPesanan>
                       borderRadius: BorderRadius.circular(16),
                     ),
                     textStyle: const TextStyle(
-                      fontSize: 14,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

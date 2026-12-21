@@ -148,19 +148,19 @@ class OngkirJarakService
             && is_finite($lngTujuan);
     }
 
-    public function jarakKm(?float $latitude, ?float $longitude): ?float
+    public function jarakKm(?float $latitude, ?float $longitude, bool $gunakanRuteJalan = false): ?float
     {
         $tokoLat = (float) config('toko.latitude', -7.9912);
         $tokoLng = (float) config('toko.longitude', 112.6208);
 
-        return $this->jarakAntarTitikKm($tokoLat, $tokoLng, $latitude, $longitude);
+        return $this->jarakAntarTitikKm($tokoLat, $tokoLng, $latitude, $longitude, $gunakanRuteJalan);
     }
 
-    public function jarakKurirKm(Kurir $kurir, ?float $latitude, ?float $longitude): ?float
+    public function jarakKurirKm(Kurir $kurir, ?float $latitude, ?float $longitude, bool $gunakanRuteJalan = false): ?float
     {
         $patokan = $this->koordinatPatokan($kurir);
 
-        return $this->jarakAntarTitikKm($patokan['latitude'], $patokan['longitude'], $latitude, $longitude);
+        return $this->jarakAntarTitikKm($patokan['latitude'], $patokan['longitude'], $latitude, $longitude, $gunakanRuteJalan);
     }
 
     public function ongkosKirim(?float $latitude, ?float $longitude): ?int

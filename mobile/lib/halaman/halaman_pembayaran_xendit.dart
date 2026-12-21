@@ -326,6 +326,24 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
           ),
         ),
         centerTitle: true,
+        actions: [
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).pop(true),
+            icon: Icon(
+              Icons.check_circle_outline_rounded,
+              size: 18,
+              color: TemaWarna.aksenHarga(context),
+            ),
+            label: Teks(
+              'Sudah Bayar',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: TemaWarna.aksenHarga(context),
+              ),
+            ),
+          ),
+        ],
       ),
       body: _galat ? _bangunGalat() : _bangunWebView(),
     );
@@ -353,16 +371,23 @@ class _HalamanPembayaranXenditState extends State<HalamanPembayaranXendit> {
               color: TemaWarna.merahHabis,
             ),
             const SizedBox(height: 12),
-            const Teks(
+            Teks(
               'Halaman pembayaran tidak dapat dimuat.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: TemaWarna.teksIsi(context),
+              ),
             ),
             const SizedBox(height: 6),
-            const Teks(
+            Teks(
               'Periksa koneksi internet, lalu coba lagi.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: TemaWarna.teksSekunder),
+              style: TextStyle(
+                fontSize: 13,
+                color: TemaWarna.teksRedup(context),
+              ),
             ),
             const SizedBox(height: 16),
             OutlinedButton.icon(

@@ -258,6 +258,8 @@ class KeranjangService
             'id' => $item->id,
             'produk_id' => $item->produk_id,
             'nama' => $produk?->nama ?? 'Produk tidak tersedia',
+            'kategori' => $produk?->kategori ?? 'Makanan',
+            'gambar_url' => $produk?->gambar_url,
             'varian' => $varian === null ? null : [
                 'id' => $varian->id,
                 'nama' => $varian->nama,
@@ -288,16 +290,31 @@ class KeranjangService
 
     private function lemparStokKurang(Produk $produk, int $diminta): never
     {
+        $tersedia = max(0, (int) $produk->stok);
+        $kekurangan = max(1, $diminta - $tersedia);
+
+        $pesan = $tersedia <= 0
+            ? "Stok {$produk->nama} sedang habis (kekurangan {$kekurangan} item)."
+            : sprintf(
+                'Stok %s tidak mencukupi. Tersedia %d item, dipesan %d item (kekurangan %d item).',
+                $produk->nama,
+                $tersedia,
+                $diminta,
+                $kekurangan,
+            );
+
         throw new ApiException(
-            'Stok tidak mencukupi untuk 1 item',
+            $pesan,
             409,
             [
                 'alasan' => 'stok_kurang',
+                'total_kurang' => $kekurangan,
                 'item_kurang' => [[
                     'produk_id' => $produk->id,
                     'nama' => $produk->nama,
                     'diminta' => $diminta,
-                    'tersedia' => $produk->stok,
+                    'tersedia' => $tersedia,
+                    'kurang' => $kekurangan,
                 ]],
             ],
         );

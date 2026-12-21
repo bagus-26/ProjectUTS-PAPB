@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\StatusPesanan;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,6 +15,7 @@ class Pesanan extends Model
         'nomor_pesanan',
         'pelanggan_id',
         'kurir_id',
+        'kurir_user_id',
         'kurir_nama_petugas',
         'kurir_telepon',
         'kurir_latitude',
@@ -47,6 +49,19 @@ class Pesanan extends Model
         'dikirim_at',
         'selesai_at',
         'dibatalkan_pada',
+        'permintaan_batal_pada',
+        'permintaan_batal_alasan',
+        'permintaan_batal_rekening',
+        'permintaan_batal_status',
+        'permintaan_batal_catatan_admin',
+        'refund_status',
+        'refund_amount',
+        'refund_method',
+        'xendit_refund_id',
+        'refund_rekening_tujuan',
+        'refund_failure_reason',
+        'refund_catatan_admin',
+        'refunded_at',
     ];
 
     /**
@@ -69,7 +84,38 @@ class Pesanan extends Model
             'dikirim_at' => 'datetime',
             'selesai_at' => 'datetime',
             'dibatalkan_pada' => 'datetime',
+            'permintaan_batal_pada' => 'datetime',
+            'refund_amount' => 'integer',
+            'refunded_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Pesanan pernah menerima pembayaran sehingga pembatalan wajib refund.
+     */
+    public function sudahDibayar(): bool
+    {
+        return $this->dibayar_pada !== null
+            || in_array(strtoupper((string) $this->xendit_status), ['PAID', 'SETTLED'], true)
+            || in_array($this->status, [
+                StatusPesanan::MENUNGGU_KONFIRMASI,
+                StatusPesanan::DIBAYAR,
+                StatusPesanan::DIPROSES,
+                StatusPesanan::DIKIRIM,
+                StatusPesanan::SELESAI,
+            ], true);
+    }
+
+    /**
+     * Pesanan dibatalkan setelah dibayar dan belum selesai direfund.
+     */
+    public function memerlukanRefund(): bool
+    {
+        if ($this->status !== StatusPesanan::DIBATALKAN) {
+            return false;
+        }
+
+        return $this->sudahDibayar() || $this->refund_status !== null;
     }
 
     /**
@@ -86,6 +132,14 @@ class Pesanan extends Model
     public function kurir(): BelongsTo
     {
         return $this->belongsTo(Kurir::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function kurirPetugas(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'kurir_user_id');
     }
 
     /**

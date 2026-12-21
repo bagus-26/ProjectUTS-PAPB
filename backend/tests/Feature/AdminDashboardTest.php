@@ -16,8 +16,8 @@ class AdminDashboardTest extends TestCase
             'name' => 'Admin Uji',
             'email' => 'admin-dashboard@example.com',
             'password' => 'admin12345',
-            'is_admin' => true,
         ]);
+        $admin->forceFill(['is_admin' => true])->save();
 
         $this->actingAs($admin)
             ->get('/admin')

@@ -25,15 +25,15 @@ Artisan::command('admin:buat {--name=} {--email=} {--password=}', function (): i
         return self::FAILURE;
     }
 
-    $admin = User::query()->updateOrCreate(
-        ['email' => $email],
-        [
-            'name' => $nama,
-            'password' => $password,
-            'is_admin' => true,
-            'email_verified_at' => now(),
-        ],
-    );
+    $admin = User::query()->firstOrNew(['email' => $email]);
+    $admin->forceFill([
+        'name' => $nama,
+        'password' => $password,
+        'is_admin' => true,
+        'role' => 'admin',
+        'aktif' => true,
+        'email_verified_at' => now(),
+    ])->save();
 
     $this->info("Akun admin {$admin->email} siap dipakai di /admin/login.");
 

@@ -1,18 +1,27 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
+import '../konfigurasi/konfigurasi.dart';
+import '../layanan/cache_lokal.dart';
 import '../umum/tema_warna.dart';
 
-class GambarMenu extends StatelessWidget {
+/// Menampilkan gambar menu secara offline-first:
+/// RAM [CacheLokal] -> disk permanen (`makanyuk_img_cache`) -> jaringan -> aset lokal.
+class GambarMenu extends StatefulWidget {
   const GambarMenu({
     super.key,
     required this.nama,
     required this.kategori,
+    this.produkId,
     this.gambarUrl,
     this.fit = BoxFit.cover,
   });
 
   final String nama;
   final String kategori;
+  final int? produkId;
   final String? gambarUrl;
   final BoxFit fit;
 
@@ -43,13 +52,87 @@ class GambarMenu extends StatelessWidget {
   };
 
   @override
+  State<GambarMenu> createState() => _GambarMenuState();
+}
+
+class _GambarMenuState extends State<GambarMenu> {
+  String? _urlEfektif;
+  Uint8List? _bytesGambar;
+  int _tokenMuat = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _siapkanGambar();
+  }
+
+  @override
+  void didUpdateWidget(covariant GambarMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.gambarUrl != widget.gambarUrl ||
+        oldWidget.nama != widget.nama ||
+        oldWidget.produkId != widget.produkId) {
+      _siapkanGambar();
+    }
+  }
+
+  String? _selesaikanUrl() {
+    final langsung = Konfigurasi.normalisasiUrlGambar(widget.gambarUrl);
+    if (langsung != null && langsung.isNotEmpty) return langsung;
+    return CacheLokal.cariInfoProduk(
+      produkId: widget.produkId,
+      nama: widget.nama,
+    )?.gambarUrl;
+  }
+
+  void _siapkanGambar() {
+    final url = _selesaikanUrl();
+    _urlEfektif = url;
+
+    if (url == null || url.isEmpty) {
+      _tokenMuat++;
+      _bytesGambar = null;
+      return;
+    }
+
+    final dariMemori = CacheLokal.ambilGambarMemori(url);
+    if (dariMemori != null) {
+      _tokenMuat++;
+      _bytesGambar = dariMemori;
+      return;
+    }
+
+    _bytesGambar = null;
+    final token = ++_tokenMuat;
+    unawaited(_muatDariDiskAtauJaringan(url, token));
+  }
+
+  Future<void> _muatDariDiskAtauJaringan(String url, int token) async {
+    final bytes = await CacheLokal.muatAtauUnduhGambar(url);
+    if (!mounted || token != _tokenMuat) return;
+    if (bytes != null && bytes.isNotEmpty) {
+      setState(() => _bytesGambar = bytes);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final namaNormal = _normalisasiNama(nama);
-    final namaAset = _asetMenu[namaNormal];
-    final urlBersih = gambarUrl?.trim();
-    final ikon = kategori.toLowerCase().contains('minum')
+    final namaNormal = CacheLokal.normalisasiNamaProduk(widget.nama);
+    final namaAset = GambarMenu._asetMenu[namaNormal];
+    final infoCache = CacheLokal.cariInfoProduk(
+      produkId: widget.produkId,
+      nama: widget.nama,
+    );
+    final kategoriEfektif =
+        (widget.kategori.trim().isNotEmpty &&
+            !(widget.kategori == 'Makanan' &&
+                infoCache != null &&
+                infoCache.kategori != 'Makanan'))
+        ? widget.kategori
+        : (infoCache?.kategori ?? widget.kategori);
+    final ikon = kategoriEfektif.toLowerCase().contains('minum')
         ? Icons.local_cafe_rounded
-        : (kategori.toLowerCase().contains('snack')
+        : (kategoriEfektif.toLowerCase().contains('snack')
               ? Icons.cookie_rounded
               : Icons.restaurant_rounded);
 
@@ -58,33 +141,36 @@ class GambarMenu extends StatelessWidget {
           ? _ikonCadangan(ikon)
           : Image.asset(
               'assets/images/menu/$namaAset',
-              fit: fit,
+              fit: widget.fit,
               errorBuilder: (context, error, stackTrace) => _ikonCadangan(ikon),
             );
     }
 
-    return ColoredBox(
-      color: TemaWarna.kremTua,
-      child: (urlBersih != null && urlBersih.isNotEmpty)
-          ? Image.network(
-              urlBersih,
-              fit: fit,
-              errorBuilder: (context, error, stackTrace) => cadanganLokal(),
-            )
-          : cadanganLokal(),
-    );
+    final bytes = _bytesGambar;
+    final url = _urlEfektif;
+
+    Widget isi;
+    if (bytes != null && bytes.isNotEmpty) {
+      isi = Image.memory(
+        bytes,
+        fit: widget.fit,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stackTrace) => cadanganLokal(),
+      );
+    } else if (url != null && url.isNotEmpty) {
+      isi = Image.network(
+        url,
+        fit: widget.fit,
+        errorBuilder: (context, error, stackTrace) => cadanganLokal(),
+      );
+    } else {
+      isi = cadanganLokal();
+    }
+
+    return ColoredBox(color: TemaWarna.latarChip(context), child: isi);
   }
 
   Widget _ikonCadangan(IconData ikon) {
-    return Center(
-      child: Icon(
-        ikon,
-        size: 38,
-        color: TemaWarna.cokelatMuda,
-      ),
-    );
+    return Center(child: Icon(ikon, size: 38, color: TemaWarna.cokelatMuda));
   }
-
-  String _normalisasiNama(String nilai) =>
-      nilai.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 }

@@ -1,3 +1,6 @@
+import '../konfigurasi/konfigurasi.dart';
+import '../layanan/cache_lokal.dart';
+
 /// Ringkasan ulasan pelanggan pada satu item pesanan.
 class UlasanItemPesanan {
   final int id;
@@ -21,8 +24,8 @@ class UlasanItemPesanan {
       id: _bilangan(json['id']),
       rating: _bilangan(json['rating']),
       komentar: json['komentar']?.toString(),
-      fotoUrl: json['foto_url']?.toString(),
-      videoUrl: json['video_url']?.toString(),
+      fotoUrl: Konfigurasi.normalisasiUrlGambar(json['foto_url']?.toString()),
+      videoUrl: Konfigurasi.normalisasiUrlGambar(json['video_url']?.toString()),
       createdAt: json['created_at']?.toString(),
     );
   }
@@ -47,6 +50,8 @@ class DetailPesanan {
   final int? produkId;
   final String namaProduk;
   final String? varianNama;
+  final String? gambarUrl;
+  final String kategori;
   final int hargaDasar;
   final int tambahanHarga;
   final int hargaSatuan;
@@ -61,6 +66,8 @@ class DetailPesanan {
     this.produkId,
     required this.namaProduk,
     this.varianNama,
+    this.gambarUrl,
+    this.kategori = 'Makanan',
     this.hargaDasar = 0,
     this.tambahanHarga = 0,
     required this.hargaSatuan,
@@ -84,13 +91,45 @@ class DetailPesanan {
     final ulasanSaya = ulasanRaw is Map
         ? UlasanItemPesanan.fromJson(Map<String, dynamic>.from(ulasanRaw))
         : null;
+    final produkRaw = json['produk'] is Map ? json['produk'] as Map : null;
+    final produkId = json['produk_id'] == null
+        ? (produkRaw?['id'] == null ? null : _bilangan(produkRaw?['id']))
+        : _bilangan(json['produk_id']);
+    final namaProduk =
+        json['nama_produk']?.toString() ??
+        json['nama']?.toString() ??
+        produkRaw?['nama']?.toString() ??
+        'Menu';
+    final infoCache = CacheLokal.cariInfoProduk(
+      produkId: produkId,
+      nama: namaProduk,
+    );
+    final gambarUrl =
+        Konfigurasi.normalisasiUrlGambar(
+          (json['gambar_url'] ?? produkRaw?['gambar_url'])?.toString(),
+        ) ??
+        infoCache?.gambarUrl;
+    final kategoriRaw = (json['kategori'] ?? produkRaw?['kategori'])
+        ?.toString()
+        .trim();
+    final kategori = (kategoriRaw == null || kategoriRaw.isEmpty)
+        ? (infoCache?.kategori ?? 'Makanan')
+        : kategoriRaw;
+
+    CacheLokal.catatProdukMemori(
+      produkId: produkId,
+      nama: namaProduk,
+      gambarUrl: gambarUrl,
+      kategori: kategori,
+    );
 
     return DetailPesanan(
       id: _bilangan(json['id']),
-      produkId: json['produk_id'] == null ? null : _bilangan(json['produk_id']),
-      namaProduk:
-          json['nama_produk']?.toString() ?? json['nama']?.toString() ?? 'Menu',
+      produkId: produkId,
+      namaProduk: namaProduk,
       varianNama: json['varian_nama']?.toString(),
+      gambarUrl: gambarUrl,
+      kategori: kategori,
       hargaDasar: _bilangan(json['harga_dasar']),
       tambahanHarga: _bilangan(json['tambahan_harga']),
       hargaSatuan: _bilangan(json['harga_satuan']),
@@ -107,6 +146,8 @@ class DetailPesanan {
     'produk_id': produkId,
     'nama_produk': namaProduk,
     'varian_nama': varianNama,
+    if (gambarUrl != null) 'gambar_url': gambarUrl,
+    'kategori': kategori,
     'harga_dasar': hargaDasar,
     'tambahan_harga': tambahanHarga,
     'harga_satuan': hargaSatuan,

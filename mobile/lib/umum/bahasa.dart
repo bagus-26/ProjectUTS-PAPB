@@ -302,6 +302,7 @@ class Bahasa {
     'Pembayaran aman melalui Xendit': 'Secure payment via Xendit',
     'Pembayaran diproses aman melalui Xendit. Kamu akan diarahkan ke halaman pembayaran resmi.': 'Payments are processed securely via Xendit. You will be redirected to the official payment page.',
     'Pembayaran diterima, pesanan segera diracik.': 'Payment received, your order will be prepared shortly.',
+    'Pembayaran diterima, pesanan segera diproses.': 'Payment received, your order will be processed shortly.',
     'Pembayaran sedang diverifikasi oleh toko.': 'Payment is being verified by the store.',
     'Pendaftaran gagal. Periksa sambungan dan coba lagi.': 'Registration failed. Check your connection and try again.',
     'Pengantaran\nCepat & Aman!': 'Fast & Secure\nDelivery!',
@@ -384,6 +385,15 @@ class Bahasa {
     'Scan sekali, bayar dari aplikasi apa pun': 'Scan once, pay from any app',
     'Sedang': 'Medium',
     'Sedang Diracik': 'Being Prepared',
+    'Sedang Diproses': 'Being Processed',
+    'Saya Sudah Bayar': 'I Have Paid',
+    'Segarkan Status Pesanan': 'Refresh Order Status',
+    'Batalkan & Ajukan Refund': 'Cancel & Request Refund',
+    'Status Pengembalian Dana': 'Refund Status',
+    'Dana Telah Dikembalikan': 'Refund Completed',
+    'Pengembalian Dana Sedang Diproses': 'Refund In Progress',
+    'Memeriksa status pembayaran...': 'Checking payment status...',
+    'Menyiapkan halaman pembayaran...': 'Preparing payment page...',
     'Selesai': 'Completed',
     'Selesaikan pembayaran di halaman aman Xendit, lalu kembali ke aplikasi.': 'Complete the payment on Xendit\'s secure page, then return to the app.',
     'Sembunyikan password': 'Hide password',
@@ -560,6 +570,7 @@ class Bahasa {
     'Pembayaran diterima': 'Payment received',
     'Pesanan dikonfirmasi': 'Order confirmed',
     'Pesanan sedang diracik': 'Order being prepared',
+    'Pesanan sedang diproses': 'Order being processed',
     'Pesanan dalam pengiriman': 'Order out for delivery',
     'Pesanan selesai': 'Order completed',
     'Pesanan dibatalkan': 'Order cancelled',
@@ -596,6 +607,7 @@ class Bahasa {
     '● Menunggu Konfirmasi': '● Awaiting Confirmation',
     '● Sudah Dibayar': '● Paid',
     '● Sedang Diracik': '● Being Prepared',
+    '● Sedang Diproses': '● Being Processed',
     '● Dalam Pengiriman': '● Out for Delivery',
     '● Pesanan Selesai': '● Order Completed',
     '● Pesanan Dibatalkan': '● Order Cancelled',
@@ -613,6 +625,7 @@ class Bahasa {
     // Pola notifikasi server, OTP, dan detail pesanan (harus sebelum pola umum).
     (pola: RegExp('^Pembayaran pesanan ([\\s\\S]*?) diterima\\. Admin akan segera mengonfirmasi\\.\$'), templat: 'Payment for order {0} received. Admin will confirm shortly.'),
     (pola: RegExp('^Pesanan ([\\s\\S]*?) sudah dikonfirmasi dan akan segera diracik\\.\$'), templat: 'Order {0} has been confirmed and will be prepared shortly.'),
+    (pola: RegExp('^Pesanan ([\\s\\S]*?) sudah dikonfirmasi dan akan segera diproses\\.\$'), templat: 'Order {0} has been confirmed and will be processed shortly.'),
     (pola: RegExp('^Pesanan ([\\s\\S]*?) sedang disiapkan oleh dapur\\.\$'), templat: 'Order {0} is being prepared by the kitchen.'),
     (pola: RegExp('^Pesanan ([\\s\\S]*?) sedang diantar\\. Kurir: ([\\s\\S]*?)\\.\$'), templat: 'Order {0} is on its way. Courier: {1}.'),
     (pola: RegExp('^Pesanan ([\\s\\S]*?) sedang diantar\\.\$'), templat: 'Order {0} is on its way.'),
@@ -631,6 +644,7 @@ class Bahasa {
     (pola: RegExp('^Pesanan ([\\s\\S]*?) kini berstatus Menunggu Konfirmasi\\.\$'), templat: 'Order {0} is now Awaiting Confirmation.'),
     (pola: RegExp('^Pesanan ([\\s\\S]*?) kini berstatus Sudah Dibayar\\.\$'), templat: 'Order {0} is now Paid.'),
     (pola: RegExp('^Pesanan ([\\s\\S]*?) kini berstatus Sedang Diracik\\.\$'), templat: 'Order {0} is now Being Prepared.'),
+    (pola: RegExp('^Pesanan ([\\s\\S]*?) kini berstatus Sedang Diproses\\.\$'), templat: 'Order {0} is now Being Processed.'),
     (pola: RegExp('^Pesanan ([\\s\\S]*?) kini berstatus Dalam Pengiriman\\.\$'), templat: 'Order {0} is now Out for Delivery.'),
     (pola: RegExp('^Pesanan ([\\s\\S]*?) kini berstatus Pesanan Selesai\\.\$'), templat: 'Order {0} is now Order Completed.'),
     (pola: RegExp('^Pesanan ([\\s\\S]*?) kini berstatus Dibatalkan\\.\$'), templat: 'Order {0} is now Cancelled.'),
@@ -662,6 +676,10 @@ class Bahasa {
     (pola: RegExp('^Toko sedang tutup\\. Pesanan hanya dapat dibuat pukul ([\\s\\S]*?)–([\\s\\S]*?) WIB\\.\$'), templat: 'The store is closed. Orders can only be placed from {0} to {1} WIB.'),
     (pola: RegExp('^Tidak ada menu tersedia dengan nama "([\\s\\S]*?)" pada kategori ([\\s\\S]*?)\\.\$'), templat: 'No menu available named "{0}" in category {1}.'),
     (pola: RegExp('^([\\s\\S]*?) • ([\\s\\S]*?)\\. Selesaikan pembayaran untuk mulai diracik\\.\$'), templat: '{0} • {1}. Complete payment to start preparing.'),
+    (pola: RegExp('^([\\s\\S]*?) • ([\\s\\S]*?)\\. Selesaikan pembayaran untuk mulai diproses\\.\$'), templat: '{0} • {1}. Complete payment to start processing.'),
+    (pola: RegExp('^Stok ([\\s\\S]*?) tidak mencukupi\\. Tersedia ([\\s\\S]*?) item, dipesan ([\\s\\S]*?) item \\(kekurangan ([\\s\\S]*?) item\\)\\.\$'), templat: 'Stock for {0} is insufficient. {1} available, {2} ordered (short by {3} items).'),
+    (pola: RegExp('^Stok ([\\s\\S]*?) sedang habis \\(kekurangan ([\\s\\S]*?) item\\)\\.\$'), templat: 'Stock for {0} is out of stock (short by {1} items).'),
+    (pola: RegExp('^Stok tidak mencukupi, kekurangan ([\\s\\S]*?) item: ([\\s\\S]*?)\\.\$'), templat: 'Insufficient stock, short by {0} items: {1}.'),
     (pola: RegExp('^QRIS, E-Wallet, Virtual Account, Kartu •••• ([\\s\\S]*?)\$'), templat: 'QRIS, E-Wallet, Virtual Account, Card •••• {0}'),
     (pola: RegExp('^([\\s\\S]*?) menu masuk keranjang, ([\\s\\S]*?) dilewati\\. ([\\s\\S]*?)\$'), templat: '{0} items added to cart, {1} skipped. {2}'),
     (pola: RegExp('^Belum ada menu ([\\s\\S]*?) yang tersedia saat ini\\.\$'), templat: 'No {0} items are available right now.'),
@@ -721,19 +739,31 @@ class Bahasa {
     return buka ? 'Open' : 'Closed';
   }
 
+  /// Menormalkan istilah lama server/DB ("diracik") ke istilah terkini ("diproses").
+  static String normalisasiIstilah(String teks) {
+    return teks
+        .replaceAll('Sedang Diracik', 'Sedang Diproses')
+        .replaceAll('sedang diracik', 'sedang diproses')
+        .replaceAll('segera diracik', 'segera diproses')
+        .replaceAll('mulai diracik', 'mulai diproses')
+        .replaceAll('Diracik', 'Diproses');
+  }
+
   /// Menerjemahkan teks UI Indonesia ke Inggris saat locale perangkat
   /// bukan `id`. Teks yang tidak dikenali dikembalikan apa adanya.
   static String t(String teks) {
-    if (!inggris) return teks;
-    final langsung = _kamus[teks];
+    if (!inggris) return normalisasiIstilah(teks);
+    final langsung = _kamus[teks] ?? _kamus[normalisasiIstilah(teks)];
     if (langsung != null) return langsung;
-    for (final pola in _pola) {
-      final cocok = pola.pola.firstMatch(teks);
-      if (cocok == null) continue;
-      return pola.templat.replaceAllMapped(RegExp(r'\{(\d+)\}'), (m) {
-        final indeks = int.parse(m.group(1)!) + 1;
-        return cocok.group(indeks) ?? '';
-      });
+    for (final kandidat in [teks, normalisasiIstilah(teks)]) {
+      for (final pola in _pola) {
+        final cocok = pola.pola.firstMatch(kandidat);
+        if (cocok == null) continue;
+        return pola.templat.replaceAllMapped(RegExp(r'\{(\d+)\}'), (m) {
+          final indeks = int.parse(m.group(1)!) + 1;
+          return cocok.group(indeks) ?? '';
+        });
+      }
     }
     return teks;
   }

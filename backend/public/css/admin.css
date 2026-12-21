@@ -777,6 +777,12 @@ tbody tr:hover {
     color: #8a2c24;
 }
 
+.alert-warning {
+    border-color: #f0ddb8;
+    background: var(--amber-soft);
+    color: var(--amber);
+}
+
 .alert-info {
     border-color: #d3dfec;
     background: var(--blue-soft);

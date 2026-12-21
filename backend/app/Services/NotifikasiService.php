@@ -81,10 +81,10 @@ class NotifikasiService
             ],
             StatusPesanan::DIBAYAR => [
                 'Pesanan dikonfirmasi',
-                "Pesanan {$nomor} sudah dikonfirmasi dan akan segera diracik.",
+                "Pesanan {$nomor} sudah dikonfirmasi dan akan segera diproses.",
             ],
             StatusPesanan::DIPROSES => [
-                'Pesanan sedang diracik',
+                'Pesanan sedang diproses',
                 "Pesanan {$nomor} sedang disiapkan oleh dapur.",
             ],
             StatusPesanan::DIKIRIM => [

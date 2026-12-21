@@ -209,9 +209,9 @@ class UasComplianceTest extends TestCase
             'name' => 'Admin Audit',
             'email' => 'admin-audit@makanyuk.test',
             'password' => 'admin12345',
-            'is_admin' => true,
             'email_verified_at' => now(),
         ]);
+        $admin->forceFill(['is_admin' => true])->save();
 
         $this->actingAs($admin)
             ->get('/admin/webhook-logs')
@@ -309,9 +309,9 @@ class UasComplianceTest extends TestCase
             'name' => 'Admin Produk',
             'email' => 'admin-produk@makanyuk.test',
             'password' => 'admin12345',
-            'is_admin' => true,
             'email_verified_at' => now(),
         ]);
+        $admin->forceFill(['is_admin' => true])->save();
 
         $this->actingAs($admin)
             ->postJson('/api/produk', $payload)

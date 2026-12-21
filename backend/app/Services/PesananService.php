@@ -33,7 +33,7 @@ class PesananService
         ?string $catatan = null,
         ?string $alasanPembatalan = null,
     ): Pesanan {
-        $pesanan = DB::transaction(function () use ($pesananId, $statusBaru, $pelangganId, $aktor, $catatan, $alasanPembatalan): Pesanan {
+        [$pesanan, $semulaSudahDibayar] = DB::transaction(function () use ($pesananId, $statusBaru, $pelangganId, $aktor, $catatan, $alasanPembatalan): array {
             $query = Pesanan::query()->with('kurir')->whereKey($pesananId);
 
             if ($pelangganId !== null) {
@@ -45,6 +45,9 @@ class PesananService
             if ($pesanan === null) {
                 throw new ApiException('Pesanan tidak ditemukan.', 404);
             }
+
+            $semulaSudahDibayar = $pesanan->sudahDibayar()
+                || $pesanan->status === StatusPesanan::MENUNGGU_KONFIRMASI;
 
             if (! StatusPesanan::boleh($pesanan->status, $statusBaru)) {
                 throw new ApiException('Perubahan status pesanan tidak diizinkan.', 409, [
@@ -157,7 +160,7 @@ class PesananService
                 $this->selesaikanReward($pesanan);
             }
 
-            return $pesanan->load([
+            $pesanan = $pesanan->load([
                 'pelanggan',
                 'kurir',
                 'metodePembayaran',
@@ -165,12 +168,19 @@ class PesananService
                 'voucher.promo',
                 'riwayatStatus',
             ]);
+
+            return [$pesanan, $semulaSudahDibayar];
         });
 
         if ($pesanan->status === StatusPesanan::DIBATALKAN) {
             // Diselesaikan lewat container karena PembayaranService membutuhkan
             // PesananService; injeksi konstruktor akan membuat dependensi melingkar.
-            app(PembayaranService::class)->batalkanInvoice($pesanan);
+            $pembayaran = app(PembayaranService::class);
+            $pembayaran->batalkanInvoice($pesanan);
+
+            if ($semulaSudahDibayar && $pesanan->refund_status !== 'berhasil') {
+                $pesanan = $pembayaran->prosesRefund($pesanan);
+            }
         }
 
         // Push dikirim setelah transaksi commit; kegagalannya tidak membatalkan

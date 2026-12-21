@@ -13,7 +13,7 @@ class PastikanAdmin
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->user()?->is_admin) {
+        if (! $request->user()?->apakahAdmin()) {
             abort(403, 'Akses panel admin ditolak.');
         }
 

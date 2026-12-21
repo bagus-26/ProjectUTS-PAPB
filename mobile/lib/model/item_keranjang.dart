@@ -1,3 +1,5 @@
+import '../konfigurasi/konfigurasi.dart';
+import '../layanan/cache_lokal.dart';
 import 'varian_produk.dart';
 
 /// Model item keranjang sesuai respons `GET /api/keranjang` (PRD Bagian 6.5).
@@ -5,6 +7,8 @@ class ItemKeranjang {
   final int id;
   final int produkId;
   final String nama;
+  final String? gambarUrl;
+  final String kategori;
   final VarianProduk? varian;
   final String? tingkatPedas;
   final String? catatan;
@@ -16,6 +20,8 @@ class ItemKeranjang {
     required this.id,
     required this.produkId,
     required this.nama,
+    this.gambarUrl,
+    this.kategori = 'Makanan',
     this.varian,
     this.tingkatPedas,
     this.catatan,
@@ -35,11 +41,36 @@ class ItemKeranjang {
 
   factory ItemKeranjang.fromJson(Map<String, dynamic> json) {
     final varianRaw = json['varian'];
+    final produkRaw = json['produk'] is Map ? json['produk'] as Map : null;
+    final produkId = _bilangan(json['produk_id']);
+    final nama =
+        json['nama']?.toString() ?? produkRaw?['nama']?.toString() ?? 'Menu';
+    final infoCache = CacheLokal.cariInfoProduk(produkId: produkId, nama: nama);
+    final gambarUrl =
+        Konfigurasi.normalisasiUrlGambar(
+          (json['gambar_url'] ?? produkRaw?['gambar_url'])?.toString(),
+        ) ??
+        infoCache?.gambarUrl;
+    final katRaw = (json['kategori'] ?? produkRaw?['kategori'])
+        ?.toString()
+        .trim();
+    final kategori = (katRaw == null || katRaw.isEmpty)
+        ? (infoCache?.kategori ?? 'Makanan')
+        : katRaw;
+
+    CacheLokal.catatProdukMemori(
+      produkId: produkId > 0 ? produkId : null,
+      nama: nama,
+      gambarUrl: gambarUrl,
+      kategori: kategori,
+    );
 
     return ItemKeranjang(
       id: _bilangan(json['id']),
-      produkId: _bilangan(json['produk_id']),
-      nama: json['nama']?.toString() ?? 'Menu',
+      produkId: produkId,
+      nama: nama,
+      gambarUrl: gambarUrl,
+      kategori: kategori,
       varian: varianRaw is Map
           ? VarianProduk.fromJson(Map<String, dynamic>.from(varianRaw))
           : null,
@@ -52,16 +83,18 @@ class ItemKeranjang {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'produk_id': produkId,
-        'nama': nama,
-        'varian': varian?.toJson(),
-        'tingkat_pedas': tingkatPedas,
-        'catatan': catatan,
-        'harga_satuan': hargaSatuan,
-        'jumlah': jumlah,
-        'subtotal': subtotal,
-      };
+    'id': id,
+    'produk_id': produkId,
+    'nama': nama,
+    if (gambarUrl != null) 'gambar_url': gambarUrl,
+    'kategori': kategori,
+    'varian': varian?.toJson(),
+    'tingkat_pedas': tingkatPedas,
+    'catatan': catatan,
+    'harga_satuan': hargaSatuan,
+    'jumlah': jumlah,
+    'subtotal': subtotal,
+  };
 }
 
 int _bilangan(dynamic nilai) {

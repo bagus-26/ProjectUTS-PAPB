@@ -163,9 +163,9 @@ class ProdukPesananFiturTest extends TestCase
             'name' => 'Admin Uji',
             'email' => 'admin@makanyuk.test',
             'password' => 'admin12345',
-            'is_admin' => true,
             'email_verified_at' => now(),
         ]);
+        $admin->forceFill(['is_admin' => true])->save();
 
         $this->actingAs($admin)
             ->patch('/admin/pesanan/'.$pesananAktif->id.'/tracking', [
@@ -201,9 +201,9 @@ class ProdukPesananFiturTest extends TestCase
             'name' => 'Admin Spesial',
             'email' => 'admin-spesial@makanyuk.test',
             'password' => 'admin12345',
-            'is_admin' => true,
             'email_verified_at' => now(),
         ]);
+        $admin->forceFill(['is_admin' => true])->save();
 
         $this->actingAs($admin)
             ->post('/admin/produk', [
@@ -229,8 +229,12 @@ class ProdukPesananFiturTest extends TestCase
         $this->assertTrue($produk->penawaran_spesial);
         $this->assertSame('DISKON 35%', $produk->label_penawaran);
         $this->assertSame(35, $produk->diskon_persen);
-        $this->assertNotNull($produk->gambar);
-        Storage::disk('public')->assertExists($produk->gambar);
+        $this->assertNotNull($produk->gambar_mime);
+        $this->assertNotEmpty($produk->gambar_data);
+
+        $this->get('/api/produk/'.$produk->id.'/gambar')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
 
         $this->getJson('/api/produk?penawaran_spesial=1', $headers)
             ->assertOk()
@@ -239,7 +243,8 @@ class ProdukPesananFiturTest extends TestCase
             ->assertJsonPath('data.0.penawaran_spesial', true)
             ->assertJsonPath('data.0.label_penawaran', 'DISKON 35%')
             ->assertJsonPath('data.0.diskon_persen', 35)
-            ->assertJsonPath('data.0.teks_penawaran', 'Khusus menu baru minggu ini');
+            ->assertJsonPath('data.0.teks_penawaran', 'Khusus menu baru minggu ini')
+            ->assertJsonPath('data.0.gambar_url', url('/api/produk/'.$produk->id.'/gambar').'?v='.$produk->updated_at->timestamp);
 
         $this->actingAs($admin)
             ->patch('/admin/produk/'.$produk->id.'/penawaran-spesial', [

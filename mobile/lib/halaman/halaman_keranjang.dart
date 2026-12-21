@@ -226,7 +226,12 @@ class _HalamanKeranjangState extends State<HalamanKeranjang> {
                   child: SizedBox(
                     width: 70,
                     height: 70,
-                    child: GambarMenu(nama: item.nama, kategori: 'Makanan'),
+                    child: GambarMenu(
+                      produkId: item.produkId,
+                      nama: item.nama,
+                      kategori: item.kategori,
+                      gambarUrl: item.gambarUrl,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 14),

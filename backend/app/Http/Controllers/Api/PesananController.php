@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\DetailPesanan;
 use App\Models\Pesanan;
@@ -74,6 +75,107 @@ class PesananController extends Controller
         }
 
         return ResponsApi::sukses($this->representasi($pesanan, true), 'Rincian pesanan berhasil diambil');
+    }
+
+    public function cekPembayaran(Request $request, string $id): JsonResponse
+    {
+        $pesanan = $this->cariPesananPelanggan($request, $id);
+
+        if ($pesanan === null) {
+            return ResponsApi::gagal('Pesanan tidak ditemukan.', 404);
+        }
+
+        $pesanan = $this->pembayaranService->sinkronkan($pesanan, true);
+        $pesanan->load(['kurir', 'metodePembayaran', 'detail', 'voucher.promo', 'riwayatStatus', 'ulasan']);
+
+        return ResponsApi::sukses($this->representasi($pesanan, true), 'Status pembayaran berhasil diperiksa');
+    }
+
+    public function ajukanPembatalan(Request $request, string $id, PesananService $pesananService): JsonResponse
+    {
+        $data = $request->validate([
+            'alasan' => ['required', 'string', 'min:5', 'max:500'],
+            'rekening_tujuan' => ['nullable', 'string', 'max:150'],
+        ]);
+
+        $alasan = trim((string) $data['alasan']);
+        $rekening = trim((string) ($data['rekening_tujuan'] ?? ''));
+        $pelangganId = $this->pelangganId($request);
+
+        $pesanan = $this->cariPesananPelanggan($request, $id);
+
+        if ($pesanan === null) {
+            return ResponsApi::gagal('Pesanan tidak ditemukan.', 404);
+        }
+
+        // Pastikan status pembayaran terbaru sebelum membatalkan pesanan yang
+        // masih berstatus menunggu pembayaran.
+        if ($pesanan->status === StatusPesanan::MENUNGGU_PEMBAYARAN) {
+            $pesanan = $this->pembayaranService->sinkronkan($pesanan, true);
+            $pesanan->load(['kurir', 'metodePembayaran', 'detail', 'voucher.promo', 'riwayatStatus', 'ulasan']);
+        }
+
+        if ($pesanan->status === StatusPesanan::MENUNGGU_PEMBAYARAN) {
+            $pesanan = $pesananService->ubahStatus(
+                $pesanan->id,
+                StatusPesanan::DIBATALKAN,
+                $pelangganId,
+                'pelanggan',
+                null,
+                $alasan,
+            );
+
+            return ResponsApi::sukses($this->representasi($pesanan, true), 'Pesanan berhasil dibatalkan.');
+        }
+
+        if ($pesanan->status === StatusPesanan::DIBATALKAN) {
+            throw new ApiException('Pesanan ini sudah dibatalkan.', 409, [
+                'alasan' => 'sudah_dibatalkan',
+            ]);
+        }
+
+        if (in_array($pesanan->status, [StatusPesanan::DIKIRIM, StatusPesanan::SELESAI], true)) {
+            throw new ApiException(
+                'Pesanan yang sudah dikirim atau selesai tidak dapat dibatalkan.',
+                409,
+                [
+                    'alasan' => 'tidak_dapat_dibatalkan',
+                    'status' => $pesanan->status,
+                ],
+            );
+        }
+
+        if (! in_array($pesanan->status, [
+            StatusPesanan::MENUNGGU_KONFIRMASI,
+            StatusPesanan::DIBAYAR,
+            StatusPesanan::DIPROSES,
+        ], true)) {
+            throw new ApiException('Status pesanan tidak mendukung pengajuan pembatalan.', 409, [
+                'alasan' => 'status_tidak_sesuai',
+                'status' => $pesanan->status,
+            ]);
+        }
+
+        if ($pesanan->permintaan_batal_status === 'menunggu') {
+            throw new ApiException(
+                'Pengajuan pembatalan pesanan ini masih menunggu konfirmasi admin.',
+                409,
+                ['alasan' => 'sudah_mengajukan'],
+            );
+        }
+
+        $pesanan->forceFill([
+            'permintaan_batal_pada' => now(),
+            'permintaan_batal_alasan' => $alasan,
+            'permintaan_batal_rekening' => $rekening !== '' ? $rekening : null,
+            'permintaan_batal_status' => 'menunggu',
+            'permintaan_batal_catatan_admin' => null,
+        ])->save();
+
+        return ResponsApi::sukses(
+            $this->representasi($pesanan, true),
+            'Pengajuan pembatalan berhasil dikirim. Menunggu konfirmasi admin.',
+        );
     }
 
     public function ubahStatus(Request $request, string $id, PesananService $pesananService): JsonResponse
@@ -164,6 +266,15 @@ class PesananController extends Controller
         ], 'Status pelacakan pesanan berhasil diambil');
     }
 
+    private function cariPesananPelanggan(Request $request, string $id): ?Pesanan
+    {
+        return Pesanan::query()
+            ->with(['kurir', 'metodePembayaran', 'detail', 'voucher.promo', 'riwayatStatus', 'ulasan'])
+            ->where('pelanggan_id', $this->pelangganId($request))
+            ->whereKey($id)
+            ->first();
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -185,6 +296,32 @@ class PesananController extends Controller
             $pesanan->longitude,
             $gunakanRuteJalan,
         );
+
+        $perluRefund = $pesanan->memerlukanRefund();
+        $permintaanBatal = ($pesanan->permintaan_batal_status !== null
+            || $pesanan->permintaan_batal_pada !== null
+            || $pesanan->permintaan_batal_alasan !== null)
+            ? [
+                'status' => $pesanan->permintaan_batal_status,
+                'alasan' => $pesanan->permintaan_batal_alasan,
+                'rekening_tujuan' => $pesanan->permintaan_batal_rekening,
+                'diminta_pada' => $pesanan->permintaan_batal_pada?->toIso8601String(),
+                'catatan_admin' => $pesanan->permintaan_batal_catatan_admin,
+            ]
+            : null;
+        $refund = ($perluRefund || $pesanan->refund_status !== null)
+            ? [
+                'perlu_refund' => $perluRefund,
+                'status' => $pesanan->refund_status,
+                'jumlah' => $pesanan->refund_amount ?? ($perluRefund ? (int) $pesanan->total : null),
+                'metode' => $pesanan->refund_method,
+                'referensi' => $pesanan->xendit_refund_id,
+                'rekening_tujuan' => $pesanan->refund_rekening_tujuan ?: $pesanan->permintaan_batal_rekening,
+                'catatan' => $pesanan->refund_catatan_admin ?: $pesanan->refund_failure_reason,
+                'alasan_gagal' => $pesanan->refund_failure_reason,
+                'dikembalikan_pada' => $pesanan->refunded_at?->toIso8601String(),
+            ]
+            : null;
 
         $data = [
             'id' => $pesanan->id,
@@ -212,6 +349,10 @@ class PesananController extends Controller
             'catatan_admin_pembatalan' => $pesanan->catatan_admin_pembatalan,
             'dibatalkan_oleh' => $pesanan->dibatalkan_oleh,
             'dibatalkan_pada' => $pesanan->dibatalkan_pada?->toIso8601String(),
+            'permintaan_batal' => $permintaanBatal,
+            'perlu_refund' => $perluRefund,
+            'refund' => $refund,
+            'refunded_at' => $pesanan->refunded_at?->toIso8601String(),
             'pembayaran' => $this->pembayaranService->ringkasan($pesanan),
             'voucher' => $pesanan->voucher === null ? null : [
                 'id' => $pesanan->voucher->id,
@@ -245,6 +386,7 @@ class PesananController extends Controller
             'jarak_toko_ke_tujuan_km' => $jarakToko,
             'jarak_kurir_ke_tujuan_km' => $jarakKurir,
             'estimasi_tiba_menit' => $pesanan->estimasi_tiba_menit,
+            'dibayar_pada' => $pesanan->dibayar_pada?->toIso8601String(),
             'dikirim_at' => $pesanan->dikirim_at?->toIso8601String(),
             'selesai_at' => $pesanan->selesai_at?->toIso8601String(),
             'created_at' => $pesanan->created_at?->toIso8601String(),

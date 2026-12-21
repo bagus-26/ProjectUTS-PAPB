@@ -36,6 +36,7 @@ Route::get('/produk', [ProdukController::class, 'index']);
 Route::get('/menus', [ProdukController::class, 'index']);
 Route::get('/produk/{id}', [ProdukController::class, 'show']);
 Route::get('/menus/{id}', [ProdukController::class, 'show']);
+Route::get('/produk/{id}/gambar', [ProdukController::class, 'gambar']);
 Route::get('/produk/{id}/ulasan', [UlasanController::class, 'index']);
 Route::post('/produk/{id}/ulasan', [UlasanController::class, 'store']);
 Route::get('/ulasan/{id}/foto', [UlasanController::class, 'foto']);
@@ -76,6 +77,8 @@ Route::get('/pesanan/{id}', [PesananController::class, 'show']);
 Route::get('/orders/{id}', [PesananController::class, 'show']);
 Route::get('/pesanan/{id}/tracking', [PesananController::class, 'tracking']);
 Route::post('/pesanan/{id}/pembayaran', [PembayaranController::class, 'store']);
+Route::post('/pesanan/{id}/cek-pembayaran', [PesananController::class, 'cekPembayaran']);
+Route::post('/pesanan/{id}/ajukan-pembatalan', [PesananController::class, 'ajukanPembatalan']);
 Route::patch('/pesanan/{id}/status', [PesananController::class, 'ubahStatus']);
 
 Route::get('/favorit', [FavoritController::class, 'index']);

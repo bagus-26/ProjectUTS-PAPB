@@ -186,15 +186,20 @@ class ProdukController extends Controller
         unset($data['gambar'], $data['hapus_gambar']);
 
         if ($request->hasFile('gambar')) {
+            $berkas = $request->file('gambar');
             if ($produk !== null && is_string($produk->gambar) && $produk->gambar !== '' && ! str_starts_with($produk->gambar, 'http')) {
                 Storage::disk('public')->delete($produk->gambar);
             }
-            $data['gambar'] = $request->file('gambar')->store('produk', 'public');
+            $data['gambar'] = null;
+            $data['gambar_data'] = base64_encode((string) file_get_contents($berkas->getRealPath()));
+            $data['gambar_mime'] = $berkas->getMimeType() ?: 'image/jpeg';
         } elseif ($produk !== null && $request->boolean('hapus_gambar')) {
             if (is_string($produk->gambar) && $produk->gambar !== '' && ! str_starts_with($produk->gambar, 'http')) {
                 Storage::disk('public')->delete($produk->gambar);
             }
             $data['gambar'] = null;
+            $data['gambar_data'] = null;
+            $data['gambar_mime'] = null;
         }
 
         return $data;
