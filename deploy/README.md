@@ -100,10 +100,27 @@ commit `.env`, service account Firebase, atau kunci Xendit produksi.
 - Replica MySQL memakai `DB_READ_HOST`. Bila muncul 401 sesaat setelah login
   (replica tertinggal), kosongkan `DB_READ_HOST` sementara atau arahkan ke
   master.
-- Panel admin dan gambar upload selalu diarahkan LB ke VPS 2 agar satu sumber
-  file.
-- Webhook Xendit juga selalu ke VPS 2.
-- `GET /up` dipakai health check LB.
+- Panel admin, storage, dan webhook Xendit diarahkan ke `backend_master` (VPS 2)
+  dengan failover otomatis (`backup`) ke VPS 3. Aset statis `/images/` dan
+  portal `/kurir` diarahkan ke `backend_web_api`.
+- `GET /up` dipakai health check LB dengan `proxy_connect_timeout 1500ms`.
+
+## Failover & Failback Otomatis (HA)
+
+Ketika VPS 2 (`10.0.167.56`) mati atau layanannya dihentikan, VPS 3
+(`10.0.167.43`) mengambil alih trafik HTTP/baca dalam ~1,5–2 detik melalui
+Nginx LB di VPS 1, lalu mempromosikan MySQL replika menjadi Primary dalam ~6
+detik dan mengalihkan `DB_WRITE_HOST` ke `127.0.0.1`. Saat VPS 2 kembali menyala,
+VPS 2 mengejar seluruh transaksi GTID dari VPS 3 sebelum kembali menjadi
+Primary tanpa split-brain:
+
+- **VPS 3**: `makanyuk-ha-vps3.service` menjalankan `deploy/scripts/ha-watchdog-vps3.sh`.
+- **VPS 2**: `makanyuk-ha-vps2-boot.service` (`--once`, `Before=nginx.service`)
+  dan `makanyuk-ha-vps2.service` (`--daemon`) menjalankan `deploy/scripts/ha-rejoin-vps2.sh`.
+- Koordinasi status (`makanyuk:ha:primary`, `makanyuk:ha:failback_stage`,
+  `makanyuk:ha:server3_final_gtid`) disimpan di Redis VPS 1 (`10.0.166.225`).
+- Kredensial replikasi disimpan hanya di `/etc/makanyuk-ha.env` (`chmod 600`)
+  pada VPS 2 & VPS 3 — jangan commit ke Git.
 - RAM tiap VPS hanya 1 GB: MySQL memakai buffer pool 64 MB,
   `performance_schema=OFF`, PHP-FPM `ondemand`, dan swap tambahan 1 GB.
 - Redis memakai `maxmemory 192mb`, `volatile-lru`, dan AOF `everysec` supaya

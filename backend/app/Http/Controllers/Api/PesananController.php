@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class PesananController extends Controller
 {
@@ -68,10 +69,17 @@ class PesananController extends Controller
 
         // Sinkronkan status invoice agar pembayaran Xendit terdeteksi
         // walau webhook belum diterima, dengan throttle 15 detik per pesanan.
-        $cacheKey = 'xendit:sinkron:'.$pesanan->id;
-        if (Cache::add($cacheKey, 1, Carbon::now()->addSeconds(15))) {
-            $pesanan = $this->pembayaranService->sinkronkan($pesanan);
-            $pesanan->loadMissing(['riwayatStatus', 'ulasan']);
+        // Kegagalan sinkronisasi saat transisi failover DB tidak boleh menggagalkan pembacaan.
+        if ($pesanan->status === StatusPesanan::MENUNGGU_PEMBAYARAN) {
+            $cacheKey = 'xendit:sinkron:'.$pesanan->id;
+            if (Cache::add($cacheKey, 1, Carbon::now()->addSeconds(15))) {
+                try {
+                    $pesanan = $this->pembayaranService->sinkronkan($pesanan);
+                    $pesanan->loadMissing(['riwayatStatus', 'ulasan']);
+                } catch (Throwable) {
+                    // Abaikan sementara saat server master sedang failover ke replika.
+                }
+            }
         }
 
         return ResponsApi::sukses($this->representasi($pesanan, true), 'Rincian pesanan berhasil diambil');
