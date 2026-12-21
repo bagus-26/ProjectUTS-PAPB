@@ -229,6 +229,10 @@ class LayananApi {
       );
     }
 
+    if (kode == 502 || kode == 503) {
+      throw GalatApi.galatServer(pesan);
+    }
+
     if (kode >= 500) {
       throw GalatApi.galatServer();
     }

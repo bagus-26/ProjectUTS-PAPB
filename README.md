@@ -1,6 +1,6 @@
 # MakanYuk! — Aplikasi Pemesanan Makanan & Minuman Siap Saji
 
-**MakanYuk!** (`v1.0.2+3`) adalah proyek tugas UTS & UAS mata kuliah **Pemrograman Aplikasi Perangkat Bergerak (PAPB)** dan **Sistem Terdistribusi (SISTER)** oleh Kelompok 1, Program Studi S1 Informatika, Institut Teknologi Sains dan Kesehatan dr. Soepraoen Malang.
+**MakanYuk!** (`v1.0.3+4`) adalah proyek tugas UTS & UAS mata kuliah **Pemrograman Aplikasi Perangkat Bergerak (PAPB)** dan **Sistem Terdistribusi (SISTER)** oleh Kelompok 1, Program Studi S1 Informatika, Institut Teknologi Sains dan Kesehatan dr. Soepraoen Malang.
 
 Aplikasi terdiri atas **REST API & Panel Admin (Laravel 12)** di `backend/`, **aplikasi mobile pelanggan (Flutter)** di `mobile/`, konfigurasi infrastruktur terdistribusi di `deploy/`, uji beban di `loadtest/`, serta dokumentasi & PRD di `docs/`.
 
@@ -15,7 +15,7 @@ Aplikasi terdiri atas **REST API & Panel Admin (Laravel 12)** di `backend/`, **a
 | Dokumentasi API (Swagger UI) | `https://artandyo.cloud/api-docs` |
 | Spesifikasi OpenAPI 3.0 | `https://artandyo.cloud/api/openapi.json` |
 | Health Check | `https://artandyo.cloud/up` |
-| Rilis APK Android (`v1.0.2`) | `https://github.com/bagus-26/ProjectUTS-PAPB/releases` |
+| Rilis APK Android (`v1.0.3`) | `https://github.com/bagus-26/ProjectUTS-PAPB/releases` |
 | Koleksi Postman | [`docs/MakanYuk.postman_collection.json`](docs/MakanYuk.postman_collection.json) |
 | PRD & Kontrak API | [`docs/PRD.md`](docs/PRD.md) · [`docs/kontrak-api-v1.md`](docs/kontrak-api-v1.md) |
 
@@ -169,7 +169,7 @@ Workflow GitHub Actions (`.github/workflows/ci.yml`) otomatis menjalankan **Lara
 ├── deploy/                # Konfigurasi Nginx LB, MySQL Replication, Redis & skrip VPS
 ├── docs/                  # PRD, kontrak API, Postman collection, PDF & panduan demo
 ├── loadtest/              # Skrip & laporan pengujian beban 100 VU (k6 & Python)
-├── mobile/                # Aplikasi Flutter Android/iOS (v1.0.2+3)
+├── mobile/                # Aplikasi Flutter Android/iOS (v1.0.3+4)
 ├── AUDIT_REPORT_UAS.md    # Laporan audit kepatuhan UAS
 ├── docker-compose.yml     # Stack 3-node lokal (LB, 2 app server, MySQL, Redis)
 └── README.md

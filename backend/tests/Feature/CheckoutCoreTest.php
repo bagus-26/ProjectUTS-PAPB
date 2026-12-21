@@ -21,15 +21,21 @@ class CheckoutCoreTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function siapkanDataDasar(bool $tutupManual = false, int $statusXendit = 200): array
-    {
+    private function siapkanDataDasar(
+        bool $tutupManual = false,
+        int $statusXendit = 200,
+        ?array $responsHttp = null,
+    ): array {
         config()->set('xendit.secret_key', 'xnd_development_uji_rahasia');
         Http::fake([
-            '*' => Http::response([
-                'id' => 'inv_uji_123',
-                'invoice_url' => 'https://checkout.xendit.co/web/inv_uji_123',
-                'status' => 'PENDING',
-            ], $statusXendit),
+            '*' => Http::response(
+                $responsHttp ?? [
+                    'id' => 'inv_uji_123',
+                    'invoice_url' => 'https://checkout.xendit.co/web/inv_uji_123',
+                    'status' => 'PENDING',
+                ],
+                $statusXendit,
+            ),
         ]);
 
         $token = 'token-checkout-1';
@@ -171,6 +177,46 @@ class CheckoutCoreTest extends TestCase
 
         $this->assertSame(1, Pesanan::query()->count());
         $this->assertSame(8, $siap['produk']->refresh()->stok);
+    }
+
+    public function test_checkout_menjelaskan_jika_kunci_xendit_belum_live_dan_pesanan_tetap_tersimpan(): void
+    {
+        $siap = $this->siapkanDataDasar(
+            statusXendit: 400,
+            responsHttp: [
+                'error_code' => 'KEY_NOT_LIVE',
+                'message' => 'API key is not live.',
+            ],
+        );
+        $headers = [...$siap['headers'], 'X-Kunci-Idempoten' => (string) Str::uuid()];
+        $payload = [
+            'nama_penerima' => 'Bagus',
+            'alamat_penerima' => 'Jl. Veteran No. 10',
+            'kurir_id' => $siap['kurir']->id,
+            'metode_pembayaran' => 'xendit_qris',
+            'latitude' => -7.9912,
+            'longitude' => 112.6208,
+        ];
+
+        $checkout = $this->postJson('/api/checkout', $payload, $headers)
+            ->assertCreated()
+            ->assertJsonPath(
+                'data.peringatan_pembayaran',
+                'Pembayaran online belum aktif. Pesanan sudah tersimpan; hubungi admin toko.',
+            );
+
+        $pesananId = (int) $checkout->json('data.id');
+
+        $this->postJson('/api/pesanan/'.$pesananId.'/pembayaran', [], $headers)
+            ->assertStatus(503)
+            ->assertJsonPath(
+                'message',
+                'Pembayaran online belum aktif. Pesanan sudah tersimpan; hubungi admin toko.',
+            )
+            ->assertJsonPath('data.alasan', 'xendit_key_not_live');
+
+        $this->assertDatabaseHas('pesanan', ['id' => $pesananId]);
+        $this->assertSame(1, Pesanan::query()->count());
     }
 
     public function test_mutasi_keranjang_tambah_ubah_dan_hapus_tetap_berhasil(): void
