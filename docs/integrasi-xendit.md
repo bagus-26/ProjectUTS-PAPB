@@ -51,6 +51,7 @@ Catatan:
 
 - Biarkan dua URL redirect kosong agar aplikasi memakai host permintaan saat checkout (mis. `http://192.168.1.10:8000`). Ini membuat halaman "Pembayaran selesai" tetap bisa dibuka dari HP pada jaringan lokal. Isi manual bila memakai domain tetap.
 - Jangan pernah menaruh Secret Key di aplikasi Flutter. Seluruh panggilan Xendit dilakukan server.
+- Integrasi aplikasi dikunci ke mode Test: server hanya menerima Secret Key berawalan `xnd_development_` dan menolak kunci Live.
 - Setelah mengubah `.env`, jalankan `php artisan config:clear` bila konfigurasi pernah di-cache.
 
 ## 4. Siapkan basis data

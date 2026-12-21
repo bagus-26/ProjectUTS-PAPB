@@ -21,7 +21,10 @@ class XenditService
 {
     public function siap(): bool
     {
-        return trim((string) config('xendit.secret_key')) !== '';
+        return str_starts_with(
+            trim((string) config('xendit.secret_key')),
+            'xnd_development_',
+        );
     }
 
     /**
@@ -265,10 +268,17 @@ class XenditService
      */
     private function kirim(string $metode, string $jalur, array $payload = [], array $headers = []): Response
     {
+        $kunci = trim((string) config('xendit.secret_key'));
+        if (! str_starts_with($kunci, 'xnd_development_')) {
+            throw new XenditException(
+                'Integrasi Xendit dikunci ke mode Test. Gunakan Secret Key Test (xnd_development_...).',
+            );
+        }
+
         $url = rtrim((string) config('xendit.base_url', 'https://api.xendit.co'), '/').$jalur;
 
         try {
-            $permintaan = Http::withBasicAuth((string) config('xendit.secret_key'), '')
+            $permintaan = Http::withBasicAuth($kunci, '')
                 ->acceptJson()
                 ->asJson()
                 ->withHeaders($headers)

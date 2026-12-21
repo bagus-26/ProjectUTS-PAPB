@@ -35,7 +35,7 @@ class PembayaranService
     {
         if (KanalXendit::mendukung($kodeMetode) && ! $this->xendit->siap()) {
             throw new ApiException(
-                'Pembayaran Xendit belum dikonfigurasi pada server. Atur XENDIT_SECRET_KEY terlebih dahulu.',
+                'Pembayaran Test Xendit belum dikonfigurasi pada server. Gunakan Secret Key Test (xnd_development_...).',
                 503,
             );
         }
