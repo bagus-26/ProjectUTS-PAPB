@@ -156,7 +156,7 @@ flutter test
 k6 run -e BASE_URL=https://artandyo.cloud -e JWT_TOKEN=<token> loadtest/stress_100vu.js
 ```
 
-Workflow GitHub Actions (`.github/workflows/ci.yml`) otomatis menjalankan **Laravel Pint**, **PHPUnit**, **Flutter Analyze & Test**, build **APK release**, deploy otomatis ke **VPS 2 & VPS 3**, serta smoke test ke `https://artandyo.cloud/up`.
+Workflow GitHub Actions (`.github/workflows/ci.yml`) otomatis menjalankan **Laravel Pint**, **PHPUnit**, **Flutter Analyze & Test**, build **APK release**, deploy ke **VPS 2, VPS 3, dan LB VPS 1**, serta smoke test ke `https://artandyo.cloud/up`.
 
 ---
 

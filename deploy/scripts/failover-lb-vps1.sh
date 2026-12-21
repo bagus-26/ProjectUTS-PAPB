@@ -2,33 +2,41 @@
 set -euo pipefail
 
 # Jalankan di VPS 1 setelah VPS 3 dipromosikan menjadi MySQL primary.
-LB_CONFIG="${1:-/etc/nginx/sites-enabled/loadbalancer}"
-VPS3_IP="${VPS3_IP:-10.0.167.43}"
-LB_CONFIG="$(readlink -f "$LB_CONFIG")"
+MASTER_UPSTREAM="${1:-/etc/nginx/makanyuk/backend-master-upstream.conf}"
 
 if [[ $EUID -ne 0 ]]; then
     echo "Skrip ini harus dijalankan sebagai root." >&2
     exit 1
 fi
 
-if [[ ! -f "$LB_CONFIG" ]]; then
-    echo "Konfigurasi Nginx tidak ditemukan: $LB_CONFIG" >&2
+if [[ ! -f "$MASTER_UPSTREAM" ]]; then
+    echo "Konfigurasi upstream database tidak ditemukan: $MASTER_UPSTREAM" >&2
     exit 1
 fi
 
-cp -a "$LB_CONFIG" "$LB_CONFIG.failover-$(date +%Y%m%d%H%M%S)"
-awk -v ip="$VPS3_IP" '
-    /^upstream backend_master[[:space:]]*\{/ { in_master=1 }
-    in_master && /server 10\.0\.167\.56:80;/ {
-        sub(/10\.0\.167\.56/, ip)
-    }
-    /^}/ && in_master { in_master=0 }
-    { print }
-' "$LB_CONFIG" > "$LB_CONFIG.tmp"
-mv "$LB_CONFIG.tmp" "$LB_CONFIG"
+if grep -Fxq 'server 10.0.167.43:80 max_fails=1 fail_timeout=15s;' "$MASTER_UPSTREAM"; then
+    echo "Upstream backend master sudah mengarah ke VPS 3."
+    exit 0
+fi
 
-nginx -t
+if ! grep -Fxq 'server 10.0.167.56:80 max_fails=1 fail_timeout=15s;' "$MASTER_UPSTREAM"; then
+    echo "Isi upstream tidak dikenal; tidak akan mengubah konfigurasi." >&2
+    exit 1
+fi
+
+BACKUP="$MASTER_UPSTREAM.failover-$(date +%Y%m%d%H%M%S)"
+cp -a "$MASTER_UPSTREAM" "$BACKUP"
+TMP_FILE="$(mktemp "${MASTER_UPSTREAM}.XXXXXX")"
+printf '%s\n' 'server 10.0.167.43:80 max_fails=1 fail_timeout=15s;' > "$TMP_FILE"
+chmod --reference="$MASTER_UPSTREAM" "$TMP_FILE"
+mv "$TMP_FILE" "$MASTER_UPSTREAM"
+
+if ! nginx -t; then
+    cp -a "$BACKUP" "$MASTER_UPSTREAM"
+    echo "Konfigurasi tidak valid; upstream lama dipulihkan." >&2
+    exit 1
+fi
+
 systemctl reload nginx
 
-curl -fsS --max-time 10 https://artandyo.cloud/up >/dev/null
-echo "Backend master LB sekarang mengarah ke VPS 3 ($VPS3_IP)."
+echo "Backend master LB sekarang mengarah ke VPS 3."

@@ -1,18 +1,47 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Jalankan hanya di VPS 3 ketika VPS 2 (MySQL master lama) benar-benar mati.
-ENV_FILE="${1:-/var/www/makanyuk/backend/.env}"
+# Jalankan hanya setelah VPS 2 dimatikan/difence melalui panel Rumahweb.
+CONFIRMATION="${1:-}"
+ENV_FILE="${2:-/var/www/makanyuk/backend/.env}"
 APP_DIR="$(dirname "$ENV_FILE")"
-MYSQL_BIN="$(command -v mysql)"
 
 if [[ $EUID -ne 0 ]]; then
     echo "Skrip ini harus dijalankan sebagai root." >&2
     exit 1
 fi
 
+if [[ "$CONFIRMATION" != "--confirm-vps2-fenced" ]]; then
+    echo "VPS 2 harus dimatikan/difence dahulu melalui panel provider." >&2
+    echo "Jalankan ulang dengan argumen --confirm-vps2-fenced setelah itu." >&2
+    exit 1
+fi
+
 if [[ ! -f "$ENV_FILE" ]]; then
     echo "File env tidak ditemukan: $ENV_FILE" >&2
+    exit 1
+fi
+
+if [[ ! -f "$APP_DIR/artisan" ]]; then
+    echo "File artisan tidak ditemukan di $APP_DIR" >&2
+    exit 1
+fi
+
+if ! command -v mysql >/dev/null 2>&1; then
+    echo "Klien MySQL tidak ditemukan." >&2
+    exit 1
+fi
+MYSQL_BIN="$(command -v mysql)"
+
+READ_ONLY="$("$MYSQL_BIN" --protocol=socket -uroot -Nse 'SELECT @@read_only')"
+if [[ "$READ_ONLY" != "1" ]]; then
+    echo "MySQL VPS 3 tidak dalam mode read-only; promosi dibatalkan." >&2
+    exit 1
+fi
+
+if ! "$MYSQL_BIN" --protocol=socket -uroot -Nse \
+    "SELECT 1 FROM information_schema.schemata WHERE schema_name = 'fastfooduts'" | grep -qx '1'; then
+    echo "Database fastfooduts tidak ditemukan di VPS 3." >&2
     exit 1
 fi
 

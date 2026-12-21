@@ -49,7 +49,9 @@ Repo: `https://github.com/bagus-26/ProjectUTS-PAPB.git`, branch
 **`development`**. Setiap push menjalankan GitHub Actions: job `Backend`
 (tes + audit) dan `Mobile` (analyze + test). Bila keduanya lulus, job
 `Deploy` SSH ke VPS 2 lalu VPS 3, reset ke commit yang diuji, dan menjalankan
-`deploy.sh` (migrasi hanya di VPS 2). Rahasia yang dibutuhkan: `VPS_SSH_KEY`.
+`deploy.sh` (migrasi hanya di VPS 2), kemudian memperbarui konfigurasi LB di
+VPS 1. Rahasia yang dibutuhkan: `VPS_SSH_KEY`, yang harus bisa login sebagai
+root ke ketiga VPS.
 
 Server juga bisa menarik manual:
 
@@ -103,21 +105,24 @@ commit `.env`, service account Firebase, atau kunci Xendit produksi.
 - Panel admin dan gambar upload selalu diarahkan LB ke VPS 2 agar satu sumber
   file.
 - Webhook Xendit juga selalu ke VPS 2.
-- `GET /up` dipakai health check LB.
+- `GET /up` adalah endpoint pemeriksaan layanan. Nginx memakai deteksi
+  kegagalan pasif (`max_fails=1`, `fail_timeout=15s`), bukan pemeriksaan aktif.
 - Replikasi adalah redundansi data, bukan automatic failover database. Saat
   VPS 2 mati, ikuti prosedur manual di bawah agar write tidak terus mengarah ke
   master yang mati.
 
 ## Failover database VPS 2 -> VPS 3
 
-1. Pastikan VPS 2 benar-benar tidak dapat dihubungi.
+1. Matikan/fence VPS 2 melalui panel Rumahweb. Jangan hanya mengandalkan
+   timeout jaringan: VPS 2 harus dipastikan tidak dapat menerima write.
 2. Di VPS 3, jalankan:
    ```bash
-   sudo bash /var/www/makanyuk/deploy/scripts/promote-vps3.sh
+   sudo bash /var/www/makanyuk/deploy/scripts/promote-vps3.sh --confirm-vps2-fenced
    ```
    Skrip ini menghentikan status replika, menonaktifkan `read_only`, mengubah
    konfigurasi MySQL menjadi primary, serta mengubah `.env` VPS 3 agar baca dan
-   tulis memakai MySQL lokal.
+   tulis memakai MySQL lokal. Karena replikasi MySQL asynchronous, transaksi
+   yang belum sempat direplikasi bisa hilang.
 3. Di VPS 1, jalankan:
    ```bash
    sudo bash /var/www/makanyuk/deploy/scripts/failover-lb-vps1.sh
@@ -133,8 +138,8 @@ commit `.env`, service account Firebase, atau kunci Xendit produksi.
 
 Jangan menjalankan kembali VPS 2 sebagai primary lama. Setelah VPS 2 pulih,
 provision ulang VPS 2 sebagai replika dari VPS 3 atau lakukan pemulihan dengan
-backup MySQL yang konsisten. Reconfigure kembali `.env` dan `lb.conf` setelah
-topologi dipulihkan.
+backup MySQL yang konsisten. CI/CD mempertahankan upstream master aktif saat
+mengirim ulang konfigurasi LB, jadi deploy biasa tidak membatalkan failover.
 - RAM tiap VPS hanya 1 GB: MySQL memakai buffer pool 64 MB,
   `performance_schema=OFF`, PHP-FPM `ondemand`, dan swap tambahan 1 GB.
 - Redis memakai `maxmemory 192mb`, `volatile-lru`, dan AOF `everysec` supaya
