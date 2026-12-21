@@ -104,6 +104,37 @@ commit `.env`, service account Firebase, atau kunci Xendit produksi.
   file.
 - Webhook Xendit juga selalu ke VPS 2.
 - `GET /up` dipakai health check LB.
+- Replikasi adalah redundansi data, bukan automatic failover database. Saat
+  VPS 2 mati, ikuti prosedur manual di bawah agar write tidak terus mengarah ke
+  master yang mati.
+
+## Failover database VPS 2 -> VPS 3
+
+1. Pastikan VPS 2 benar-benar tidak dapat dihubungi.
+2. Di VPS 3, jalankan:
+   ```bash
+   sudo bash /var/www/makanyuk/deploy/scripts/promote-vps3.sh
+   ```
+   Skrip ini menghentikan status replika, menonaktifkan `read_only`, mengubah
+   konfigurasi MySQL menjadi primary, serta mengubah `.env` VPS 3 agar baca dan
+   tulis memakai MySQL lokal.
+3. Di VPS 1, jalankan:
+   ```bash
+   sudo bash /var/www/makanyuk/deploy/scripts/failover-lb-vps1.sh
+   ```
+   Skrip ini memindahkan upstream `backend_master` ke VPS 3 lalu reload Nginx.
+4. Verifikasi:
+   ```bash
+   curl -fsS https://artandyo.cloud/up
+   curl -fsS https://artandyo.cloud/api/produk
+   mysql -uroot -e "SELECT @@read_only, @@super_read_only;"
+   ```
+   Hasil yang benar di VPS 3 adalah `0` untuk kedua nilai tersebut.
+
+Jangan menjalankan kembali VPS 2 sebagai primary lama. Setelah VPS 2 pulih,
+provision ulang VPS 2 sebagai replika dari VPS 3 atau lakukan pemulihan dengan
+backup MySQL yang konsisten. Reconfigure kembali `.env` dan `lb.conf` setelah
+topologi dipulihkan.
 - RAM tiap VPS hanya 1 GB: MySQL memakai buffer pool 64 MB,
   `performance_schema=OFF`, PHP-FPM `ondemand`, dan swap tambahan 1 GB.
 - Redis memakai `maxmemory 192mb`, `volatile-lru`, dan AOF `everysec` supaya
